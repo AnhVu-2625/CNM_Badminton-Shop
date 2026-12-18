@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Modules\Catalog\Models\Product;
+
 use Illuminate\Database\Eloquent\Model;
 
 class WishlistItem extends Model

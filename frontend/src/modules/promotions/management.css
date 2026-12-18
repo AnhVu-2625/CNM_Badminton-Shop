@@ -1,0 +1,59 @@
+.mg-coupon-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+  max-width: 1000px;
+}
+.mg-coupon {
+  padding: 25px 28px;
+  position: relative;
+  background: linear-gradient(130deg, #fff, #f3f9f9);
+}
+.mg-coupon > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 15px;
+  color: #69a3ab;
+}
+.mg-coupon-percent {
+  font-size: 65px;
+  font-weight: 800;
+  color: #087e8b;
+  letter-spacing: -3px;
+  line-height: 1.3;
+  display: block;
+  margin: 22px 0 8px;
+}
+.mg-coupon-percent small {
+  font-size: 35px;
+}
+.mg-coupon h2 {
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+.mg-coupon p {
+  font-size: 14px;
+  color: #91a7b5;
+  line-height: 1.8;
+  margin-bottom: 25px;
+}
+@media (max-width: 1150px) {
+  .mg-coupon-grid {
+    gap: 17px;
+  }
+}
+@media (max-width: 800px) {
+  .mg-coupon-grid {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .mg-coupon {
+    padding: 25px;
+  }
+  .mg-coupon h2 {
+    font-size: 23px;
+  }
+  .mg-coupon p {
+    font-size: 14px;
+  }
+}

@@ -1,0 +1,29 @@
+.mg-order-details {
+  margin: 20px 0;
+}
+.mg-order-details > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 20px;
+  font-size: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid #e6edf3;
+}
+.mg-order-details dt {
+  color: #8ca5b4;
+}
+.mg-order-details dd {
+  text-align: right;
+  font-weight: 500;
+  margin: 0;
+  color: #486e85;
+}
+@media (max-width: 800px) {
+  .mg-order-details > div {
+    font-size: 14px;
+    gap: 15px;
+  }
+  .mg-order-details dd {
+    max-width: 65%;
+  }
+}

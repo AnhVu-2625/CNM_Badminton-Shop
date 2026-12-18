@@ -1,0 +1,6 @@
+.mg-product-cell {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  min-width: 210px;
+}

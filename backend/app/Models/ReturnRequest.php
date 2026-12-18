@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Modules\Orders\Models\Order;
+
 use Illuminate\Database\Eloquent\Model;
 
 class ReturnRequest extends Model

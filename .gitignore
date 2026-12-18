@@ -6,7 +6,6 @@
 # Laravel
 /backend/vendor/
 /backend/storage/*.key
-/backend/storage/framework/
 /backend/storage/logs/
 /backend/bootstrap/cache/*.php
 /backend/database/*.sqlite
@@ -23,3 +22,9 @@
 # OS
 .DS_Store
 Thumbs.db
+# Safe test configuration (no service secrets)
+!backend/.env.testing
+
+# Python helper caches
+__pycache__/
+*.py[cod]

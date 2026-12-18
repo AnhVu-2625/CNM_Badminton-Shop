@@ -2,6 +2,9 @@
 
 namespace App\Models;
 
+use App\Modules\Catalog\Models\Product;
+use App\Modules\Orders\Models\Order;
+
 use Illuminate\Database\Eloquent\Model;
 
 class WarrantyRequest extends Model

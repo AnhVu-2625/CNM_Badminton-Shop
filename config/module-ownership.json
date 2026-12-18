@@ -1,0 +1,211 @@
+{
+  "version": 1,
+  "modules": [
+    {
+      "number": 1,
+      "id": "authentication",
+      "name": "Xác thực và tài khoản",
+      "member": "TV1",
+      "backend": "backend/app/Modules/Authentication/",
+      "frontend": "frontend/src/modules/authentication/",
+      "docs": "docs/features/01-authentication/",
+      "member_name": "Mỹ",
+      "effort_points": 9
+    },
+    {
+      "number": 2,
+      "id": "catalog",
+      "name": "Sản phẩm, danh mục và thương hiệu",
+      "member": "TV5",
+      "backend": "backend/app/Modules/Catalog/",
+      "frontend": "frontend/src/modules/catalog/",
+      "docs": "docs/features/02-catalog/",
+      "member_name": "Quốc",
+      "effort_points": 8
+    },
+    {
+      "number": 3,
+      "id": "product-approvals",
+      "name": "Duyệt yêu cầu sản phẩm",
+      "member": "TV2",
+      "backend": "backend/app/Modules/ProductApprovals/",
+      "frontend": "frontend/src/modules/product-approvals/",
+      "docs": "docs/features/03-product-approvals/",
+      "member_name": "Vũ",
+      "effort_points": 5
+    },
+    {
+      "number": 4,
+      "id": "cart-checkout",
+      "name": "Giỏ hàng và đặt hàng",
+      "member": "TV3",
+      "backend": "backend/app/Modules/CartCheckout/",
+      "frontend": "frontend/src/modules/cart-checkout/",
+      "docs": "docs/features/04-cart-checkout/",
+      "member_name": "Huyền",
+      "effort_points": 8
+    },
+    {
+      "number": 5,
+      "id": "payments",
+      "name": "Thanh toán",
+      "member": "TV4",
+      "backend": "backend/app/Modules/Payments/",
+      "frontend": "frontend/src/modules/payments/",
+      "docs": "docs/features/05-payments/",
+      "member_name": "Thu",
+      "effort_points": 9
+    },
+    {
+      "number": 6,
+      "id": "orders",
+      "name": "Đơn hàng",
+      "member": "TV3",
+      "backend": "backend/app/Modules/Orders/",
+      "frontend": "frontend/src/modules/orders/",
+      "docs": "docs/features/06-orders/",
+      "member_name": "Huyền",
+      "effort_points": 8
+    },
+    {
+      "number": 7,
+      "id": "inventory",
+      "name": "Kho",
+      "member": "TV4",
+      "backend": "backend/app/Modules/Inventory/",
+      "frontend": "frontend/src/modules/inventory/",
+      "docs": "docs/features/07-inventory/",
+      "member_name": "Thu",
+      "effort_points": 7
+    },
+    {
+      "number": 8,
+      "id": "promotions",
+      "name": "Khuyến mãi",
+      "member": "TV4",
+      "backend": "backend/app/Modules/Promotions/",
+      "frontend": "frontend/src/modules/promotions/",
+      "docs": "docs/features/08-promotions/",
+      "member_name": "Thu",
+      "effort_points": 5
+    },
+    {
+      "number": 9,
+      "id": "reviews",
+      "name": "Đánh giá sản phẩm",
+      "member": "TV5",
+      "backend": "backend/app/Modules/Reviews/",
+      "frontend": "frontend/src/modules/reviews/",
+      "docs": "docs/features/09-reviews/",
+      "member_name": "Quốc",
+      "effort_points": 4
+    },
+    {
+      "number": 10,
+      "id": "user-management",
+      "name": "Quản lý người dùng",
+      "member": "TV1",
+      "backend": "backend/app/Modules/UserManagement/",
+      "frontend": "frontend/src/modules/user-management/",
+      "docs": "docs/features/10-user-management/",
+      "member_name": "Mỹ",
+      "effort_points": 5
+    },
+    {
+      "number": 11,
+      "id": "email",
+      "name": "Gửi email — Mailtrap",
+      "member": "TV1",
+      "backend": "backend/app/Modules/Email/",
+      "frontend": "frontend/src/modules/email/",
+      "docs": "docs/features/11-email/",
+      "member_name": "Mỹ",
+      "effort_points": 4
+    },
+    {
+      "number": 12,
+      "id": "chatbot",
+      "name": "Chatbot trợ lý",
+      "member": "TV5",
+      "backend": "backend/app/Modules/Chatbot/",
+      "frontend": "frontend/src/modules/chatbot/",
+      "docs": "docs/features/12-chatbot/",
+      "member_name": "Quốc",
+      "effort_points": 8
+    },
+    {
+      "number": 13,
+      "id": "reports",
+      "name": "Thống kê và báo cáo",
+      "member": "TV3",
+      "backend": "backend/app/Modules/Reports/",
+      "frontend": "frontend/src/modules/reports/",
+      "docs": "docs/features/13-reports/",
+      "member_name": "Huyền",
+      "effort_points": 5
+    },
+    {
+      "number": 14,
+      "id": "badminton-utilities",
+      "name": "Tư vấn và tiện ích cầu lông",
+      "member": "TV2",
+      "backend": "backend/app/Modules/BadmintonUtilities/",
+      "frontend": "frontend/src/modules/badminton-utilities/",
+      "docs": "docs/features/14-badminton-utilities/",
+      "member_name": "Vũ",
+      "effort_points": 15
+    }
+  ],
+  "integration_paths": [
+    "frontend/src/app/",
+    "frontend/src/shared/",
+    "frontend/src/services/",
+    "frontend/src/types/",
+    "frontend/src/App.tsx",
+    "frontend/src/main.tsx",
+    "frontend/src/index.css",
+    "frontend/package.json",
+    "frontend/package-lock.json",
+    "frontend/vite.config.ts",
+    "backend/app/Providers/",
+    "backend/app/Http/",
+    "backend/app/Models/",
+    "backend/bootstrap/",
+    "backend/config/",
+    "backend/routes/",
+    "backend/database/",
+    "backend/composer.json",
+    "backend/composer.lock",
+    "backend/phpunit.xml",
+    "backend/tests/",
+    "config/",
+    "scripts/",
+    ".github/",
+    ".gitignore",
+    "compose.yaml",
+    "docker/",
+    ".env.example",
+    ".dockerignore",
+    ".gitattributes"
+  ],
+  "members": {
+    "TV1": "Mỹ",
+    "TV2": "Vũ",
+    "TV3": "Huyền",
+    "TV4": "Thu",
+    "TV5": "Quốc"
+  },
+  "workload_estimation": {
+    "description": "Ước lượng tương đối cho toàn phạm vi BE + FE + DB + test + báo cáo, không phải giờ cam kết hoặc phần trăm hoàn thành. Rà lại sau mỗi mốc tích hợp.",
+    "coordination_points": {
+      "TV1": 2
+    },
+    "total_by_member": {
+      "TV1": 20,
+      "TV2": 20,
+      "TV3": 21,
+      "TV4": 21,
+      "TV5": 20
+    }
+  }
+}

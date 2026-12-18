@@ -1,0 +1,52 @@
+# Thành viên: TV1 = Mỹ; TV2 = Vũ; TV3 = Huyền; TV4 = Thu; TV5 = Quốc.
+# Thay @replace-tv1... bằng GitHub username tương ứng trước khi kích hoạt.
+# Example only: replace @replace-tvN with real usernames, then rename to CODEOWNERS.
+# This example does not automatically request any review.
+/backend/app/Modules/Authentication/ @replace-tv1
+/frontend/src/modules/authentication/ @replace-tv1
+/docs/features/01-authentication/ @replace-tv1
+/backend/app/Modules/Catalog/ @replace-tv5
+/frontend/src/modules/catalog/ @replace-tv5
+/docs/features/02-catalog/ @replace-tv5
+/backend/app/Modules/ProductApprovals/ @replace-tv2
+/frontend/src/modules/product-approvals/ @replace-tv2
+/docs/features/03-product-approvals/ @replace-tv2
+/backend/app/Modules/CartCheckout/ @replace-tv3
+/frontend/src/modules/cart-checkout/ @replace-tv3
+/docs/features/04-cart-checkout/ @replace-tv3
+/backend/app/Modules/Payments/ @replace-tv4
+/frontend/src/modules/payments/ @replace-tv4
+/docs/features/05-payments/ @replace-tv4
+/backend/app/Modules/Orders/ @replace-tv3
+/frontend/src/modules/orders/ @replace-tv3
+/docs/features/06-orders/ @replace-tv3
+/backend/app/Modules/Inventory/ @replace-tv4
+/frontend/src/modules/inventory/ @replace-tv4
+/docs/features/07-inventory/ @replace-tv4
+/backend/app/Modules/Promotions/ @replace-tv4
+/frontend/src/modules/promotions/ @replace-tv4
+/docs/features/08-promotions/ @replace-tv4
+/backend/app/Modules/Reviews/ @replace-tv5
+/frontend/src/modules/reviews/ @replace-tv5
+/docs/features/09-reviews/ @replace-tv5
+/backend/app/Modules/UserManagement/ @replace-tv1
+/frontend/src/modules/user-management/ @replace-tv1
+/docs/features/10-user-management/ @replace-tv1
+/backend/app/Modules/Email/ @replace-tv1
+/frontend/src/modules/email/ @replace-tv1
+/docs/features/11-email/ @replace-tv1
+/backend/app/Modules/Chatbot/ @replace-tv5
+/frontend/src/modules/chatbot/ @replace-tv5
+/docs/features/12-chatbot/ @replace-tv5
+/backend/app/Modules/Reports/ @replace-tv3
+/frontend/src/modules/reports/ @replace-tv3
+/docs/features/13-reports/ @replace-tv3
+/backend/app/Modules/BadmintonUtilities/ @replace-tv2
+/frontend/src/modules/badminton-utilities/ @replace-tv2
+/docs/features/14-badminton-utilities/ @replace-tv2
+/frontend/src/shared/ @replace-tv1
+/frontend/src/app/ @replace-tv1
+/backend/app/Providers/ @replace-tv1
+/backend/routes/ @replace-tv1
+
+/.gitattributes @replace-tv1

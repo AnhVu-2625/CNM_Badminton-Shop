@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Modules\Catalog\Models\ProductVariant;
+
 use Illuminate\Database\Eloquent\Model;
 
 class StocktakingItem extends Model

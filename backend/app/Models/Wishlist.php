@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Modules\Authentication\Models\User;
+
 use Illuminate\Database\Eloquent\Model;
 
 class Wishlist extends Model

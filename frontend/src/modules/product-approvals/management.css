@@ -1,0 +1,49 @@
+.mg-review-comparison {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  margin: 20px 0 25px;
+}
+.mg-review-comparison > div {
+  border: 1px solid #e2ebf1;
+  border-radius: 9px;
+  padding: 16px;
+  background: #f8fafc;
+}
+.mg-review-comparison > div:last-child {
+  background: #eaf5f4;
+  border-color: #d6eae7;
+}
+.mg-review-comparison span {
+  font-size: 12px;
+  color: #8eacb8;
+  display: block;
+  margin-bottom: 10px;
+}
+.mg-review-comparison strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: #4c6f83;
+  line-height: 1.6;
+}
+.mg-review-comparison b {
+  font-size: 14px;
+  display: block;
+  margin-top: 10px;
+  color: #087e8b;
+}
+@media (max-width: 800px) {
+  .mg-review-comparison {
+    gap: 10px;
+  }
+  .mg-review-comparison > div {
+    padding: 13px;
+  }
+  .mg-review-comparison strong {
+    font-size: 14px;
+  }
+  .mg-review-comparison b {
+    font-size: 14px;
+  }
+}
