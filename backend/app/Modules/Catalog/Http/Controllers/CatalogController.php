@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 class CatalogController extends Controller
@@ -30,10 +31,10 @@ class CatalogController extends Controller
             });
         }
         if ($c = $request->query('category')) {
-            $q->whereHas('category', fn ($qq) => $qq->where('slug', $c)->orWhere('id', $c));
+            $q->whereHas('category', fn (Builder $query) => $this->whereSlugOrId($query, $c));
         }
         if ($b = $request->query('brand')) {
-            $q->whereHas('brand', fn ($qq) => $qq->where('slug', $b)->orWhere('id', $b));
+            $q->whereHas('brand', fn (Builder $query) => $this->whereSlugOrId($query, $b));
         }
         if ($min = $request->query('min_price')) {
             $q->where('base_price', '>=', $min);
@@ -55,9 +56,22 @@ class CatalogController extends Controller
 
     public function show(string $slug)
     {
-        $p = Product::with(['category', 'brand', 'variants.inventory', 'images', 'reviews.user:id,name'])
-            ->where('status', 'active')->where(fn ($q) => $q->where('slug', $slug)->orWhere('id', $slug))->firstOrFail();
+        $query = Product::with(['category', 'brand', 'variants.inventory', 'images', 'reviews.user:id,name'])
+            ->where('status', 'active');
+        $p = $this->whereSlugOrId($query, $slug)->firstOrFail();
 
         return response()->json(['data' => $p]);
+    }
+
+    private function whereSlugOrId(Builder $query, string $value): Builder
+    {
+        return $query->where(function (Builder $query) use ($value): void {
+            $query->where('slug', $value);
+
+            // PostgreSQL rejects text or overflowing numbers compared with bigint IDs.
+            if (filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]) !== false) {
+                $query->orWhereKey($value);
+            }
+        });
     }
 }
