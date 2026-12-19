@@ -130,3 +130,7 @@ Trong mỗi đường dẫn, schema mới nằm ở `Migrations/`, seed riêng �
 ## Chạy website với database này
 
 Xem [hướng dẫn Frontend nối API Docker](../README.md#chạy-frontend-nối-api-postgresql-bằng-docker). Service `api` chạy Laravel ở cổng 8000; Frontend chạy riêng bằng Vite ở cổng 5173. Mở http://localhost:5173 để khớp CORS mặc định.
+
+## Database online
+
+Xem [hướng dẫn bắt đầu với PostgreSQL cloud miễn phí](DATABASE-CLOUD.md). Đã chuyển 47 bảng lên Neon ngày 19/12/2026; cấu hình API cloud và cách quay lại database Docker nằm trong hướng dẫn này. Database local vẫn giữ riêng.

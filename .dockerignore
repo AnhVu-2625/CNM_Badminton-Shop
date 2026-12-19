@@ -1,4 +1,24 @@
+# Only application sources required for builds enter the Docker context.
 **
 !docker/
 !docker/php/
 !docker/php/Dockerfile
+!docker/web/
+!docker/web/**
+!backend/
+!backend/**
+!frontend/
+!frontend/**
+**/.env
+**/.env.*
+**/node_modules/
+**/vendor/
+**/dist/
+backend/storage/**
+backend/bootstrap/cache/**
+backend/database/*.sqlite
+**/.git/
+**/AGENTS.md
+**/.codex/
+**/auth.json
+**/*.log

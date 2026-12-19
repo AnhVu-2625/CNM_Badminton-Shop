@@ -113,6 +113,14 @@ npm run dev:demo
 
 Mở http://127.0.0.1:5173/login. Tài khoản `admin`, `staff`, `customer`, mật khẩu chung `Password@123`; tương ứng vào `/admin`, `/employee`, `/`. Có thể đăng nhập bằng email `admin@badminton.local`, `staff@badminton.local`, `customer@badminton.local`. Chỉ dùng các tài khoản này cho bản mẫu. Xem [hướng dẫn dữ liệu mẫu](frontend/MANAGEMENT-DEMO.md).
 
+## Website online Render
+
+Đã chuẩn bị [hướng dẫn và cấu hình deploy Render](docs/DEPLOY-RENDER.md) để có link HTTPS mở bằng điện thoại. Cần tạo tài khoản/liên kết GitHub và hoàn tất triển khai; chưa có URL website công khai.
+
+## Database online Neon
+
+Đã có PostgreSQL trên Neon phục vụ tích hợp nhóm. Xem [cấu hình cloud, cách chạy và quay lại local](docs/DATABASE-CLOUD.md). Docker local vẫn giữ riêng; dữ liệu hai nơi không tự đồng bộ.
+
 ## Khởi tạo PostgreSQL trên Docker
 
 Mở Docker Desktop, chạy tại gốc dự án:

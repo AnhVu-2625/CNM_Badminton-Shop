@@ -1,0 +1,33 @@
+# Standalone configuration: do not combine with compose.yaml.
+# docker compose --env-file .env --env-file .env.neon -f compose.neon.yaml --profile app up -d --build api
+name: badminton-shop
+
+services:
+  php:
+    profiles: [tools]
+    build:
+      context: .
+      dockerfile: docker/php/Dockerfile
+    working_dir: /app
+    volumes:
+      - ./backend:/app
+    environment:
+      APP_ENV: local
+      DB_CONNECTION: pgsql
+      DB_PORT: 5432
+      PGCONNECT_TIMEOUT: 15
+      DB_URL: ${NEON_DATABASE_URL:?Save NEON_DATABASE_URL in .env.neon first}
+      DB_SSLMODE: require
+      PGCHANNELBINDING: require
+    command: ["php", "artisan", "--version"]
+
+  api:
+    profiles: [app]
+    extends:
+      service: php
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      PHP_CLI_SERVER_WORKERS: 4
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000", "--no-reload"]

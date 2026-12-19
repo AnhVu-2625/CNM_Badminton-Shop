@@ -1,0 +1,48 @@
+# One service serves React + Laravel; database remains on Neon.
+services:
+  - type: web
+    name: badminton-shop
+    runtime: docker
+    branch: my
+    plan: free
+    region: singapore
+    dockerfilePath: ./docker/web/Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    envVars:
+      - key: PORT
+        value: "80"
+      - key: APP_TIMEZONE
+        value: Asia/Ho_Chi_Minh
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_NAME
+        value: Badminton Shop
+      - key: APP_KEY
+        sync: false
+      - key: DB_URL
+        sync: false
+      - key: DB_CONNECTION
+        value: pgsql
+      - key: DB_PORT
+        value: "5432"
+      - key: DB_SSLMODE
+        value: require
+      - key: PGCHANNELBINDING
+        value: require
+      - key: PGCONNECT_TIMEOUT
+        value: "15"
+      - key: LOG_CHANNEL
+        value: stderr
+      - key: LOG_LEVEL
+        value: warning
+      - key: SESSION_DRIVER
+        value: database
+      - key: SESSION_SECURE_COOKIE
+        value: "true"
+      - key: CACHE_STORE
+        value: file
+      - key: QUEUE_CONNECTION
+        value: sync
