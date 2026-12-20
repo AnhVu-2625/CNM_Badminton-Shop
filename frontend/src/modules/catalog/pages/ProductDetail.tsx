@@ -1,44 +1,153 @@
-import { useEffect, useState } from "react";
+import { Star } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ProductIllustration } from "../components/ProductIllustration";
 import { api } from "../../../services/api";
-import type { Product } from "../../../types/index";
-
 import { money } from "../../../shared/ui/format";
+import type { Product } from "../../../types/index";
+import { ProductReviewsSection } from "../../reviews/components/ProductReviewsSection";
+import type { RatingSummary } from "../../reviews/services/reviewsApi";
+import "../catalog-extra.css";
+import { ModernProductCard } from "../components/ProductCard";
+import { ProductIllustration } from "../components/ProductIllustration";
+import {
+  extractCatalogError,
+  fetchProductDetail,
+  formatSpecLabel,
+} from "../services/catalogApi";
+
 export function ProductDetail() {
   const { slug = "" } = useParams();
   const [p, setP] = useState<Product | null>(null);
-  const [variantId, setVariantId] = useState<number | null>(null);
-  const [qty, setQty] = useState(1);
-  const [msg, setMsg] = useState("");
+  const [ratingSummary, setRatingSummary] = useState<RatingSummary | null>(
+    null,
+  );
+  const [related, setRelated] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
+  const [loadErr, setLoadErr] = useState("");
 
-  useEffect(() => {
-    api.get(`/products/${slug}`).then((r) => {
-      setP(r.data.data);
-      setVariantId(r.data.data.variants?.[0]?.id || null);
-    });
+  const [variantId, setVariantId] = useState<number | null>(null);
+  const [activeImageIdx, setActiveImageIdx] = useState(0);
+  const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
+  const [qty, setQty] = useState(1);
+  const [adding, setAdding] = useState(false);
+  const [msg, setMsg] = useState("");
+  const [cartErr, setCartErr] = useState("");
+
+  const loadProduct = useCallback(async () => {
+    setLoading(true);
+    setNotFound(false);
+    setLoadErr("");
+    setMsg("");
+    setCartErr("");
+    try {
+      const res = await fetchProductDetail(slug);
+      setP(res.product);
+      setRatingSummary(res.ratingSummary);
+      setRelated(res.related);
+      setVariantId(res.product?.variants?.[0]?.id ?? null);
+      setActiveImageIdx(0);
+      setFailedImages({});
+    } catch (err) {
+      const status = (err as { response?: { status?: number } })?.response
+        ?.status;
+      if (status === 404) {
+        setNotFound(true);
+      } else {
+        setLoadErr(
+          extractCatalogError(err, "Không thể tải chi tiết sản phẩm."),
+        );
+      }
+      setP(null);
+    } finally {
+      setLoading(false);
+    }
   }, [slug]);
 
+  useEffect(() => {
+    loadProduct();
+  }, [loadProduct]);
+
+  const gallery = useMemo(() => {
+    if (!p) return [];
+    const list = [...(p.images || [])].sort(
+      (a, b) => Number(b.is_primary) - Number(a.is_primary),
+    );
+    if (p.thumbnail && !list.some((img) => img.path === p.thumbnail)) {
+      list.unshift({ id: 0, path: p.thumbnail, is_primary: true });
+    }
+    return list;
+  }, [p]);
+
+  const activeImage = gallery[activeImageIdx];
+  const canRenderPhoto =
+    Boolean(activeImage?.path) &&
+    /^https?:\/\/|^\//.test(activeImage.path) &&
+    !failedImages[activeImage.path];
+
+  const v = p?.variants?.find((x) => x.id === variantId) || p?.variants?.[0];
+  const stockQty = v?.inventory?.quantity ?? 0;
+
   const add = async () => {
-    if (!variantId) return;
-    await api.post("/cart/items", { variant_id: variantId, quantity: qty });
-
-    const r = await api.get("/cart");
-    if (r.data.cart_token)
-      localStorage.setItem("cart_token", r.data.cart_token);
-
-    window.dispatchEvent(new Event("shop-cart-change"));
-    setMsg("Đã thêm vào giỏ hàng.");
+    if (!variantId || stockQty <= 0) return;
+    setAdding(true);
+    setMsg("");
+    setCartErr("");
+    try {
+      await api.post("/cart/items", { variant_id: variantId, quantity: qty });
+      const r = await api.get("/cart");
+      if (r.data?.cart_token) {
+        localStorage.setItem("cart_token", r.data.cart_token);
+      }
+      window.dispatchEvent(new Event("shop-cart-change"));
+      setMsg("Đã thêm vào giỏ hàng.");
+    } catch (err) {
+      setCartErr(extractCatalogError(err, "Không thể thêm vào giỏ hàng."));
+    } finally {
+      setAdding(false);
+    }
   };
 
-  if (!p)
+  if (loading) {
     return (
       <div className="container-page" style={{ padding: 28 }}>
-        Đang tải...
+        Đang tải thông tin sản phẩm...
       </div>
     );
+  }
 
-  const v = p.variants?.find((x) => x.id === variantId) || p.variants?.[0];
+  if (notFound) {
+    return (
+      <div className="container-page" style={{ padding: 36, textAlign: "center" }}>
+        <h1 style={{ color: "#102A43" }}>
+          Sản phẩm không tồn tại hoặc đã ngừng kinh doanh
+        </h1>
+        <p style={{ color: "#52606d" }}>
+          Sản phẩm này hiện không có trên cửa hàng công khai.
+        </p>
+        <Link to="/products" className="btn-primary">
+          Quay lại danh sách sản phẩm
+        </Link>
+      </div>
+    );
+  }
+
+  if (loadErr || !p) {
+    return (
+      <div className="container-page" style={{ padding: 36, textAlign: "center" }}>
+        <h2 style={{ color: "#102A43" }}>{loadErr || "Không tải được sản phẩm."}</h2>
+        <button type="button" className="btn-primary" onClick={loadProduct}>
+          Thử lại
+        </button>
+      </div>
+    );
+  }
+
+  const specEntries = p.specs
+    ? Object.entries(p.specs).filter(
+        ([k, val]) => k !== "category" && val !== null && val !== undefined && String(val).trim() !== "",
+      )
+    : [];
 
   return (
     <div className="container-page" style={{ padding: "28px 20px" }}>
@@ -49,18 +158,67 @@ export function ProductDetail() {
           gap: 28,
         }}
       >
-        <div
-          className="card detail-illustration"
-          style={{
-            padding: 24,
-            minHeight: 360,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "linear-gradient(180deg,#f8fafc,#eef4f8)",
-          }}
-        >
-          <ProductIllustration product={p} />
+        <div>
+          <div
+            className="card detail-illustration"
+            style={{
+              padding: 24,
+              minHeight: 360,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              background: "linear-gradient(180deg,#f8fafc,#eef4f8)",
+            }}
+          >
+            {canRenderPhoto ? (
+              <img
+                src={activeImage.path}
+                alt={p.name}
+                style={{ maxHeight: 340, maxWidth: "100%", objectFit: "contain" }}
+                onError={() =>
+                  setFailedImages((prev) => ({
+                    ...prev,
+                    [activeImage.path]: true,
+                  }))
+                }
+              />
+            ) : (
+              <ProductIllustration product={p} />
+            )}
+          </div>
+
+          {gallery.length > 1 && (
+            <div className="catalog-gallery-thumbs" aria-label="Thư viện ảnh sản phẩm">
+              {gallery.map((img, idx) => {
+                const isHttp = /^https?:\/\/|^\//.test(img.path);
+                return (
+                  <button
+                    key={`${img.id}-${idx}`}
+                    type="button"
+                    className={`catalog-thumb-btn ${
+                      idx === activeImageIdx ? "active" : ""
+                    }`}
+                    onClick={() => setActiveImageIdx(idx)}
+                  >
+                    {isHttp && !failedImages[img.path] ? (
+                      <img
+                        src={img.path}
+                        alt={`${p.name} ảnh ${idx + 1}`}
+                        onError={() =>
+                          setFailedImages((prev) => ({
+                            ...prev,
+                            [img.path]: true,
+                          }))
+                        }
+                      />
+                    ) : (
+                      <span>Ảnh {idx + 1}</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         <div>
@@ -70,12 +228,24 @@ export function ProductDetail() {
 
           <h1 style={{ margin: "8px 0", color: "#102A43" }}>{p.name}</h1>
 
+          {ratingSummary && (
+            <a href="#product-reviews" className="catalog-rating-chip">
+              <Star size={14} fill="#f59e0b" color="#f59e0b" />
+              <span>
+                {ratingSummary.count > 0
+                  ? `${ratingSummary.average.toFixed(1)} / 5 (${ratingSummary.count} đánh giá)`
+                  : "Chưa có đánh giá"}
+              </span>
+            </a>
+          )}
+
           <div
             style={{
               fontSize: 30,
               fontWeight: 800,
               color: "#102A43",
               margin: "10px 0",
+              fontVariantNumeric: "tabular-nums",
             }}
           >
             {money(v?.price ?? p.base_price)}
@@ -92,6 +262,7 @@ export function ProductDetail() {
               {p.variants?.map((x) => (
                 <button
                   key={x.id}
+                  type="button"
                   onClick={() => setVariantId(x.id)}
                   className="btn-outline"
                   style={{
@@ -111,6 +282,7 @@ export function ProductDetail() {
               gap: 10,
               alignItems: "center",
               margin: "18px 0",
+              flexWrap: "wrap",
             }}
           >
             <div className="label" style={{ margin: 0 }}>
@@ -121,19 +293,35 @@ export function ProductDetail() {
               className="input"
               type="number"
               min={1}
+              max={Math.max(1, stockQty)}
               value={qty}
-              onChange={(e) => setQty(Number(e.target.value) || 1)}
+              onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
               style={{ width: 100 }}
             />
 
-            <span style={{ color: "#627d98", fontSize: 14 }}>
-              Tồn kho: {v?.inventory?.quantity ?? 0}
+            <span
+              style={{
+                color: stockQty > 0 ? "#066570" : "#b42318",
+                fontWeight: 600,
+                fontSize: 14,
+              }}
+            >
+              {stockQty > 0 ? `Còn ${stockQty} sản phẩm` : "Tạm hết hàng"}
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: 12 }}>
-            <button className="btn-primary" onClick={add}>
-              Thêm vào giỏ hàng
+          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className="btn-primary"
+              disabled={adding || !variantId || stockQty <= 0}
+              onClick={add}
+            >
+              {stockQty <= 0
+                ? "Hết hàng"
+                : adding
+                  ? "Đang thêm..."
+                  : "Thêm vào giỏ hàng"}
             </button>
 
             <Link to="/cart" className="btn-outline">
@@ -146,8 +334,46 @@ export function ProductDetail() {
               {msg}
             </div>
           )}
+          {cartErr && (
+            <div style={{ marginTop: 12, color: "#b42318", fontWeight: 600 }}>
+              {cartErr}
+            </div>
+          )}
+
+          {specEntries.length > 0 && (
+            <div className="catalog-specs-card">
+              <h3>Thông số kỹ thuật</h3>
+              <div className="catalog-specs-grid">
+                {specEntries.map(([key, val]) => (
+                  <div key={key} className="catalog-spec-item">
+                    <span className="catalog-spec-label">
+                      {formatSpecLabel(key)}
+                    </span>
+                    <span className="catalog-spec-val">{String(val)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
+
+      <ProductReviewsSection
+        productId={p.id}
+        productSlug={p.slug}
+        initialSummary={ratingSummary}
+      />
+
+      {related.length > 0 && (
+        <section className="catalog-related-section">
+          <h2>Sản phẩm liên quan</h2>
+          <div className="modern-product-grid">
+            {related.map((item) => (
+              <ModernProductCard key={item.id} p={item} />
+            ))}
+          </div>
+        </section>
+      )}
     </div>
   );
 }

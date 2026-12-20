@@ -1,23 +1,78 @@
-import { ChevronRight, Search } from "lucide-react";
+import { ChevronRight, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../../../services/api";
 import "../../../shared/styles/storefront.css";
-import type { Product } from "../../../types/index";
+import type { Brand, Category, Product } from "../../../types/index";
+import "../catalog-extra.css";
 import { ModernProductCard } from "../components/ProductCard";
 import { ProductIllustration } from "../components/ProductIllustration";
 import { Skeletons } from "../components/Skeletons";
-import { categories } from "../services/categories";
+import {
+  fetchPublicBrands,
+  fetchPublicCategories,
+} from "../services/catalogApi";
+import { categories as fallbackCategories } from "../services/categories";
+
+const FALLBACK_BRANDS: Brand[] = [
+  { id: 1, name: "Yonex", slug: "yonex" },
+  { id: 2, name: "Victor", slug: "victor" },
+  { id: 3, name: "Li-Ning", slug: "li-ning" },
+  { id: 4, name: "Mizuno", slug: "mizuno" },
+];
+
 export function ModernProducts() {
-  const [params, setParams] = useSearchParams(),
-    [items, setItems] = useState<Product[]>([]),
-    [total, setTotal] = useState(0),
-    [lastPage, setLastPage] = useState(1),
-    [loading, setLoading] = useState(true),
-    [error, setError] = useState(false),
-    [reload, setReload] = useState(0);
+  const [params, setParams] = useSearchParams();
+  const [items, setItems] = useState<Product[]>([]);
+  const [total, setTotal] = useState(0);
+  const [lastPage, setLastPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+  const [reload, setReload] = useState(0);
+
+  const [categoryList, setCategoryList] = useState<
+    Array<{ slug: string; name: string }>
+  >(fallbackCategories);
+  const [brandList, setBrandList] = useState<Brand[]>(FALLBACK_BRANDS);
+
+  const [searchInput, setSearchInput] = useState(params.get("q") || "");
+  const [minPriceInput, setMinPriceInput] = useState(
+    params.get("min_price") || "",
+  );
+  const [maxPriceInput, setMaxPriceInput] = useState(
+    params.get("max_price") || "",
+  );
 
   const query = params.toString();
+
+  useEffect(() => {
+    setSearchInput(params.get("q") || "");
+    setMinPriceInput(params.get("min_price") || "");
+    setMaxPriceInput(params.get("max_price") || "");
+  }, [params]);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchPublicCategories()
+      .then((cats: Category[]) => {
+        if (mounted && cats.length > 0) {
+          setCategoryList(cats.map((c) => ({ slug: c.slug, name: c.name })));
+        }
+      })
+      .catch(() => {});
+
+    fetchPublicBrands()
+      .then((brands: Brand[]) => {
+        if (mounted && brands.length > 0) {
+          setBrandList(brands);
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -27,9 +82,9 @@ export function ModernProducts() {
       .get("/products?" + query)
       .then((r) => {
         if (active) {
-          setItems(r.data.data);
-          setTotal(r.data.total || 0);
-          setLastPage(r.data.last_page || 1);
+          setItems(Array.isArray(r.data?.data) ? r.data.data : []);
+          setTotal(r.data?.total || 0);
+          setLastPage(r.data?.last_page || 1);
         }
       })
       .catch(() => {
@@ -51,6 +106,32 @@ export function ModernProducts() {
     setParams(next);
   }
 
+  function applySearchAndPrice(e: React.FormEvent) {
+    e.preventDefault();
+    const next = new URLSearchParams(params);
+    const trimmedQ = searchInput.trim();
+    if (trimmedQ) next.set("q", trimmedQ);
+    else next.delete("q");
+
+    if (minPriceInput.trim()) next.set("min_price", minPriceInput.trim());
+    else next.delete("min_price");
+
+    if (maxPriceInput.trim()) next.set("max_price", maxPriceInput.trim());
+    else next.delete("max_price");
+
+    next.delete("page");
+    setParams(next);
+  }
+
+  const hasAnyFilter = Boolean(
+    params.get("q") ||
+      params.get("category") ||
+      params.get("brand") ||
+      params.get("min_price") ||
+      params.get("max_price") ||
+      params.get("featured"),
+  );
+
   return (
     <div className="container-page modern-catalog">
       <div className="modern-breadcrumb">
@@ -71,9 +152,10 @@ export function ModernProducts() {
           <ProductIllustration hero />
         </div>
       </div>
+
       <div className="catalog-filter-panel">
         <div className="catalog-category-tabs">
-          {[{ slug: "", name: "Tất cả" }, ...categories].map((c) => (
+          {[{ slug: "", name: "Tất cả" }, ...categoryList].map((c) => (
             <button
               key={c.slug}
               className={
@@ -85,6 +167,7 @@ export function ModernProducts() {
             </button>
           ))}
         </div>
+
         <div className="catalog-secondary-filters">
           <span>
             <strong>{total}</strong> sản phẩm
@@ -97,9 +180,9 @@ export function ModernProducts() {
               onChange={(e) => change("brand", e.target.value)}
             >
               <option value="">Tất cả thương hiệu</option>
-              {["Yonex", "Victor", "Li-Ning", "Mizuno"].map((b) => (
-                <option key={b} value={b.toLowerCase()}>
-                  {b}
+              {brandList.map((b) => (
+                <option key={b.slug} value={b.slug}>
+                  {b.name}
                 </option>
               ))}
             </select>
@@ -111,10 +194,64 @@ export function ModernProducts() {
               <option value="newest">Mới nhất</option>
               <option value="price_asc">Giá tăng dần</option>
               <option value="price_desc">Giá giảm dần</option>
+              <option value="name">Tên A → Z</option>
+              <option value="name_desc">Tên Z → A</option>
             </select>
           </div>
         </div>
+
+        <form
+          className="catalog-extra-filters"
+          onSubmit={applySearchAndPrice}
+        >
+          <input
+            type="search"
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Tìm theo tên sản phẩm, mã SKU..."
+            aria-label="Tìm kiếm sản phẩm"
+          />
+          <input
+            type="number"
+            min={0}
+            step={50000}
+            value={minPriceInput}
+            onChange={(e) => setMinPriceInput(e.target.value)}
+            placeholder="Giá từ (đ)"
+            aria-label="Giá tối thiểu"
+          />
+          <input
+            type="number"
+            min={0}
+            step={50000}
+            value={maxPriceInput}
+            onChange={(e) => setMaxPriceInput(e.target.value)}
+            placeholder="Giá đến (đ)"
+            aria-label="Giá tối đa"
+          />
+          <label className="catalog-featured-toggle">
+            <input
+              type="checkbox"
+              checked={params.get("featured") === "1"}
+              onChange={(e) => change("featured", e.target.checked ? "1" : "")}
+            />
+            Nổi bật
+          </label>
+          <button type="submit" className="shop-button">
+            Lọc
+          </button>
+          {hasAnyFilter && (
+            <button
+              type="button"
+              className="btn-outline"
+              onClick={() => setParams({})}
+            >
+              <X size={14} style={{ verticalAlign: "middle" }} /> Xóa lọc
+            </button>
+          )}
+        </form>
       </div>
+
       {loading ? (
         <Skeletons />
       ) : error ? (

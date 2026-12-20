@@ -14,10 +14,12 @@ import { api } from "../../../services/api";
 import { demoMode } from "../../../services/demo";
 import "../../../shared/styles/storefront.css";
 import type { Product } from "../../../types/index";
+import "../catalog-extra.css";
 import { ProductArt } from "../components/Art";
 import { ModernProductCard } from "../components/ProductCard";
 import { ProductIllustration } from "../components/ProductIllustration";
 import { Skeletons } from "../components/Skeletons";
+import { type ShopInfo, fetchShopInfo } from "../services/catalogApi";
 import { categories } from "../services/categories";
 export function ModernHome() {
   const [items, setItems] = useState<Product[]>([]),
@@ -25,7 +27,20 @@ export function ModernHome() {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [copied, setCopied] = useState(false),
-    [reload, setReload] = useState(0);
+    [reload, setReload] = useState(0),
+    [shopInfo, setShopInfo] = useState<ShopInfo | null>(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchShopInfo()
+      .then((info) => {
+        if (mounted && info) setShopInfo(info);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -368,6 +383,20 @@ export function ModernHome() {
         <b>LI-NING ↗</b>
         <b>MIZUNO</b>
       </section>
+
+      {shopInfo && (
+        <section className="container-page" style={{ paddingBottom: 28 }}>
+          <div className="catalog-shop-strip" aria-label="Thông tin cửa hàng">
+            <span>
+              <strong>{shopInfo.name}</strong> · {shopInfo.address}
+            </span>
+            <span>
+              Hotline: <strong>{shopInfo.phone}</strong> · {shopInfo.hours}
+            </span>
+            {shopInfo.shipping_note && <span>{shopInfo.shipping_note}</span>}
+          </div>
+        </section>
+      )}
     </>
   );
 }
