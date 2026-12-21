@@ -143,13 +143,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** CartController.php, CheckoutController.php; pages/ và demo/ của cart-checkout.
 - **Phối hợp:** Mỹ (TV1)/M01: gộp giỏ/địa chỉ; Huyền (TV3)/M06 và Thu (TV4)/M08: đơn/mã; Thu (TV4)/M05/M07: thanh toán/tồn.
 
-- [ ] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
-- [ ] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
-- [ ] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
-- [ ] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
+- [x] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
+- [x] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
+- [x] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 28 test BE, 7 test FE, 27 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/04-cart-checkout/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/04-cart-checkout/docs/API.md). Stripe chờ M05, email chờ M11.
 
 ### M06 — Đơn hàng
 

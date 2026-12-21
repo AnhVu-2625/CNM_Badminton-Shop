@@ -3,106 +3,45 @@
 namespace App\Modules\CartCheckout\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\CartCheckout\Models\Cart;
-use App\Modules\Catalog\Models\ProductVariant;
-use App\Modules\Inventory\Models\StockTransaction;
-use App\Modules\Orders\Models\Order;
-use App\Modules\Orders\Models\OrderItem;
-use App\Modules\Promotions\Services\CouponCalculator;
+use App\Modules\Authentication\Models\User;
+use App\Modules\CartCheckout\Exceptions\CartException;
+use App\Modules\CartCheckout\Http\Requests\CheckoutRequest;
+use App\Modules\CartCheckout\Services\CartService;
+use App\Modules\CartCheckout\Services\CheckoutService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
+/** Customers only: the route middleware refuses guests (401) and staff (403). */
 class CheckoutController extends Controller
 {
-    public function checkout(Request $request)
+    public function __construct(private CheckoutService $checkout, private CartService $carts) {}
+
+    public function preview(Request $request): JsonResponse
     {
-        $data = $request->validate([
-            'customer_name' => 'required|string|max:120',
-            'customer_email' => 'nullable|email',
-            'customer_phone' => 'required|string|max:20',
-            'shipping_address' => 'required|array',
-            'shipping_address.line1' => 'required|string|max:255',
-            'shipping_address.city' => 'required|string|max:120',
-            'note' => 'nullable|string',
-            'payment_method' => 'required|in:cod,bank_transfer,stripe',
-            'coupon_code' => 'nullable|string',
-            'items' => 'nullable|array', // guest can pass items directly
-            'items.*.variant_id' => 'required_with:items|integer|exists:product_variants,id',
-            'items.*.quantity' => 'required_with:items|integer|min:1',
-        ]);
+        $data = $request->validate(['coupon_code' => 'nullable|string|max:60']);
 
-        $user = $request->user();
-        $items = $data['items'] ?? null;
-        if (! $items) {
-            $cart = $this->resolveCart($request, false);
-            if (! $cart || $cart->items->isEmpty()) {
-                return response()->json(['message' => 'Giỏ hàng trống.'], 422);
-            }
-            $items = $cart->items->map(fn ($i) => ['variant_id' => $i->variant_id, 'quantity' => $i->quantity])->all();
-        }
-
-        $order = DB::transaction(function () use ($data, $user, $items, $request) {
-            $subtotal = 0;
-            $lines = [];
-            foreach ($items as $it) {
-                $variant = ProductVariant::with(['product', 'inventory'])->lockForUpdate()->findOrFail($it['variant_id']);
-                $qty = (int) $it['quantity'];
-                $inv = $variant->inventory;
-                $available = ($inv?->quantity ?? 0) - ($inv?->reserved_quantity ?? 0);
-                if ($qty > $available) {
-                    abort(422, "Sản phẩm {$variant->product->name} không đủ tồn kho.");
-                }
-                $unit = $variant->price;
-                $line = $unit * $qty;
-                $subtotal += $line;
-                $lines[] = compact('variant', 'qty', 'unit', 'line', 'inv');
-            }
-            $discount = app(CouponCalculator::class)->discountFor($data['coupon_code'] ?? null, $subtotal);
-            $shipping = $subtotal >= 1000000 ? 0 : 30000;
-            $total = max(0, $subtotal - $discount + $shipping);
-            $order = Order::create([
-                'code' => 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
-                'user_id' => $user?->id, 'customer_name' => $data['customer_name'], 'customer_email' => $data['customer_email'] ?? $user?->email,
-                'customer_phone' => $data['customer_phone'], 'shipping_address' => $data['shipping_address'], 'note' => $data['note'] ?? null,
-                'status' => 'pending', 'payment_status' => $data['payment_method'] === 'stripe' ? 'pending' : 'unpaid', 'payment_method' => $data['payment_method'],
-                'subtotal' => $subtotal, 'discount_amount' => $discount, 'shipping_fee' => $shipping, 'total' => $total,
-                'coupon_code' => $data['coupon_code'] ?? null, 'source' => 'online', 'placed_at' => now(),
-            ]);
-            foreach ($lines as $l) {
-                OrderItem::create([
-                    'order_id' => $order->id, 'product_id' => $l['variant']->product_id, 'variant_id' => $l['variant']->id,
-                    'product_name' => $l['variant']->product->name, 'variant_name' => $l['variant']->name, 'sku' => $l['variant']->sku,
-                    'quantity' => $l['qty'], 'unit_price' => $l['unit'], 'line_total' => $l['line'],
-                ]);
-                // decrement now for non-stripe; stripe should be decremented on confirmed webhook in production-hardening phase
-                if ($data['payment_method'] !== 'stripe') {
-                    $l['inv']->decrement('quantity', $l['qty']);
-                    StockTransaction::create(['variant_id' => $l['variant']->id, 'inventory_id' => $l['inv']->id, 'type' => 'sale', 'quantity' => -$l['qty'], 'reference_type' => 'order', 'reference_id' => $order->id, 'performed_by' => $user?->id, 'created_at' => now()]);
-                }
-            }
-            $cart = $this->resolveCart($request, false);
-            if ($cart) {
-                $cart->items()->delete();
-            }
-
-            return $order->load('items');
-        });
-
-        return response()->json(['data' => $order, 'message' => 'Đặt hàng thành công.'], 201);
+        return response()->json(['data' => $this->checkout->preview($this->customer($request), $data['coupon_code'] ?? null)]);
     }
 
-    private function resolveCart(Request $request, bool $create = true): ?Cart
+    public function checkout(CheckoutRequest $request): JsonResponse
+    {
+        $key = $request->header('Idempotency-Key');
+        if ($key !== null && ! preg_match('/^[\w-]{8,64}$/', $key)) {
+            throw new CartException('INVALID_KEY', 'Yêu cầu đặt hàng không hợp lệ. Vui lòng tải lại trang.');
+        }
+        [$order, $created] = $this->checkout->place($this->customer($request), $request->validated(), $key);
+
+        return response()->json(['data' => $order, 'message' => 'Đặt hàng thành công.'], $created ? 201 : 200);
+    }
+
+    private function customer(Request $request): User
     {
         $user = $request->user();
-        if ($user) {
-            return $create ? Cart::firstOrCreate(['user_id' => $user->id]) : Cart::with('items.variant.product')->where('user_id', $user->id)->first();
+        if ($user->status !== 'active') {
+            throw new CartException('ACCOUNT_LOCKED', 'Tài khoản đã bị khóa.', 403);
         }
-        $token = $request->header('X-Cart-Token') ?? $request->query('cart_token');
-        if (! $token) {
-            return null;
-        }
+        $this->carts->mergeGuestCart($user, $request->header('X-Cart-Token'));
 
-        return $create ? Cart::firstOrCreate(['session_token' => $token]) : Cart::with('items.variant.product')->where('session_token', $token)->first();
+        return $user;
     }
 }

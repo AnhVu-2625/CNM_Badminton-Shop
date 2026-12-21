@@ -1,176 +1,143 @@
 import type { DemoHandler } from "../../../shared/api/demoTypes";
 import { managementKey, readManagement } from "../../../shared/demo/store";
+import { money } from "../../../shared/ui/format";
 import { demoSession } from "../../authentication/demo/session";
-import { cartKey, cartPayload, readCart } from "../../cart-checkout/demo/cart";
-import { catalog } from "../../catalog/demo/catalog";
+import type { SavedAddress } from "../services/cartApi";
+import { normalizePhone, validateDelivery } from "../services/cartLogic";
+import { cartKey, demoCart, nextId, readCart, saveCart } from "./cart";
 
-export const handler: DemoHandler = async ({
-  path,
-  method,
-  body,
-  response,
-  fail,
-}) => {
-  if (method === "get" && path === "/cart") return response(cartPayload());
-  if (path === "/cart/items" && method === "post") {
-    const variant = catalog()
-      .flatMap((p) => p.variants)
-      .find((v) => v.id === Number(body.variant_id));
-    if (!variant) return fail("Phiên bản không tồn tại.");
-    const lines = readCart(),
-      line = lines.find((l) => l.variant_id === variant.id),
-      quantity = Number(body.quantity || 1);
-    const product = catalog().find((p) =>
-      p.variants.some((v) => v.id === variant.id),
-    )!;
-    const inCart = lines
-      .filter((l) => product.variants.some((v) => v.id === l.variant_id))
-      .reduce((s, l) => s + l.quantity, 0);
-    if (
-      !Number.isInteger(quantity) ||
-      quantity < 1 ||
-      inCart + quantity > (variant.inventory?.quantity || 0)
-    )
-      return fail("Số lượng không được vượt tồn kho hiện tại.");
-    if (line) line.quantity += quantity;
-    else
-      lines.push({
-        id: Math.max(0, ...lines.map((l) => l.id)) + 1,
-        variant_id: variant.id,
-        quantity,
-      });
-    localStorage.setItem(cartKey(), JSON.stringify(lines));
-    return response(cartPayload());
+function findCoupon(code: string, subtotal: number) {
+  const coupon = readManagement().coupons.find((c) => c.code === code.trim().toUpperCase());
+  if (!coupon) return { error: "Mã giảm giá không tồn tại." };
+  if (!coupon.active) return { error: "Mã giảm giá đang tạm dừng." };
+  if (subtotal < coupon.minimum) return { error: `Mã áp dụng cho đơn từ ${money(coupon.minimum)}.` };
+  return { code: coupon.code, discount: Math.round((subtotal * coupon.percent) / 100) };
+}
+
+export const handler: DemoHandler = async ({ path, method, params, body, response, fail }) => {
+  const isCart = path === "/cart" || path.startsWith("/cart/items");
+  if (!isCart && path !== "/checkout") return undefined;
+
+  const session = demoSession();
+  const isCustomer = !!session?.user.roles.includes("CUSTOMER");
+  const cartResponse = () => response({ data: demoCart(), cart_token: null });
+
+  if (isCart) {
+    if (session && !isCustomer && method !== "get")
+      return fail("Tài khoản quản trị không dùng giỏ hàng. Vui lòng đăng nhập tài khoản khách hàng.", 403);
+    if (path === "/cart") {
+      if (method === "delete") saveCart([]);
+      return cartResponse();
+    }
+    const before = readCart();
+    const id = Number(path.split("/")[3]);
+    if (method === "delete") {
+      saveCart(before.filter((line) => line.id !== id));
+      return cartResponse();
+    }
+    const lines = before.map((line) => ({ ...line }));
+    let line = lines.find((l) => (method === "post" ? l.variant_id === Number(body.variant_id) : l.id === id));
+    if (!line) {
+      if (method === "patch") return fail("Sản phẩm không còn trong giỏ hàng.", 404);
+      line = { id: nextId(lines), variant_id: Number(body.variant_id), quantity: 0 };
+      lines.push(line);
+    }
+    const quantity = Number(body.quantity ?? 1);
+    if (!Number.isInteger(quantity) || quantity < 1) return fail("Số lượng phải là số nguyên từ 1 đến 99.");
+    line.quantity = method === "post" ? line.quantity + quantity : quantity;
+    saveCart(lines);
+    const saved = demoCart().items.find((item) => item.id === line.id);
+    if (!saved || saved.quantity > saved.max_quantity) {
+      saveCart(before);
+      return fail(saved ? `Chỉ còn ${saved.max_quantity} sản phẩm có thể đặt.` : "Sản phẩm này đã ngừng bán.");
+    }
+    return cartResponse();
   }
-  if (path.startsWith("/cart/items/") && ["patch", "delete"].includes(method)) {
-    const id = Number(path.split("/").pop()),
-      lines = readCart();
-    if (method === "patch") {
-      const quantity = Number(body.quantity),
-        line = lines.find((l) => l.id === id),
-        product = catalog().find((p) =>
-          p.variants.some((v) => v.id === line?.variant_id),
-        );
-      const other = lines
-        .filter(
-          (l) =>
-            l.id !== id && product?.variants.some((v) => v.id === l.variant_id),
-        )
-        .reduce((s, l) => s + l.quantity, 0);
-      if (
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity + other > (product?.variants[0]?.inventory?.quantity || 0)
-      )
-        return fail("Số lượng không hợp lệ hoặc vượt tồn kho.");
-      if (line) line.quantity = quantity;
-    }
-    localStorage.setItem(
-      cartKey(),
-      JSON.stringify(
-        method === "delete" ? lines.filter((l) => l.id !== id) : lines,
-      ),
-    );
-    return response(cartPayload());
-  }
-  if (path === "/checkout" && method === "post") {
-    const session = demoSession();
-    if (!session) return fail("Vui lòng đăng nhập để đặt hàng.", 401);
-    if (!session.user.roles.includes("CUSTOMER"))
-      return fail("Chỉ khách hàng được đặt hàng.", 403);
-    if (body.payment_method !== "cod")
-      return fail(
-        "Bản dữ liệu mẫu hỗ trợ đặt đơn COD. Stripe cần cấu hình tích hợp thật, chưa thu tiền trong chế độ này.",
-      );
-    if (
-      !body.customer_name?.trim() ||
-      !body.customer_phone?.trim() ||
-      !body.shipping_address?.line1?.trim() ||
-      !body.shipping_address?.city?.trim()
-    )
-      return fail("Vui lòng nhập đầy đủ thông tin nhận hàng.");
-    const lines = readCart();
-    if (!lines.length) return fail("Giỏ hàng trống.");
-    const state = readManagement();
-    const items: {
-      product_id: number;
-      variant_id: number;
-      product_name: string;
-      quantity: number;
-      unit_price: number;
-    }[] = [];
-    const quantities = new Map<number, number>();
-    for (const line of lines) {
-      const p = catalog().find((p) =>
-        p.variants.some((v) => v.id === line.variant_id),
-      );
-      if (!p || !Number.isInteger(line.quantity) || line.quantity < 1)
-        return fail("Sản phẩm trong giỏ không còn hợp lệ.");
-      const qty = (quantities.get(p.id) || 0) + line.quantity;
-      quantities.set(p.id, qty);
-      if (qty > (p.variants[0]?.inventory?.quantity || 0))
-        return fail("Sản phẩm " + p.name + " không đủ tồn kho.");
-      items.push({
-        product_id: p.id,
-        variant_id: line.variant_id,
-        product_name: p.name,
-        quantity: line.quantity,
-        unit_price: p.base_price,
-      });
-    }
-    const subtotal = items.reduce((s, i) => s + i.quantity * i.unit_price, 0),
-      shipping = subtotal >= 1000000 ? 0 : 30000;
-    const coupon = body.coupon_code
-      ? state.coupons.find(
-          (c) =>
-            c.code === body.coupon_code && c.active && subtotal >= c.minimum,
-        )
-      : undefined;
-    if (body.coupon_code && !coupon)
-      return fail("Mã giảm giá không hợp lệ hoặc chưa đủ điều kiện.");
-    const discount = coupon ? Math.round((subtotal * coupon.percent) / 100) : 0;
-    const id = Math.max(0, ...state.orders.map((o) => o.id)) + 1;
-    const order = {
-      id,
-      code: "BS-" + Date.now().toString().slice(-8),
-      customer: body.customer_name.trim(),
-      phone: body.customer_phone.trim(),
-      total: subtotal + shipping - discount,
-      status: "pending",
-      paid: false,
-      method: "COD",
-      date: new Date().toLocaleDateString("en-CA"),
-      employeeId: 2,
-      stringing: false,
-      userId: session.user.id,
-      subtotal,
-      shippingFee: shipping,
-      discount,
-      address: body.shipping_address,
-      items,
-    };
-    for (const [pid, qty] of quantities) {
-      state.products.find((p) => p.id === pid)!.stock -= qty;
-    }
-    state.orders.unshift(order);
-    state.logs.unshift({
-      id: Math.max(0, ...state.logs.map((l) => l.id)) + 1,
-      text: "Đơn hàng mới " + order.code + "; đã trừ kho.",
-      actor: session.user.name,
-      date: new Date().toISOString(),
-    });
-    localStorage.setItem(managementKey, JSON.stringify(state));
-    localStorage.removeItem(cartKey());
-    window.dispatchEvent(new Event("shop-cart-change"));
+
+  if (!session) return fail("Vui lòng đăng nhập để đặt hàng.", 401);
+  if (!isCustomer) return fail("Chỉ khách hàng được đặt hàng.", 403);
+  const addressKey = `badminton-demo-addresses-user-${session.user.id}`;
+  const addresses: SavedAddress[] = JSON.parse(localStorage.getItem(addressKey) || "[]");
+  const code = String((method === "get" ? params.get("coupon_code") : body.coupon_code) || "");
+  const coupon = code ? findCoupon(code, demoCart().summary.subtotal) : null;
+  const cart = demoCart(() => coupon?.discount || 0);
+
+  if (method === "get")
     return response({
       data: {
-        ...order,
-        customer_name: order.customer,
-        payment_method: "cod",
-        payment_status: "unpaid",
+        cart,
+        coupon: coupon && {
+          code: coupon.code || code,
+          valid: !coupon.error,
+          message: coupon.error || "Đã áp dụng mã giảm giá.",
+        },
+        contact: { name: session.user.name, email: session.user.email, phone: session.user.phone || null },
+        addresses,
+        payment_methods: [
+          { id: "cod", available: true, reason: null },
+          { id: "stripe", available: false, reason: "Bản dữ liệu mẫu chỉ hỗ trợ thanh toán khi nhận hàng." },
+        ],
       },
-      message: "Đặt hàng thành công.",
     });
+
+  if (!cart.items.length) return fail("Giỏ hàng trống.");
+  if (cart.summary.has_issues) return fail("Một số sản phẩm không đủ hàng. Vui lòng xem lại giỏ hàng.", 409);
+  if (coupon?.error) return fail(coupon.error);
+  if (body.payment_method !== "cod") return fail("Bản dữ liệu mẫu chỉ hỗ trợ thanh toán khi nhận hàng.");
+  let address = addresses.find((a) => a.id === body.address_id);
+  if (!address) {
+    const form = {
+      customer_name: body.customer_name || "", customer_phone: body.customer_phone || "", customer_email: "",
+      line1: body.shipping_address?.line1 || "", ward: body.shipping_address?.ward || "", city: body.shipping_address?.city || "",
+    };
+    const problem = Object.values(validateDelivery(form, false))[0];
+    if (problem) return fail(problem);
+    address = {
+      id: nextId(addresses), receiver_name: form.customer_name, phone: normalizePhone(form.customer_phone),
+      line1: form.line1, ward: form.ward, city: form.city, is_default: !addresses.length,
+    };
+    if (body.save_address) localStorage.setItem(addressKey, JSON.stringify([...addresses, address]));
   }
-  return undefined;
+
+  const state = readManagement();
+  const { summary } = cart;
+  const order = {
+    id: nextId(state.orders),
+    code: "BS-" + Date.now().toString().slice(-8),
+    customer: address.receiver_name,
+    phone: address.phone,
+    total: summary.total,
+    status: "pending",
+    paid: false,
+    method: "COD",
+    date: new Date().toLocaleDateString("en-CA"),
+    employeeId: 2,
+    stringing: false,
+    userId: session.user.id,
+    subtotal: summary.subtotal,
+    shippingFee: summary.shipping_fee,
+    discount: summary.discount,
+    address,
+    items: cart.items.map((line) => ({
+      product_id: line.variant.product.id,
+      variant_id: line.variant_id,
+      product_name: line.variant.product.name,
+      quantity: line.quantity,
+      unit_price: line.unit_price,
+    })),
+  };
+  for (const item of order.items) state.products.find((p) => p.id === item.product_id)!.stock -= item.quantity;
+  state.orders.unshift(order);
+  state.logs.unshift({
+    id: nextId(state.logs),
+    text: `Đơn hàng mới ${order.code}; đã trừ kho.`,
+    actor: session.user.name,
+    date: new Date().toISOString(),
+  });
+  localStorage.setItem(managementKey, JSON.stringify(state));
+  localStorage.removeItem(cartKey());
+  return response({
+    data: { ...order, customer_name: order.customer, payment_method: "cod", payment_status: "unpaid" },
+    message: "Đặt hàng thành công.",
+  });
 };

@@ -3,7 +3,7 @@
 namespace App\Modules\Orders\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Inventory\Models\StockTransaction;
+use App\Modules\CartCheckout\Services\CheckoutService;
 use App\Modules\Orders\Models\Order;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,23 +24,19 @@ class OrderController extends Controller
         return response()->json(['data' => $order]);
     }
 
-    public function cancelMyOrder(Request $request, $id)
+    public function cancelMyOrder(Request $request, CheckoutService $checkout, $id)
     {
-        $order = Order::with('items.variant.inventory')->where('user_id', $request->user()->id)->findOrFail($id);
-        if (! in_array($order->status, ['pending', 'confirmed'])) {
-            return response()->json(['message' => 'Không thể hủy đơn ở trạng thái hiện tại.'], 422);
-        }
-        DB::transaction(function () use ($order, $request) {
-            foreach ($order->items as $it) {
-                if ($it->variant?->inventory && $order->payment_method !== 'stripe') {
-                    $it->variant->inventory->increment('quantity', $it->quantity);
-                    StockTransaction::create(['variant_id' => $it->variant_id, 'inventory_id' => $it->variant->inventory->id, 'type' => 'return', 'quantity' => $it->quantity, 'reference_type' => 'order_cancel', 'reference_id' => $order->id, 'performed_by' => $request->user()->id, 'created_at' => now()]);
-                }
+        return DB::transaction(function () use ($request, $checkout, $id) {
+            // Re-read under lock: two quick cancel clicks must not return the stock twice.
+            $order = Order::where('user_id', $request->user()->id)->lockForUpdate()->findOrFail($id);
+            if (! in_array($order->status, ['pending', 'confirmed'])) {
+                return response()->json(['message' => 'Không thể hủy đơn ở trạng thái hiện tại.'], 422);
             }
+            $checkout->release($order, $request->user());
             $order->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-        });
 
-        return response()->json(['message' => 'Đã hủy đơn hàng.']);
+            return response()->json(['message' => 'Đã hủy đơn hàng.']);
+        });
     }
 
     public function adminIndex(Request $request)

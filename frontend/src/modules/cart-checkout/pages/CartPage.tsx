@@ -1,145 +1,185 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { api } from "../../../services/api";
-import type { Cart } from "../../../types/index";
-
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
+import "../cart-checkout.css";
+import { CartLine } from "../components/CartLine";
+import { Notice, PageSkeleton } from "../components/Notice";
+import { ShippingRally } from "../components/ShippingRally";
+import { Totals } from "../components/Totals";
+import {
+  addToCart, clearCart, fetchCart, removeLine, setQuantity, toProblem,
+  type CartData, type CartLineData,
+} from "../services/cartApi";
+
+const SAVE_DELAY = 350;
+
 export function CartPage() {
-  const [cart, setCart] = useState<Cart | null>(null);
-  const nav = useNavigate();
+  const { user } = useAuth();
+  const isStaff = !!user && !user.roles.includes("CUSTOMER");
+  const [cart, setCart] = useState<CartData | null>(null);
+  const [problem, setProblem] = useState("");
+  // Quantities the customer chose that the server has not confirmed yet.
+  const [drafts, setDrafts] = useState<Record<number, number>>({});
+  const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
+  const [removed, setRemoved] = useState<CartLineData[]>([]);
+  const [working, setWorking] = useState(false);
+  const timers = useRef(new Map<number, number>());
+  const latest = useRef(0);
 
-  const load = () =>
-    api.get("/cart").then((r) => {
-      setCart(r.data.data);
-      if (r.data.cart_token)
-        localStorage.setItem("cart_token", r.data.cart_token);
-    });
-
-  useEffect(() => {
-    load();
+  /** Runs a cart request; an older response never overwrites a newer one. */
+  const run = useCallback(async (request: () => Promise<CartData>) => {
+    const ticket = ++latest.current;
+    const next = await request();
+    if (ticket === latest.current) setCart(next);
   }, []);
 
-  const upd = async (id: number, quantity: number) => {
-    await api.patch(`/cart/items/${id}`, { quantity });
-    load();
+  const load = useCallback(() => {
+    setProblem("");
+    run(fetchCart).catch((e) => setProblem(toProblem(e).message));
+  }, [run]);
+
+  useEffect(load, [load, user?.id]);
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((timer) => clearTimeout(timer));
+  }, []);
+
+  const changeQuantity = (id: number, quantity: number) => {
+    setDrafts((all) => ({ ...all, [id]: quantity }));
+    setLineErrors(({ [id]: _, ...rest }) => rest);
+    clearTimeout(timers.current.get(id));
+    timers.current.set(id, window.setTimeout(async () => {
+      try {
+        await run(() => setQuantity(id, quantity));
+      } catch (e) {
+        setLineErrors((all) => ({ ...all, [id]: toProblem(e).message }));
+        await run(fetchCart).catch(() => {});
+      }
+      // Keep the draft if the customer has clicked again meanwhile.
+      setDrafts((all) => {
+        if (all[id] !== quantity) return all;
+        const { [id]: _, ...rest } = all;
+        return rest;
+      });
+    }, SAVE_DELAY));
   };
 
-  const del = async (id: number) => {
-    await api.delete(`/cart/items/${id}`);
-    load();
+  const change = async (request: () => Promise<CartData>, undo: CartLineData[]) => {
+    setWorking(true);
+    setProblem("");
+    try {
+      await run(request);
+      setRemoved(undo);
+    } catch (e) {
+      setProblem(toProblem(e).message);
+    }
+    setWorking(false);
   };
+  const remove = (line: CartLineData) => {
+    clearTimeout(timers.current.get(line.id));
+    setDrafts(({ [line.id]: _, ...rest }) => rest);
+    void change(() => removeLine(line.id), [line]);
+  };
+  const undo = () =>
+    change(async () => {
+      let next = cart!;
+      for (const line of removed) next = await addToCart(line.variant_id, line.quantity);
+      return next;
+    }, []);
 
-  const total = (cart?.items || []).reduce(
-    (s, i) => s + Number(i.unit_price) * i.quantity,
-    0,
+  if (isStaff)
+    return (
+      <Notice title="Tài khoản quản trị không mua hàng" action={{ label: "Về trang chủ", to: "/" }}>
+        Đăng xuất rồi đăng nhập bằng tài khoản khách hàng để dùng giỏ hàng.
+      </Notice>
+    );
+  if (!cart)
+    return problem ? (
+      <Notice title="Chưa tải được giỏ hàng" action={{ label: "Tải lại", onClick: load }}>{problem}</Notice>
+    ) : (
+      <PageSkeleton />
+    );
+
+  const undoBar = removed.length > 0 && (
+    <div className="cc-undo" role="status">
+      <span>
+        Đã bỏ {removed.length === 1 ? removed[0].variant.product.name : `${removed.length} sản phẩm`} khỏi giỏ.
+      </span>
+      {removed.some((line) => !line.issue) && (
+        <button type="button" disabled={working} onClick={undo}>Hoàn tác</button>
+      )}
+    </div>
+  );
+
+  if (!cart.items.length)
+    return (
+      <>
+        <Notice title="Giỏ hàng chưa có gì" action={{ label: "Xem sản phẩm", to: "/products" }}>
+          Chọn vợt, giày hoặc ống cầu, món bạn thêm sẽ nằm ở đây.
+        </Notice>
+        {undoBar}
+      </>
+    );
+
+  const { summary } = cart;
+  const saving = working || Object.keys(drafts).length > 0;
+  const canCheckout = !saving && !summary.has_issues;
+  const next = user
+    ? { label: "Đặt hàng", to: "/checkout" }
+    : { label: "Đăng nhập để đặt hàng", to: "/login?next=/checkout" };
+  const checkoutButton = canCheckout ? (
+    <Link className="shop-button cc-go" to={next.to}>{next.label}</Link>
+  ) : (
+    <button type="button" className="shop-button cc-go" disabled>{saving ? "Đang cập nhật…" : next.label}</button>
   );
 
   return (
-    <div className="container-page" style={{ padding: "28px 20px" }}>
-      <h1 style={{ color: "#102A43" }}>Giỏ hàng</h1>
-
-      <div
-        className="card"
-        tabIndex={0}
-        role="region"
-        aria-label="Bảng dữ liệu có thể cuộn ngang"
-        style={{ padding: 16, overflowX: "auto" }}
-      >
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Sản phẩm</th>
-              <th>Đơn giá</th>
-              <th>SL</th>
-              <th>Thành tiền</th>
-              <th></th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {(cart?.items || []).map((i) => (
-              <tr key={i.id}>
-                <td>
-                  <div style={{ fontWeight: 600 }}>
-                    {i.variant?.product?.name}
-                  </div>
-                  <div style={{ fontSize: 12, color: "#627d98" }}>
-                    {i.variant?.name || i.variant?.sku}
-                  </div>
-                </td>
-                <td>{money(i.unit_price)}</td>
-
-                <td>
-                  <input
-                    className="input"
-                    type="number"
-                    min={1}
-                    value={i.quantity}
-                    onChange={(e) => upd(i.id, Number(e.target.value) || 1)}
-                    style={{ width: 80 }}
-                  />
-                </td>
-
-                <td style={{ fontWeight: 700 }}>
-                  {money(Number(i.unit_price) * i.quantity)}
-                </td>
-                <td>
-                  <button className="btn-outline" onClick={() => del(i.id)}>
-                    Xóa
-                  </button>
-                </td>
-              </tr>
-            ))}
-
-            {(!cart?.items || cart.items.length === 0) && (
-              <tr>
-                <td colSpan={5} style={{ padding: 24, color: "#627d98" }}>
-                  Giỏ hàng đang trống.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+    <div className="cc-page">
+      <header className="cc-head">
+        <h1>Giỏ hàng</h1>
+        <button type="button" className="cc-link" disabled={saving} onClick={() => change(clearCart, cart.items)}>
+          Xóa tất cả
+        </button>
+      </header>
+      {problem && <p className="cc-alert" role="alert">{problem}</p>}
+      {undoBar}
+      <div className="cc-layout">
+        <ul className="cc-lines">
+          {cart.items.map((line) => (
+            <CartLine
+              key={line.id}
+              line={line}
+              quantity={drafts[line.id] ?? line.quantity}
+              error={lineErrors[line.id]}
+              onQuantity={(quantity) => changeQuantity(line.id, quantity)}
+              onRemove={() => remove(line)}
+            />
+          ))}
+        </ul>
+        <aside className="cc-summary" aria-label="Tóm tắt giỏ hàng" aria-busy={saving}>
+          {summary.subtotal > 0 && (
+            <>
+              <ShippingRally summary={summary} />
+              <Totals summary={summary} />
+            </>
+          )}
+          {checkoutButton}
+          <p className="cc-hint">
+            {summary.has_issues
+              ? "Xử lý các sản phẩm báo đỏ trước khi đặt hàng."
+              : user
+                ? "Nhập mã giảm giá ở bước tiếp theo."
+                : "Giỏ hàng được giữ nguyên và chuyển vào tài khoản khi bạn đăng nhập."}
+          </p>
+          <Link className="cc-link" to="/products">Tiếp tục mua sắm</Link>
+        </aside>
       </div>
-
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          marginTop: 18,
-          gap: 16,
-          flexWrap: "wrap",
-        }}
-      >
-        <Link to="/products" className="btn-outline">
-          Tiếp tục mua sắm
-        </Link>
-
-        <div
-          className="card"
-          style={{ padding: 18, minWidth: 0, width: "min(100%, 340px)" }}
-        >
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              marginBottom: 8,
-            }}
-          >
-            <span>Tạm tính</span>
-            <b>{money(total)}</b>
-          </div>
-
-          <button
-            className="btn-primary"
-            style={{ width: "100%", marginTop: 10 }}
-            disabled={!cart?.items?.length}
-            onClick={() => nav("/checkout")}
-          >
-            Tiến hành đặt hàng
-          </button>
-        </div>
+      <div className="cc-bar">
+        <span>
+          Tổng cộng <strong>{money(summary.total)}</strong>
+        </span>
+        {checkoutButton}
       </div>
     </div>
   );

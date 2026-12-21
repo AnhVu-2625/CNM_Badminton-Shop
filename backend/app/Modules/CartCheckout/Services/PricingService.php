@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Modules\CartCheckout\Services;
+
+/** The only place that turns lines into an amount to pay. All amounts are whole VND. */
+class PricingService
+{
+    public const FREE_SHIPPING_FROM = 1_000_000;
+
+    public const SHIPPING_FEE = 30_000;
+
+    public function vnd(mixed $amount): int
+    {
+        return (int) round((float) $amount);
+    }
+
+    public function totals(int $subtotal, int $discount = 0): array
+    {
+        $discount = min($discount, $subtotal);
+        $shipping = $subtotal === 0 || $subtotal >= self::FREE_SHIPPING_FROM ? 0 : self::SHIPPING_FEE;
+
+        return [
+            'subtotal' => $subtotal,
+            'discount' => $discount,
+            'shipping_fee' => $shipping,
+            'total' => $subtotal - $discount + $shipping,
+            'free_shipping_from' => self::FREE_SHIPPING_FROM,
+            'free_shipping_remaining' => max(0, self::FREE_SHIPPING_FROM - $subtotal),
+        ];
+    }
+}
