@@ -101,19 +101,28 @@ class CheckoutService
         return [$order->load('items'), $created];
     }
 
-    /** Gives back what an order took: stock (once, according to the stock ledger) and its coupon use. */
+    /**
+     * Gives back what an order took: stock (according to the stock ledger) and its coupon use.
+     * Safe to call again, even at the same moment: the order row is locked and only the first call finds anything to return.
+     */
     public function release(Order $order, ?User $actor): void
     {
-        $taken = StockTransaction::where('reference_id', $order->id)->whereIn('reference_type', ['order', 'order_cancel'])
-            ->groupBy('variant_id')->selectRaw('variant_id, -sum(quantity) as quantity')->pluck('quantity', 'variant_id')
-            ->filter(fn ($quantity) => $quantity > 0);
+        DB::transaction(function () use ($order, $actor) {
+            Order::whereKey($order->id)->lockForUpdate()->first();
+            $taken = StockTransaction::where('reference_id', $order->id)->whereIn('reference_type', ['order', 'order_cancel'])
+                ->groupBy('variant_id')->selectRaw('variant_id, -sum(quantity) as quantity')->pluck('quantity', 'variant_id')
+                ->filter(fn ($quantity) => $quantity > 0);
+            if ($taken->isEmpty()) {
+                return;
+            }
 
-        foreach (Inventory::whereIn('variant_id', $taken->keys())->orderBy('id')->lockForUpdate()->get() as $inventory) {
-            $quantity = (int) $taken[$inventory->variant_id];
-            $inventory->increment('quantity', $quantity);
-            $this->record($inventory, 'return', $quantity, 'order_cancel', $order, $actor);
-        }
-        $this->coupons->release($order->coupon_code);
+            foreach (Inventory::whereIn('variant_id', $taken->keys())->orderBy('id')->lockForUpdate()->get() as $inventory) {
+                $quantity = (int) $taken[$inventory->variant_id];
+                $inventory->increment('quantity', $quantity);
+                $this->record($inventory, 'return', $quantity, 'order_cancel', $order, $actor);
+            }
+            $this->coupons->release($order->coupon_code);
+        }, 3);
     }
 
     /** Always locks in id order, so two carts sharing products cannot deadlock. */

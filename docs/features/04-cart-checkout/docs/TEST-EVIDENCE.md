@@ -4,13 +4,22 @@
 
 | Kiểm tra | Kết quả |
 |---|---|
-| `php artisan test app/Modules/CartCheckout` (SQLite) | 28 test đạt |
+| `php artisan test app/Modules/CartCheckout` (SQLite) | 29 test đạt |
 | Toàn bộ test trong `app/Modules` trên PostgreSQL 16 | 33 test, 252 assertion đạt |
 | `node --test src/modules/cart-checkout/tests/cartLogic.test.mjs` | 7 test đạt |
 | `npm run build` | Đạt |
 | Trình duyệt Chromium với API thật + PostgreSQL, và bản dữ liệu mẫu | 27 bước đạt, không có lỗi JavaScript |
 
 `backend/tests/Feature/ModuleArchitectureTest.php` ghi cứng 39 route nên báo đỏ sau khi M04 thêm 2 route (`GET /checkout`, `DELETE /cart`). Đây là file dùng chung, cần cập nhật số route ở PR tích hợp.
+
+## Rà lại sau khi hoàn thành M06, M13
+
+Hai lỗi tìm thấy và đã sửa:
+
+- Gọi `CheckoutService::release()` nhiều lần cho một đơn thì tồn hoàn một lần nhưng lượt dùng mã bị trả nhiều lần. Có test tái hiện.
+- Đổi số lượng rồi rời trang giỏ ngay thì thay đổi bị mất. Đã kiểm tra lại trên trình duyệt.
+
+Chạy lại sau khi sửa, dùng SQLite: 76 test trong `app/Modules` và 27 test FE đạt; 27 kiểm tra trên trình duyệt với API thật, đủ 4 actor, đều đạt. Chưa chạy lại hai bản sửa này trên PostgreSQL.
 
 ## Theo actor
 

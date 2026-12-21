@@ -24,7 +24,8 @@ export function CartPage() {
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [removed, setRemoved] = useState<CartLineData[]>([]);
   const [working, setWorking] = useState(false);
-  const timers = useRef(new Map<number, number>());
+  // Quantity changes still waiting for the customer to stop clicking.
+  const waiting = useRef(new Map<number, { timer: number; quantity: number }>());
   const latest = useRef(0);
 
   /** Runs a cart request; an older response never overwrites a newer one. */
@@ -41,15 +42,23 @@ export function CartPage() {
 
   useEffect(load, [load, user?.id]);
   useEffect(() => {
-    const pending = timers.current;
-    return () => pending.forEach((timer) => clearTimeout(timer));
+    const pending = waiting.current;
+    return () => {
+      // Leaving right after a click must not lose the change: save it now instead of dropping it.
+      pending.forEach(({ timer, quantity }, id) => {
+        clearTimeout(timer);
+        setQuantity(id, quantity).catch(() => {});
+      });
+      pending.clear();
+    };
   }, []);
 
   const changeQuantity = (id: number, quantity: number) => {
     setDrafts((all) => ({ ...all, [id]: quantity }));
     setLineErrors(({ [id]: _, ...rest }) => rest);
-    clearTimeout(timers.current.get(id));
-    timers.current.set(id, window.setTimeout(async () => {
+    clearTimeout(waiting.current.get(id)?.timer);
+    const timer = window.setTimeout(async () => {
+      waiting.current.delete(id);
       try {
         await run(() => setQuantity(id, quantity));
       } catch (e) {
@@ -62,7 +71,8 @@ export function CartPage() {
         const { [id]: _, ...rest } = all;
         return rest;
       });
-    }, SAVE_DELAY));
+    }, SAVE_DELAY);
+    waiting.current.set(id, { timer, quantity });
   };
 
   const change = async (request: () => Promise<CartData>, undo: CartLineData[]) => {
@@ -77,7 +87,8 @@ export function CartPage() {
     setWorking(false);
   };
   const remove = (line: CartLineData) => {
-    clearTimeout(timers.current.get(line.id));
+    clearTimeout(waiting.current.get(line.id)?.timer);
+    waiting.current.delete(line.id);
     setDrafts(({ [line.id]: _, ...rest }) => rest);
     void change(() => removeLine(line.id), [line]);
   };

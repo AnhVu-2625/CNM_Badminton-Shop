@@ -5,6 +5,7 @@ namespace App\Modules\CartCheckout\Tests\Feature;
 use App\Modules\Authentication\Models\User;
 use App\Modules\CartCheckout\Events\OrderPlaced;
 use App\Modules\CartCheckout\Models\Cart;
+use App\Modules\CartCheckout\Services\CheckoutService;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
@@ -279,6 +280,21 @@ class CartCheckoutTest extends TestCase
         $this->as($customer)->postJson("/api/v1/my/orders/$id/cancel")->assertOk();
         $this->as($customer)->postJson("/api/v1/my/orders/$id/cancel")->assertStatus(422);
         $this->assertSame([0, 0, 40], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+    }
+
+    public function test_releasing_an_order_twice_returns_stock_and_coupon_use_once(): void
+    {
+        Coupon::first()->update(['used_count' => 5]); // Uses that belong to other customers' orders.
+        Coupon::first()->promotion->update(['used_count' => 5]);
+        $id = $this->as($this->customerWithCart(1))->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))
+            ->assertCreated()->json('data.id');
+        $this->assertSame([6, 6, 39], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+
+        // M05 calls this directly when a payment expires, and its webhook can arrive more than once.
+        foreach (range(1, 3) as $ignored) {
+            app(CheckoutService::class)->release(Order::find($id), null);
+        }
+        $this->assertSame([5, 5, 40], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
     }
 
     #[DataProvider('brokenCoupons')]

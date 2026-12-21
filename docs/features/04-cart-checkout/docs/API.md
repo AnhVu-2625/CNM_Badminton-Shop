@@ -67,7 +67,7 @@ Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 - **Phí vận chuyển:** 30.000₫, miễn phí khi tạm tính từ 1.000.000₫.
 - **Đặt hàng** chạy trong một transaction: khóa giỏ → khóa tồn theo thứ tự id → khóa mã giảm giá → tính tiền → tạo đơn → trừ tồn và ghi `stock_transactions` → tăng lượt dùng mã → xóa giỏ. Lỗi ở bước nào thì hoàn tác toàn bộ.
 - **Tồn bán được** = `quantity - reserved_quantity`. Trừ tồn khi tạo đơn cho mọi phương thức, theo đặc tả Module 7.
-- **Hủy đơn** gọi `CheckoutService::release()`: hoàn tồn theo sổ kho và trả lượt dùng mã, chỉ một lần. Ai được hủy và khi nào: xem hợp đồng M06.
+- **Hủy đơn** gọi `CheckoutService::release()`: hoàn tồn theo sổ kho và trả lượt dùng mã, chỉ một lần. Hàm tự khóa dòng đơn nên gọi lặp (ví dụ webhook đến hai lần) không hoàn thêm. Ai được hủy và khi nào: xem hợp đồng M06.
 - **Địa chỉ và giá** được sao chép vào đơn, sửa sổ địa chỉ hay giá sản phẩm sau này không đổi đơn cũ.
 
 ## Schema mới
