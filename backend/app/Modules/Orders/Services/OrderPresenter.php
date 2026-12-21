@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Services;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\CartCheckout\Services\BankTransfer;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderHistory;
 use App\Modules\Orders\Models\OrderItem;
@@ -21,13 +22,14 @@ class OrderPresenter
         'created_at', 'placed_at', 'cancel_reason', 'cancel_requested_at',
     ];
 
-    public function __construct(private OrderWorkflow $workflow) {}
+    public function __construct(private OrderWorkflow $workflow, private BankTransfer $transfer) {}
 
     public function forCustomer(Order $order): array
     {
         return [
             ...$this->common($order),
             'cancel' => $this->workflow->customerCancel($order),
+            'bank_transfer' => $this->transfer->instructions($order),
             ...$this->timeline($order, fn (OrderHistory $h) => $h->action === 'assigned' ? null : [
                 'note' => in_array($h->action, self::PUBLIC_NOTES) ? $h->note : null,
             ]),
@@ -43,6 +45,7 @@ class OrderPresenter
             'assignee' => $order->assignee?->only(['id', 'name']),
             'next' => $this->workflow->nextFor($order, $staff),
             'can_claim' => $open && ! $order->assigned_to && ! $staff->hasRole('ADMIN'),
+            'awaits_transfer' => $this->workflow->awaitsTransfer($order),
             'needs_refund' => $order->status === 'cancelled' && $order->payment_status === 'paid',
             ...$this->timeline($order, fn (OrderHistory $h) => ['note' => $h->note, 'actor' => $h->actor?->name]),
         ];

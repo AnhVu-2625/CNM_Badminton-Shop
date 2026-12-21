@@ -417,6 +417,38 @@
   gap: 12px;
 }
 
+.cc-transfer {
+  margin-bottom: 26px;
+  padding: 18px 20px;
+  border: 1px solid #cbd8e2;
+  border-radius: 6px;
+  background: #fff;
+}
+.cc-transfer h2 {
+  margin: 0 0 12px;
+  font-size: 18px;
+}
+.cc-transfer dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px 20px;
+  margin: 0;
+  font-size: 15px;
+}
+.cc-transfer dt {
+  color: #5d7283;
+}
+.cc-transfer dd {
+  margin: 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.cc-transfer p {
+  margin: 14px 0 0;
+  font-size: 15px;
+}
+
 .cc-bar {
   display: none;
 }

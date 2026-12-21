@@ -3,13 +3,19 @@ import { managementKey, readManagement } from "../../../shared/demo/store";
 import { money } from "../../../shared/ui/format";
 import { demoSession } from "../../authentication/demo/session";
 import type { SavedAddress } from "../services/cartApi";
-import { normalizePhone, validateDelivery } from "../services/cartLogic";
+import { couponRefusal, normalizePhone, validateDelivery } from "../services/cartLogic";
 import { cartKey, demoCart, nextId, readCart, saveCart } from "./cart";
 
-function findCoupon(code: string, subtotal: number) {
-  const coupon = readManagement().coupons.find((c) => c.code === code.trim().toUpperCase());
+/** Same rule as the "Chào khách mới" promotion in the database. */
+const NEW_CUSTOMER_CODES = ["BADMINTON10"];
+
+function findCoupon(code: string, subtotal: number, userId: number) {
+  const state = readManagement();
+  const coupon = state.coupons.find((c) => c.code === code.trim().toUpperCase());
   if (!coupon) return { error: "Mã giảm giá không tồn tại." };
   if (!coupon.active) return { error: "Mã giảm giá đang tạm dừng." };
+  const refusal = couponRefusal(coupon.code, NEW_CUSTOMER_CODES.includes(coupon.code), state.orders.filter((o) => o.userId === userId));
+  if (refusal) return { error: refusal };
   if (subtotal < coupon.minimum) return { error: `Mã áp dụng cho đơn từ ${money(coupon.minimum)}.` };
   return { code: coupon.code, discount: Math.round((subtotal * coupon.percent) / 100) };
 }
@@ -59,7 +65,7 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
   const addressKey = `badminton-demo-addresses-user-${session.user.id}`;
   const addresses: SavedAddress[] = JSON.parse(localStorage.getItem(addressKey) || "[]");
   const code = String((method === "get" ? params.get("coupon_code") : body.coupon_code) || "");
-  const coupon = code ? findCoupon(code, demoCart().summary.subtotal) : null;
+  const coupon = code ? findCoupon(code, demoCart().summary.subtotal, session.user.id) : null;
   const cart = demoCart(() => coupon?.discount || 0);
 
   if (method === "get")
@@ -75,6 +81,7 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
         addresses,
         payment_methods: [
           { id: "cod", available: true, reason: null },
+          { id: "bank_transfer", available: false, reason: "Bản dữ liệu mẫu chỉ hỗ trợ thanh toán khi nhận hàng." },
           { id: "stripe", available: false, reason: "Bản dữ liệu mẫu chỉ hỗ trợ thanh toán khi nhận hàng." },
         ],
       },
@@ -117,6 +124,7 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
     subtotal: summary.subtotal,
     shippingFee: summary.shipping_fee,
     discount: summary.discount,
+    coupon: coupon?.code,
     address,
     items: cart.items.map((line) => ({
       product_id: line.variant.product.id,

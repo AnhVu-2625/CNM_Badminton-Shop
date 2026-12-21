@@ -14,7 +14,7 @@ export const STATUS_LABELS: Record<string, string> = {
 };
 export const FILTERS = ["pending", "confirmed", "shipping", "completed", "cancelled"] as const;
 
-/** Stripe orders share "pending" in the database but customers must know they still have to pay. */
+/** Card and bank transfer orders share "pending" in the database but customers must know they still have to pay. */
 export function statusLabel(order: StatusSource) {
   return order.awaiting_payment ? "Chờ thanh toán" : (STATUS_LABELS[order.status] ?? order.status);
 }
@@ -43,6 +43,7 @@ export const EVENT_LABELS: Record<string, string> = {
   cancel_requested: "Khách yêu cầu hủy đơn",
   cancel_rejected: "Shop từ chối yêu cầu hủy",
   assigned: "Phân công xử lý",
+  payment_received: "Shop đã nhận tiền chuyển khoản",
 };
 
 const STEPS = ["pending", "confirmed", "shipping", "completed"];

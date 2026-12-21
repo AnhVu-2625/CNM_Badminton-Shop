@@ -64,6 +64,9 @@ Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 ## Quy tắc nghiệp vụ
 
 - **Gộp giỏ:** request giỏ hàng đầu tiên sau đăng nhập có cả Bearer token và `X-Cart-Token`, Backend gộp rồi xóa giỏ tạm nên không gộp hai lần. Số lượng cộng dồn; vượt tồn thì báo ở dòng đó, không tự cắt.
+- **Mã giảm giá:** mỗi tài khoản dùng một mã một lần, tính trên các đơn chưa hủy; hủy đơn thì được dùng lại. Chương trình có điều kiện `new_customer` trong `promotion_conditions` (như "Chào khách mới") chỉ dành cho tài khoản chưa có đơn nào.
+- **Phương thức thanh toán:** `cod` (tiền mặt khi nhận), `bank_transfer` (chuyển khoản), `stripe` (thẻ, chờ M05). Chuyển khoản chỉ mở khi có đủ ba biến môi trường `BANK_TRANSFER_BANK`, `BANK_TRANSFER_ACCOUNT_NUMBER`, `BANK_TRANSFER_ACCOUNT_NAME`. Phản hồi đặt hàng kèm `bank_transfer`: tài khoản, số tiền, nội dung (mã đơn), hạn chuyển.
+- **Hai người mua món cuối cùng:** thêm vào giỏ không giữ hàng, ai đặt trước thì được. Dòng tồn kho bị khóa khi đặt nên người sau nhận 409 `CART_CHANGED`, không tạo đơn, giỏ giữ nguyên.
 - **Phí vận chuyển:** 30.000₫, miễn phí khi tạm tính từ 1.000.000₫.
 - **Đặt hàng** chạy trong một transaction: khóa giỏ → khóa tồn theo thứ tự id → khóa mã giảm giá → tính tiền → tạo đơn → trừ tồn và ghi `stock_transactions` → tăng lượt dùng mã → xóa giỏ. Lỗi ở bước nào thì hoàn tác toàn bộ.
 - **Tồn bán được** = `quantity - reserved_quantity`. Trừ tồn khi tạo đơn cho mọi phương thức, theo đặc tả Module 7.
@@ -77,6 +80,8 @@ Migration `2026_12_21_100000_enforce_one_cart_per_user_and_add_checkout_attempts
 - `carts.user_id` là duy nhất. Giỏ trùng có sẵn được gộp trước khi thêm ràng buộc.
 - Bảng `checkout_attempts(user_id, idempotency_key, order_id)`, duy nhất theo `(user_id, idempotency_key)`.
 
+Migration `2026_12_21_130000_limit_welcome_promotion_to_new_customers`: thêm điều kiện `new_customer` cho chương trình "Chào khách mới" có sẵn.
+
 Sau khi pull: `docker compose --profile tools run --rm php php artisan migrate --force`.
 
 ## Điểm nối cho module khác
@@ -85,6 +90,6 @@ Sau khi pull: `docker compose --profile tools run --rm php php artisan migrate -
 |---|---|
 | M01 (Mỹ) | Không cần gọi gì để gộp giỏ. Trang giỏ mở `/login?next=/checkout`; Login có thể đọc `next` để đưa khách quay lại. Địa chỉ đọc/ghi qua `customer_addresses` |
 | M05 (Thu) | Đặt tên route tạo phiên Stripe là `payments.stripe.session` và có `STRIPE_SECRET` thì lựa chọn Stripe tự mở. Đơn Stripe tạo ở `payment_status = pending`, tồn đã trừ; hết hạn thanh toán gọi `CheckoutService::release()` |
-| M08 (Thu) | Số tiền giảm lấy từ `CouponCalculator`; M04 kiểm tra thêm hạn mức và tăng/trả `used_count` |
+| M08 (Thu) | Số tiền giảm lấy từ `CouponCalculator`; M04 kiểm tra thêm hạn mức, một lần mỗi tài khoản, điều kiện `new_customer` và tăng/trả `used_count` |
 | M11 (Mỹ) | Lắng nghe sự kiện `App\Modules\CartCheckout\Events\OrderPlaced`, phát một lần sau khi đơn đã lưu. Lỗi gửi mail không làm hỏng đơn |
 | M14 (Vũ) | `cart_items` đang duy nhất theo `(cart_id, variant_id)`. Cần thống nhất schema trước khi thêm căng cước theo dòng |

@@ -17,13 +17,14 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 
 | Từ | Sang được | Ai | Điều kiện |
 |---|---|---|---|
-| `pending` | `confirmed` | Nhân viên, Admin | Đơn Stripe phải đã thanh toán |
+| `pending` | `confirmed` | Nhân viên, Admin | Đơn Stripe, chuyển khoản phải đã thanh toán |
 | `confirmed` | `shipping` | Nhân viên, Admin | Có đơn vị vận chuyển |
 | `shipping` | `completed` | Nhân viên, Admin | COD tự ghi nhận `paid` |
 | `pending`, `confirmed` | `cancelled` | Nhân viên, Admin | Có lý do |
 | `shipping` | `cancelled` | Chỉ Admin | Có lý do, dùng khi giao không thành công |
 
-- "Chờ thanh toán" là `pending` của đơn Stripe chưa trả tiền (`awaiting_payment = true`).
+- "Chờ thanh toán" là `pending` của đơn Stripe hoặc chuyển khoản chưa trả tiền (`awaiting_payment = true`).
+- Đơn chuyển khoản chưa trả tiền sau 24 giờ tự hủy và hoàn tồn. Chưa có scheduler nên việc này chạy khi có người mở giỏ, đặt hàng hoặc danh sách đơn quản trị, tối đa mỗi phút một lần.
 - `processing` và `returned` còn trong database cũ nhưng không chuyển vào được nữa. Đổi trả nằm ngoài phiên bản đầu (mục E của đặc tả).
 - Đang có yêu cầu hủy thì phải trả lời trước, mọi chuyển trạng thái khác trả 409.
 
@@ -48,6 +49,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 | PATCH | `/admin/orders/{id}/status` | `{status, carrier?, tracking_code?, note?}` |
 | PATCH | `/admin/orders/{id}/assignee` | `{user_id}`. Nhân viên chỉ tự nhận đơn trống; Admin giao cho bất kỳ ai hoặc `null` (route mới) |
 | POST | `/admin/orders/{id}/cancel-request` | `{approve, note}`. Từ chối phải có `note` (route mới) |
+| POST | `/admin/orders/{id}/transfer` | `{note?}`. Xác nhận đã nhận tiền chuyển khoản, ghi `payments` và lịch sử. Đơn đã hủy vẫn ghi nhận được, khi đó `needs_refund = true` (route mới) |
 | GET | `/admin/orders/staff` | Admin lấy danh sách nhân viên phân công được (route mới) |
 
 `from`, `to` tính theo ngày Việt Nam.
@@ -58,7 +60,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 |---|---|
 | 403 | `ACCOUNT_LOCKED`, `PERMISSION_DENIED`, `NOT_ASSIGNED`, `ADMIN_ONLY` |
 | 404 | `ORDER_NOT_FOUND` |
-| 409 | `INVALID_TRANSITION`, `NO_REQUEST`, `ALREADY_REQUESTED`, `ORDER_CLOSED`, `AMOUNT_LOCKED` |
+| 409 | `INVALID_TRANSITION`, `NO_TRANSFER_DUE`, `NO_REQUEST`, `ALREADY_REQUESTED`, `ORDER_CLOSED`, `AMOUNT_LOCKED` |
 | 422 | `REASON_REQUIRED`, `CANNOT_CANCEL`, `NOT_ELIGIBLE`, lỗi nhập liệu |
 
 ## Quy tắc nghiệp vụ

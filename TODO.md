@@ -149,7 +149,7 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - [x] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
 - [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 29 test BE, 7 test FE, 27 bước trình duyệt đạt · [Kết quả test và ảnh](docs/features/04-cart-checkout/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/04-cart-checkout/docs/API.md). Stripe chờ M05, email chờ M11.
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 33 test BE, 8 test FE, 27 bước trình duyệt đạt · [Kết quả test và ảnh](docs/features/04-cart-checkout/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/04-cart-checkout/docs/API.md). Stripe chờ M05, email chờ M11.
 
 ### M06 — Đơn hàng
 
@@ -167,7 +167,7 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - [x] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
 - [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 23 test BE, 6 test FE, 21 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/06-orders/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/06-orders/docs/API.md). Hoàn tiền chờ M05, email chờ M11, căng cước chờ M14.
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 25 test BE, 6 test FE, 21 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/06-orders/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/06-orders/docs/API.md). Hoàn tiền chờ M05, email chờ M11, căng cước chờ M14.
 
 ### M13 — Thống kê và báo cáo
 

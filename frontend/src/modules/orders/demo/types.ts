@@ -14,6 +14,7 @@ export type DemoOrder = {
   subtotal?: number;
   shippingFee?: number;
   discount?: number;
+  coupon?: string;
   address?: unknown;
   items?: {
     product_id: number;

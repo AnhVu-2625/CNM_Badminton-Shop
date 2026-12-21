@@ -1,5 +1,6 @@
 import { api } from "../../../services/api";
 import type { Product } from "../../../types/index";
+import type { BankTransferInfo } from "../../cart-checkout/services/cartApi";
 import { toQuery, type OrderStatus } from "./orderLogic";
 
 export type OrderLine = {
@@ -39,12 +40,14 @@ export type OrderBase = {
   shipment: { carrier: string | null; tracking_code: string | null; shipped_at: string | null; delivered_at: string | null } | null;
   timeline?: TimelineEntry[];
 };
-export type CustomerOrder = OrderBase & { cancel: "now" | "request" | "requested" | null };
+export type CustomerOrder = OrderBase & { cancel: "now" | "request" | "requested" | null; bank_transfer?: BankTransferInfo | null };
 export type StaffOrder = OrderBase & {
   assignee: { id: number; name: string } | null;
   next: OrderStatus[];
   can_claim: boolean;
   needs_refund: boolean;
+  /** A bank transfer the shop has not confirmed yet. */
+  awaits_transfer: boolean;
 };
 export type Page<T> = { data: T[]; current_page: number; last_page: number; total: number };
 export type StaffPage = Page<StaffOrder> & { counts: Record<string, number> };
@@ -69,5 +72,7 @@ export const moveOrder = async (id: number, payload: MovePayload) =>
   (await api.patch<Saved<StaffOrder>>(`/admin/orders/${id}/status`, payload)).data;
 export const assignOrder = async (id: number, user_id: number | null) =>
   (await api.patch<Saved<StaffOrder>>(`/admin/orders/${id}/assignee`, { user_id })).data;
+export const confirmTransfer = async (id: number, note: string) =>
+  (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/transfer`, { note: note || null })).data;
 export const answerCancelRequest = async (id: number, approve: boolean, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/cancel-request`, { approve, note: note || null })).data;

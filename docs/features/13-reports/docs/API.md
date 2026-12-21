@@ -41,7 +41,7 @@ Báo cáo xét vai trò Admin, không xét permission `view_reports`, vì đặc
 
 - **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `cancel_requests`, `needs_refund`, `list`), `low_stock`, `approvals`.
 - **Nhân viên:** `orders` (`new`, `mine`, `cancel_requests`, `list`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
-- Đơn Stripe chưa thanh toán không nằm trong số đơn cần xử lý.
+- Đơn Stripe, chuyển khoản chưa thanh toán không nằm trong số đơn cần xử lý.
 
 Endpoint này đã có từ trước nhưng cấu trúc trả về thay đổi. Trước đây nhân viên cũng nhận được doanh thu toàn shop.
 

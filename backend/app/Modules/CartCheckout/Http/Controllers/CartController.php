@@ -8,6 +8,7 @@ use App\Modules\CartCheckout\Exceptions\CartException;
 use App\Modules\CartCheckout\Http\Requests\CartItemRequest;
 use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\CartCheckout\Services\CartService;
+use App\Modules\Orders\Services\UnpaidOrders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,8 +17,9 @@ class CartController extends Controller
 {
     public function __construct(private CartService $carts) {}
 
-    public function show(Request $request): JsonResponse
+    public function show(Request $request, UnpaidOrders $unpaid): JsonResponse
     {
+        $unpaid->expire();
         $user = $this->user($request);
         if ($user && ! $user->hasRole('CUSTOMER')) {
             // The storefront header asks for the cart on every page, so staff get an empty one, not an error.

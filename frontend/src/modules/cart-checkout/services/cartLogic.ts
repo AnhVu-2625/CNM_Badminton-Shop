@@ -58,6 +58,14 @@ export function serverFieldErrors(errors: Record<string, string[]> | undefined):
   );
 }
 
+/** Mirrors CouponService on the server, for demo mode. Cancelled orders give the code back. */
+export function couponRefusal(code: string, newCustomersOnly: boolean, orders: { coupon?: string; status: string }[]) {
+  const kept = orders.filter((order) => order.status !== "cancelled");
+  if (kept.some((order) => order.coupon === code)) return "Bạn đã dùng mã này rồi. Mỗi tài khoản chỉ được dùng một lần.";
+  if (newCustomersOnly && kept.length) return "Mã này chỉ dành cho khách mới, chưa có đơn hàng nào.";
+  return null;
+}
+
 type Point = [number, number];
 const FLIGHT: [Point, Point, Point] = [[14, 52], [170, -30], [306, 52]];
 const NET_AT = 0.72;

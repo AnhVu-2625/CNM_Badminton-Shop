@@ -21,6 +21,20 @@ Hai lỗi tìm thấy và đã sửa:
 
 Chạy lại sau khi sửa, dùng SQLite: 76 test trong `app/Modules` và 27 test FE đạt; 27 kiểm tra trên trình duyệt với API thật, đủ 4 actor, đều đạt. Đã chạy lại trên PostgreSQL 17 (database test riêng): M04 29 test, M06 23 test, M13 19 test đều đạt.
 
+## Bổ sung: mã một lần, chuyển khoản, món cuối cùng
+
+SQLite và PostgreSQL 17: M04 33 test, M06 25 test, M13 19 test đạt. FE 28 test và build đạt.
+
+| Tình huống (API thật, PostgreSQL) | Kết quả |
+|---|---|
+| 2 khách đặt cùng lúc món còn 1, thử 3 lượt | Mỗi lượt 1 đơn, 1 người bị từ chối, tồn = 0 |
+| Dùng lại mã đã dùng, khách cũ dùng mã khách mới | Bị từ chối, nêu lý do; hủy đơn thì dùng lại được |
+| Chuyển khoản trên trình duyệt | Khách thấy thông tin chuyển, Admin xác nhận nhận tiền rồi mới xác nhận được đơn |
+| Xác nhận nhận tiền theo actor | Vãng lai 401, khách và nhân viên khác 403, nhân viên phụ trách và Admin được |
+| Quá 24 giờ chưa chuyển | Tự hủy, hoàn tồn một lần |
+
+Nhánh hiện có 48 route (thêm `POST /admin/orders/{id}/transfer`).
+
 ## Theo actor
 
 | Actor | Đã kiểm tra |

@@ -76,10 +76,10 @@ class DashboardReport
         ];
     }
 
-    /** Leaves out Stripe orders the customer has not paid yet: nobody can process them. Mirrors Order::isAwaitingPayment(). */
+    /** Leaves out prepaid orders the customer has not paid yet: nobody can process them. Mirrors Order::isAwaitingPayment(). */
     private function actionable(Builder $orders): Builder
     {
-        return $orders->where(fn ($q) => $q->where('status', '!=', 'pending')->orWhere('payment_method', '!=', 'stripe')->orWhere('payment_status', 'paid'));
+        return $orders->where(fn ($q) => $q->where('status', '!=', 'pending')->orWhereNotIn('payment_method', Order::PREPAID)->orWhere('payment_status', 'paid'));
     }
 
     private function briefs(Builder $orders): array

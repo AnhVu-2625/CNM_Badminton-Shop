@@ -16,6 +16,12 @@ class Order extends Model
 
     protected $casts = ['shipping_address' => 'array', 'billing_address' => 'array', 'subtotal' => 'decimal:2', 'discount_amount' => 'decimal:2', 'shipping_fee' => 'decimal:2', 'total' => 'decimal:2', 'placed_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime', 'completed_at' => 'datetime', 'cancel_requested_at' => 'datetime'];
 
+    /** Methods where the money has to arrive before the shop starts working on the order. */
+    public const PREPAID = ['stripe', 'bank_transfer'];
+
+    /** How long an unpaid bank transfer keeps its stock. */
+    public const TRANSFER_HOURS = 24;
+
     private const AMOUNTS = ['subtotal', 'discount_amount', 'shipping_fee', 'total'];
 
     protected static function booted(): void
@@ -55,7 +61,7 @@ class Order extends Model
 
     public function isAwaitingPayment(): bool
     {
-        return $this->status === 'pending' && $this->payment_method === 'stripe' && $this->payment_status !== 'paid';
+        return $this->status === 'pending' && in_array($this->payment_method, self::PREPAID) && $this->payment_status !== 'paid';
     }
 
     public function user()

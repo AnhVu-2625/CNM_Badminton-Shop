@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
-import type { Order } from "../../../types/index";
 import "../cart-checkout.css";
+import { BankTransferGuide } from "../components/BankTransferGuide";
 import { CouponBox } from "../components/CouponBox";
 import { DeliveryFields } from "../components/DeliveryFields";
 import { Notice, PageSkeleton } from "../components/Notice";
 import { Totals } from "../components/Totals";
 import {
   fetchCheckout, newIdempotencyKey, placeOrder, toProblem,
-  type ApiProblem, type CheckoutPreview,
+  type ApiProblem, type CheckoutPreview, type PlacedOrder,
 } from "../services/cartApi";
 import { serverFieldErrors, validateDelivery, type DeliveryForm, type FieldErrors } from "../services/cartLogic";
 
 const PAYMENT_LABELS = {
-  cod: ["Thanh toán khi nhận hàng", "Trả tiền mặt cho người giao hàng."],
-  stripe: ["Thẻ quốc tế qua Stripe", "Chuyển sang trang thanh toán của Stripe."],
+  cod: ["Tiền mặt khi nhận hàng", "Trả tiền mặt cho người giao hàng."],
+  bank_transfer: ["Chuyển khoản ngân hàng", "Nhận số tài khoản sau khi đặt. Shop xử lý đơn khi đã nhận tiền."],
+  stripe: ["Thẻ ngân hàng", "Thẻ Visa, Mastercard qua trang thanh toán của Stripe."],
 };
 
 export function Checkout() {
@@ -30,7 +31,7 @@ export function Checkout() {
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<ApiProblem | null>(null);
   const [busy, setBusy] = useState(false);
-  const [order, setOrder] = useState<Order | null>(null);
+  const [order, setOrder] = useState<PlacedOrder | null>(null);
   // One key per visit: clicking twice or retrying after a lost connection returns the same order.
   const orderKey = useRef(newIdempotencyKey());
   const sending = useRef(false);
@@ -114,6 +115,7 @@ export function Checkout() {
             ? <>Chuẩn bị <strong>{money(order.total)}</strong> khi nhận hàng.</>
             : <>Đơn đang chờ thanh toán <strong>{money(order.total)}</strong>.</>}
         </p>
+        {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
         <div>
           <Link className="shop-button" to={`/my-orders/${order.id}`}>Theo dõi đơn hàng</Link>
           <Link className="shop-button outline" to="/products">Tiếp tục mua sắm</Link>

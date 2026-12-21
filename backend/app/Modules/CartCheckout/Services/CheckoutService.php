@@ -30,12 +30,12 @@ class CheckoutService
     public function preview(User $user, ?string $couponCode): array
     {
         $coupon = null;
-        $cart = $this->carts->payload($this->carts->forCustomer($user), function (int $subtotal) use ($couponCode, &$coupon) {
+        $cart = $this->carts->payload($this->carts->forCustomer($user), function (int $subtotal) use ($user, $couponCode, &$coupon) {
             if (blank($couponCode)) {
                 return 0;
             }
             try {
-                $result = $this->coupons->evaluate($couponCode, $subtotal);
+                $result = $this->coupons->evaluate($couponCode, $subtotal, $user);
                 $coupon = ['code' => $result['code'], 'valid' => true, 'message' => 'Đã áp dụng mã giảm giá.'];
 
                 return $result['discount'];
@@ -74,7 +74,7 @@ class CheckoutService
             $lines = $this->sellableLines($cart, $stock);
             $subtotal = $lines->sum('line_total');
             $coupon = filled($data['coupon_code'] ?? null)
-                ? $this->coupons->evaluate($data['coupon_code'], $subtotal, lock: true) : null;
+                ? $this->coupons->evaluate($data['coupon_code'], $subtotal, $user, lock: true) : null;
             $totals = $this->pricing->totals($subtotal, $coupon['discount'] ?? 0);
             $this->rejectStaleTotal($data['expected_total'] ?? null, $totals['total']);
 
@@ -148,7 +148,11 @@ class CheckoutService
             $first = $problems->first();
             throw new CartException(
                 'CART_CHANGED',
-                "{$first['variant']['product']['name']}: {$first['issue_message']}",
+                "{$first['variant']['product']['name']}: ".match ($first['issue']) {
+                    'out_of_stock' => 'vừa bán hết vì có khách đặt trước.',
+                    'insufficient_stock' => "chỉ còn {$first['max_quantity']} sản phẩm vì có khách đặt trước.",
+                    default => $first['issue_message'],
+                }.' Đơn chưa được tạo và bạn chưa bị trừ tiền.',
                 409,
                 $problems->map(fn ($line) => [
                     'item_id' => $line['id'], 'issue' => $line['issue'], 'available' => $line['max_quantity'],
@@ -184,7 +188,7 @@ class CheckoutService
             'shipping_address' => $address,
             'note' => $data['note'] ?? null,
             'status' => 'pending',
-            'payment_status' => $data['payment_method'] === 'stripe' ? 'pending' : 'unpaid',
+            'payment_status' => $data['payment_method'] !== 'cod' ? 'pending' : 'unpaid',
             'payment_method' => $data['payment_method'],
             'subtotal' => $totals['subtotal'],
             'discount_amount' => $totals['discount'],

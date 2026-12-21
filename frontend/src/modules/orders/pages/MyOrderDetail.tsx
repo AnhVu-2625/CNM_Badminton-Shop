@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
+import { BankTransferGuide } from "../../cart-checkout/components/BankTransferGuide";
 import { addToCart, toProblem } from "../../cart-checkout/services/cartApi";
 import { ActionDialog } from "../components/ActionDialog";
 import { OrderLines, OrderTotals, StatusTag, StatusTrack, Timeline } from "../components/OrderParts";
@@ -87,6 +88,7 @@ export function MyOrderDetail() {
       {order.status === "cancelled" && order.payment_status === "paid" && (
         <p className="od-info">Đơn đã thanh toán. Shop sẽ hoàn tiền về phương thức bạn đã dùng.</p>
       )}
+      {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
       <StatusTrack status={order.status} />
       <div className="od-layout">
         <div>

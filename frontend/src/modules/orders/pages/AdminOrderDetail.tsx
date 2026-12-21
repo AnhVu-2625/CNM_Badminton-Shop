@@ -6,7 +6,7 @@ import { ActionDialog, type DialogField } from "../components/ActionDialog";
 import { OrderLines, OrderTotals, StatusTag, StatusTrack, Timeline } from "../components/OrderParts";
 import "../orders.css";
 import {
-  answerCancelRequest, assignOrder, fetchOrder, fetchStaff, moveOrder,
+  answerCancelRequest, assignOrder, confirmTransfer, fetchOrder, fetchStaff, moveOrder,
   type MovePayload, type StaffOrder,
 } from "../services/orderApi";
 import { addressText, dateTime, PAYMENT_METHOD, PAYMENT_STATUS } from "../services/orderLogic";
@@ -44,6 +44,11 @@ const APPROVE: Action = {
   id: "approve", title: "Đồng ý hủy đơn", confirm: "Đồng ý hủy", danger: true, hint: "Hàng được trả lại kho.",
   fields: [{ name: "note", label: "Lời nhắn cho khách", multiline: true }],
   run: (id, values) => answerCancelRequest(id, true, values.note || ""),
+};
+const RECEIVED: Action = {
+  id: "received", title: "Xác nhận đã nhận tiền", confirm: "Đã nhận đủ tiền", fields: [note],
+  hint: "Chỉ bấm khi tiền đã vào tài khoản của shop, đúng số tiền và nội dung là mã đơn.",
+  run: (id, values) => confirmTransfer(id, values.note || ""),
 };
 const REJECT: Action = {
   id: "reject", title: "Từ chối hủy đơn", confirm: "Từ chối", hint: "Khách sẽ thấy lý do này.",
@@ -108,6 +113,11 @@ export function AdminOrderDetail() {
       {problem && <p className="od-alert" role="alert">{problem}</p>}
       {order.needs_refund && <p className="od-alert">Đơn đã hủy nhưng khách đã trả tiền. Admin cần hoàn tiền.</p>}
       {order.awaiting_payment && <p className="od-info">Khách chưa thanh toán xong, chưa thể xác nhận đơn.</p>}
+      {order.awaits_transfer && (
+        <div className="od-buttons od-actions">
+          <button type="button" className="btn-primary" onClick={() => setAction(RECEIVED)}>{RECEIVED.title}</button>
+        </div>
+      )}
       <StatusTrack status={order.status} />
       {order.cancel_requested_at && (
         <section className="od-request">

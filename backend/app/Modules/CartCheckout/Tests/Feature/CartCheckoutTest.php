@@ -6,6 +6,7 @@ use App\Modules\Authentication\Models\User;
 use App\Modules\CartCheckout\Events\OrderPlaced;
 use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\CartCheckout\Services\CheckoutService;
+use App\Modules\CartCheckout\Services\CouponService;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
@@ -295,6 +296,66 @@ class CartCheckoutTest extends TestCase
             app(CheckoutService::class)->release(Order::find($id), null);
         }
         $this->assertSame([5, 5, 40], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+    }
+
+    public function test_each_account_uses_a_coupon_once_unless_the_order_was_cancelled(): void
+    {
+        Coupon::first()->promotion->conditions()->delete(); // An ordinary code, open to returning customers.
+        $customer = $this->customerWithCart(1);
+        $first = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertCreated()->json('data.id');
+
+        $this->as($customer)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id])->assertCreated();
+        $this->as($customer)->getJson('/api/v1/checkout?coupon_code=badminton10')->assertOk()
+            ->assertJsonPath('data.coupon.valid', false)->assertJsonPath('data.cart.summary.discount', 0);
+        $refused = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => ' badminton10 ']))
+            ->assertStatus(422)->assertJsonPath('code', 'COUPON_INVALID');
+        $this->assertStringContainsString('đã dùng mã này', $refused->json('message'));
+        $this->assertSame(1, Coupon::first()->used_count);
+
+        // Another account still can, and so can this one after cancelling.
+        $this->as($this->customerWithCart(1))->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertCreated();
+        $this->as($customer)->postJson("/api/v1/my/orders/$first/cancel")->assertOk();
+        $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertCreated();
+    }
+
+    public function test_new_customer_coupon_is_refused_once_the_account_has_an_order(): void
+    {
+        $this->assertTrue(Coupon::first()->promotion->conditions()->where('condition_type', CouponService::NEW_CUSTOMER)->exists());
+        $customer = $this->customerWithCart(1);
+        $id = $this->as($customer)->postJson('/api/v1/checkout', $this->form())->assertCreated()->json('data.id'); // no coupon
+        $this->as($customer)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id])->assertCreated();
+        $refused = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertStatus(422);
+        $this->assertStringContainsString('khách mới', $refused->json('message'));
+
+        $this->as($customer)->postJson("/api/v1/my/orders/$id/cancel")->assertOk();
+        $this->as($customer)->getJson('/api/v1/checkout?coupon_code=BADMINTON10')->assertJsonPath('data.coupon.valid', true);
+    }
+
+    public function test_the_last_item_goes_to_whoever_orders_first(): void
+    {
+        $this->variant->inventory->update(['quantity' => 1]);
+        [$first, $second] = [$this->customerWithCart(1), $this->customerWithCart(1)]; // both hold it in the cart
+        $this->as($first)->postJson('/api/v1/checkout', $this->form())->assertCreated();
+        $lost = $this->as($second)->postJson('/api/v1/checkout', $this->form())
+            ->assertStatus(409)->assertJsonPath('code', 'CART_CHANGED')->assertJsonPath('details.0.issue', 'out_of_stock');
+        $this->assertStringContainsString('chưa bị trừ tiền', $lost->json('message'));
+        $this->assertSame(0, $this->stock());
+        $this->assertSame(0, Order::where('user_id', $second->id)->count());
+        $this->as($second)->getJson('/api/v1/cart')->assertJsonCount(1, 'data.items');
+    }
+
+    public function test_bank_transfer_is_offered_only_with_a_shop_account_and_tells_the_customer_how_to_pay(): void
+    {
+        $customer = $this->customerWithCart(1);
+        $this->as($customer)->getJson('/api/v1/checkout')->assertJsonPath('data.payment_methods.1.id', 'bank_transfer')
+            ->assertJsonPath('data.payment_methods.1.available', false);
+        config(['bank_transfer' => ['bank' => 'Test Bank', 'account_number' => '0123', 'account_name' => 'SHOP TEST']]);
+        $this->as($customer)->getJson('/api/v1/checkout')->assertJsonPath('data.payment_methods.1.available', true);
+        $order = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['payment_method' => 'bank_transfer']))->assertCreated()
+            ->assertJsonPath('data.payment_status', 'pending')->assertJsonPath('data.bank_transfer.amount', 590000)
+            ->assertJsonPath('data.bank_transfer.account_number', '0123');
+        $this->assertSame($order->json('data.code'), $order->json('data.bank_transfer.content'));
+        $this->assertSame(39, $this->stock());
     }
 
     #[DataProvider('brokenCoupons')]

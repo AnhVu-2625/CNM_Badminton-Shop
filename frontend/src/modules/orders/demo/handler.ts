@@ -20,7 +20,7 @@ function toCustomerOrder(o: DemoOrder): CustomerOrder {
     discount_amount: o.discount ?? 0,
     shipping_fee: o.shippingFee ?? 0,
     total: o.total,
-    coupon_code: null,
+    coupon_code: o.coupon ?? null,
     customer_name: o.customer,
     customer_email: null,
     customer_phone: o.phone,

@@ -10,6 +10,7 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderAccess;
 use App\Modules\Orders\Services\OrderPresenter;
 use App\Modules\Orders\Services\OrderWorkflow;
+use App\Modules\Orders\Services\UnpaidOrders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -18,9 +19,10 @@ class AdminOrderController extends Controller
 {
     public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access) {}
 
-    public function index(ListOrdersRequest $request): JsonResponse
+    public function index(ListOrdersRequest $request, UnpaidOrders $unpaid): JsonResponse
     {
         $staff = $this->staffUser($request);
+        $unpaid->expire();
         $matching = $request->search($this->access->visibleTo($staff));
         $page = $request->narrow(clone $matching)->with(['items', 'assignee:id,name,deleted_at'])
             ->orderByDesc('id')->paginate($request->integer('per_page', 15));
@@ -74,6 +76,15 @@ class AdminOrderController extends Controller
         $order = $this->workflow->answerCancelRequest((int) $id, $staff, $request->boolean('approve'), $data['note'] ?? null);
 
         return $this->respond($order, $staff, $request->boolean('approve') ? 'Đã đồng ý hủy đơn.' : 'Đã từ chối yêu cầu hủy.');
+    }
+
+    public function confirmTransfer(Request $request, string $id): JsonResponse
+    {
+        $staff = $this->staffUser($request);
+        $data = $request->validate(['note' => 'nullable|string|max:500']);
+        $order = $this->workflow->confirmTransfer((int) $id, $staff, $data['note'] ?? null);
+
+        return $this->respond($order, $staff, "Đơn {$order->code}: đã ghi nhận tiền chuyển khoản.");
     }
 
     public function staff(Request $request): JsonResponse

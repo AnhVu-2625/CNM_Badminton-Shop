@@ -28,7 +28,7 @@ class CheckoutRequest extends FormRequest
             'shipping_address.city' => 'required_without:address_id|nullable|string|max:120',
             'save_address' => 'boolean',
             'note' => 'nullable|string|max:500',
-            'payment_method' => 'required|in:cod,stripe',
+            'payment_method' => 'required|in:cod,bank_transfer,stripe',
             'coupon_code' => 'nullable|string|max:60',
             'expected_total' => 'nullable|integer|min:0',
         ];

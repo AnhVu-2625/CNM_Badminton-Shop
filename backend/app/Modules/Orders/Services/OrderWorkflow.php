@@ -125,6 +125,43 @@ class OrderWorkflow
         });
     }
 
+    /** Staff saw the bank transfer arrive. Late money for a cancelled order is recorded too, so it shows up as a refund to make. */
+    public function confirmTransfer(int $id, User $staff, ?string $note): Order
+    {
+        return $this->change($id, function (Order $order) use ($staff, $note) {
+            $this->access->requireOrder($staff, $order);
+            if (! $this->awaitsTransfer($order)) {
+                throw new OrderException('NO_TRANSFER_DUE', 'Đơn này không có khoản chuyển khoản nào đang chờ xác nhận.');
+            }
+            $order->assigned_to ??= $staff->hasRole('ADMIN') ? null : $staff->id;
+            $order->payment_status = 'paid';
+            $order->save();
+            $order->payments()->create(['provider' => 'bank_transfer', 'amount' => $order->total, 'status' => 'paid', 'paid_at' => now()]);
+            $this->log($order, $staff, 'payment_received', note: $note);
+        });
+    }
+
+    public function awaitsTransfer(Order $order): bool
+    {
+        return $order->payment_method === 'bank_transfer' && $order->payment_status === 'pending'
+            && in_array($order->status, ['pending', 'cancelled']);
+    }
+
+    /** The payment deadline passed. Checked again under the lock: staff may have just confirmed the money. */
+    public function expire(int $id): Order
+    {
+        return $this->change($id, function (Order $order) {
+            if (! $order->isAwaitingPayment()) {
+                return;
+            }
+            $reason = 'Quá hạn thanh toán chuyển khoản.';
+            $this->cancel($order, null, $reason);
+            $order->status = 'cancelled';
+            $order->save();
+            $this->log($order, null, 'cancelled', 'pending', 'cancelled', $reason);
+        });
+    }
+
     /** Admins give an order to anyone eligible; employees can only pick up an unassigned one for themselves. */
     public function assign(int $id, User $actor, ?int $staffId): Order
     {
@@ -185,7 +222,7 @@ class OrderWorkflow
         });
     }
 
-    private function cancel(Order $order, User $actor, ?string $reason): void
+    private function cancel(Order $order, ?User $actor, ?string $reason): void
     {
         $this->checkout->release($order, $actor);
         $order->fill(['cancelled_at' => now(), 'cancel_requested_at' => null, 'cancel_reason' => $reason]);
@@ -208,8 +245,8 @@ class OrderWorkflow
         $order->shipment()->update(['status' => 'delivered', 'delivered_at' => now()]);
     }
 
-    private function log(Order $order, User $actor, string $action, ?string $from = null, ?string $to = null, ?string $note = null): void
+    private function log(Order $order, ?User $actor, string $action, ?string $from = null, ?string $to = null, ?string $note = null): void
     {
-        $order->histories()->create(['actor_id' => $actor->id, 'action' => $action, 'from_status' => $from, 'to_status' => $to, 'note' => $note]);
+        $order->histories()->create(['actor_id' => $actor?->id, 'action' => $action, 'from_status' => $from, 'to_status' => $to, 'note' => $note]);
     }
 }

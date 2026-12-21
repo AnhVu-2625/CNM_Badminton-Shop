@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  normalizePhone, parseQuantity, serverFieldErrors, shuttleFlight, totals, validateDelivery,
+  couponRefusal, normalizePhone, parseQuantity, serverFieldErrors, shuttleFlight, totals, validateDelivery,
 } from "../services/cartLogic.ts";
 
 test("shipping is charged below 1.000.000₫, free from there, and zero for an empty cart", () => {
@@ -32,6 +32,13 @@ test("delivery form reports each missing field", () => {
 test("nested Laravel errors land on the matching field", () => {
   assert.deepEqual(serverFieldErrors({ "shipping_address.line1": ["Thiếu"], customer_phone: ["Sai"] }), { line1: "Thiếu", customer_phone: "Sai" });
   assert.deepEqual(serverFieldErrors(undefined), {});
+});
+test("a coupon works once per account, and new-customer codes only before the first order", () => {
+  assert.equal(couponRefusal("A", true, []), null);
+  assert.match(couponRefusal("A", false, [{ coupon: "A", status: "pending" }]), /đã dùng mã này/);
+  assert.equal(couponRefusal("A", true, [{ coupon: "A", status: "cancelled" }]), null);
+  assert.match(couponRefusal("A", true, [{ status: "completed" }]), /khách mới/);
+  assert.equal(couponRefusal("A", false, [{ coupon: "B", status: "completed" }]), null);
 });
 test("the shuttle crosses the net only when shipping is free", () => {
   assert.ok(shuttleFlight(999_999, 1_000_000).x < 236);

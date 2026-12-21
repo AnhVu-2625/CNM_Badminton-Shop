@@ -32,12 +32,21 @@ export type SavedAddress = {
   city: string;
   is_default: boolean;
 };
+export type BankTransferInfo = {
+  bank: string;
+  account_number: string;
+  account_name: string;
+  amount: number;
+  content: string;
+  pay_before: string;
+};
+export type PlacedOrder = Order & { bank_transfer?: BankTransferInfo | null };
 export type CheckoutPreview = {
   cart: CartData;
   coupon: { code: string; valid: boolean; message: string } | null;
   contact: { name: string; email: string; phone: string | null };
   addresses: SavedAddress[];
-  payment_methods: { id: "cod" | "stripe"; available: boolean; reason: string | null }[];
+  payment_methods: { id: "cod" | "bank_transfer" | "stripe"; available: boolean; reason: string | null }[];
 };
 
 async function cartRequest(method: "get" | "post" | "patch" | "delete", url: string, data?: unknown) {
@@ -62,7 +71,7 @@ export async function fetchCheckout(coupon_code?: string) {
 }
 
 export async function placeOrder(payload: Record<string, unknown>, idempotencyKey: string) {
-  const response = await api.post<{ data: Order }>("/checkout", payload, {
+  const response = await api.post<{ data: PlacedOrder }>("/checkout", payload, {
     headers: { "Idempotency-Key": idempotencyKey },
   });
   window.dispatchEvent(new Event("shop-cart-change"));

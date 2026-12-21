@@ -115,6 +115,48 @@ class OrderWorkflowTest extends TestCase
             ->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.needs_refund', true)->assertJsonPath('data.payment_status', 'paid');
     }
 
+    public function test_bank_transfer_waits_until_staff_confirm_the_money(): void
+    {
+        $id = $this->transferOrder();
+        $this->as($this->customer)->getJson("/api/v1/my/orders/$id")->assertJsonPath('data.awaiting_payment', true)
+            ->assertJsonPath('data.bank_transfer.account_number', '0123');
+        $this->move($this->staff, $id, 'confirmed')->assertStatus(409);
+        $this->received(null, $id)->assertUnauthorized();
+        $this->received($this->customer, $id)->assertForbidden();
+        $this->assign($this->admin, $id, $this->staff->id)->assertOk();
+        $this->received($this->otherStaff, $id)->assertForbidden()->assertJsonPath('code', 'NOT_ASSIGNED');
+
+        $this->received($this->staff, $id)->assertOk()->assertJsonPath('data.payment_status', 'paid')
+            ->assertJsonPath('data.awaits_transfer', false)->assertJsonPath('data.next', ['confirmed', 'cancelled']);
+        $this->received($this->admin, $id)->assertStatus(409)->assertJsonPath('code', 'NO_TRANSFER_DUE');
+        $this->assertSame(1, Order::find($id)->payments()->where('provider', 'bank_transfer')->where('status', 'paid')->count());
+        $this->as($this->customer)->getJson("/api/v1/my/orders/$id")->assertJsonPath('data.bank_transfer', null)->assertJsonPath('data.cancel', 'request');
+        $this->move($this->staff, $id, 'confirmed')->assertOk();
+        $this->received($this->admin, $this->order())->assertStatus(409); // cash on delivery
+    }
+
+    public function test_unpaid_transfer_expires_after_24_hours_and_returns_stock_once(): void
+    {
+        [$unpaid, $paid, $cash] = [$this->transferOrder(2), $this->transferOrder(), $this->order()];
+        $this->received($this->staff, $paid)->assertOk();
+        $this->travel(23)->hours();
+        $this->as($this->admin)->getJson('/api/v1/admin/orders')->assertOk();
+        $this->assertSame('pending', Order::find($unpaid)->status);
+        $this->assertSame(36, $this->stock());
+
+        $this->travel(61)->minutes();
+        $this->as(null)->getJson('/api/v1/cart')->assertOk(); // any shopper's page frees the stock
+        $this->travel(2)->minutes();
+        $this->as(null)->getJson('/api/v1/cart')->assertOk();
+        $this->assertSame(['cancelled', 'pending', 'pending'], [Order::find($unpaid)->status, Order::find($paid)->status, Order::find($cash)->status]);
+        $this->assertSame(38, $this->stock());
+        $this->as($this->customer)->getJson("/api/v1/my/orders/$unpaid")->assertJsonPath('data.cancel_reason', 'Quá hạn thanh toán chuyển khoản.');
+
+        // Money that arrives late is recorded, and the shop is told to give it back.
+        $this->received($this->admin, $unpaid)->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.needs_refund', true);
+        $this->assertSame(38, $this->stock());
+    }
+
     public function test_amounts_are_locked_after_payment(): void
     {
         $order = Order::find($this->order());
@@ -294,14 +336,26 @@ class OrderWorkflowTest extends TestCase
     }
 
     /** Places a real order through the M04 API. */
-    private function order(int $quantity = 1, ?string $coupon = null): int
+    private function order(int $quantity = 1, ?string $coupon = null, string $payment = 'cod'): int
     {
         $this->as($this->customer)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id, 'quantity' => $quantity])->assertCreated();
 
         return $this->as($this->customer)->postJson('/api/v1/checkout', [
-            'customer_name' => 'Khách Test', 'customer_phone' => '0901234567', 'payment_method' => 'cod', 'coupon_code' => $coupon,
+            'customer_name' => 'Khách Test', 'customer_phone' => '0901234567', 'payment_method' => $payment, 'coupon_code' => $coupon,
             'shipping_address' => ['line1' => '12 Lê Lợi', 'city' => 'Huế'],
         ])->assertCreated()->json('data.id');
+    }
+
+    private function transferOrder(int $quantity = 1): int
+    {
+        config(['bank_transfer' => ['bank' => 'Test Bank', 'account_number' => '0123', 'account_name' => 'SHOP TEST']]);
+
+        return $this->order($quantity, payment: 'bank_transfer');
+    }
+
+    private function received(?User $actor, int $id): TestResponse
+    {
+        return $this->as($actor)->postJson("/api/v1/admin/orders/$id/transfer");
     }
 
     private function move(?User $actor, int $id, string $status, array $data = []): TestResponse
