@@ -115,7 +115,7 @@ export function Checkout() {
             : <>Đơn đang chờ thanh toán <strong>{money(order.total)}</strong>.</>}
         </p>
         <div>
-          <Link className="shop-button" to="/my-orders">Xem đơn hàng của tôi</Link>
+          <Link className="shop-button" to={`/my-orders/${order.id}`}>Theo dõi đơn hàng</Link>
           <Link className="shop-button outline" to="/products">Tiếp tục mua sắm</Link>
         </div>
       </div>

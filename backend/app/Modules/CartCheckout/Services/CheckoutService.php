@@ -102,7 +102,7 @@ class CheckoutService
     }
 
     /** Gives back what an order took: stock (once, according to the stock ledger) and its coupon use. */
-    public function release(Order $order, User $actor): void
+    public function release(Order $order, ?User $actor): void
     {
         $taken = StockTransaction::where('reference_id', $order->id)->whereIn('reference_type', ['order', 'order_cancel'])
             ->groupBy('variant_id')->selectRaw('variant_id, -sum(quantity) as quantity')->pluck('quantity', 'variant_id')
@@ -227,11 +227,11 @@ class CheckoutService
         $this->record($inventory, 'sale', -$quantity, 'order', $order, $user);
     }
 
-    private function record(Inventory $inventory, string $type, int $quantity, string $reference, Order $order, User $actor): void
+    private function record(Inventory $inventory, string $type, int $quantity, string $reference, Order $order, ?User $actor): void
     {
         StockTransaction::create([
             'variant_id' => $inventory->variant_id, 'inventory_id' => $inventory->id, 'type' => $type, 'quantity' => $quantity,
-            'reference_type' => $reference, 'reference_id' => $order->id, 'performed_by' => $actor->id, 'created_at' => now(),
+            'reference_type' => $reference, 'reference_id' => $order->id, 'performed_by' => $actor?->id, 'created_at' => now(),
         ]);
     }
 }

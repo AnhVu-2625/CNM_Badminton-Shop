@@ -1,0 +1,90 @@
+# M06 — Hợp đồng API đơn hàng
+
+Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
+
+## Ai được làm gì
+
+| Actor | Quyền |
+|---|---|
+| Khách vãng lai | 401 ở mọi route |
+| Khách hàng | Xem và hủy đơn của mình. Đơn người khác trả 404. Route quản trị trả 403 |
+| Nhân viên có quyền `manage_orders` | Đơn được phân công cho mình và đơn chưa ai nhận. Đơn của người khác trả 403 |
+| Nhân viên không có `manage_orders` | 403 |
+| Admin | Mọi đơn, phân công lại, hủy đơn đang giao |
+| Tài khoản bị khóa | 403 dù còn token |
+
+## Trạng thái
+
+| Từ | Sang được | Ai | Điều kiện |
+|---|---|---|---|
+| `pending` | `confirmed` | Nhân viên, Admin | Đơn Stripe phải đã thanh toán |
+| `confirmed` | `shipping` | Nhân viên, Admin | Có đơn vị vận chuyển |
+| `shipping` | `completed` | Nhân viên, Admin | COD tự ghi nhận `paid` |
+| `pending`, `confirmed` | `cancelled` | Nhân viên, Admin | Có lý do |
+| `shipping` | `cancelled` | Chỉ Admin | Có lý do, dùng khi giao không thành công |
+
+- "Chờ thanh toán" là `pending` của đơn Stripe chưa trả tiền (`awaiting_payment = true`).
+- `processing` và `returned` còn trong database cũ nhưng không chuyển vào được nữa. Đổi trả nằm ngoài phiên bản đầu (mục E của đặc tả).
+- Đang có yêu cầu hủy thì phải trả lời trước, mọi chuyển trạng thái khác trả 409.
+
+**Khách hủy đơn** (`cancel` trong phản hồi):
+
+| Giá trị | Khi nào | Kết quả |
+|---|---|---|
+| `now` | Chờ xác nhận, chưa trả tiền | Hủy ngay |
+| `request` | Đã xác nhận, hoặc đã trả tiền | Gửi yêu cầu kèm lý do, shop duyệt |
+| `requested` | Đã gửi yêu cầu | Chờ shop |
+| `null` | Đang giao, hoàn thành, đã hủy | Không hủy được |
+
+## Endpoint
+
+| Method | Đường dẫn | Nội dung |
+|---|---|---|
+| GET | `/my/orders?status=&page=` | Đơn của tôi |
+| GET | `/my/orders/{id}` | Chi tiết, vận chuyển, lịch sử |
+| POST | `/my/orders/{id}/cancel` | `{reason?}`, hủy ngay hoặc gửi yêu cầu |
+| GET | `/admin/orders` | Lọc `status`, `queue` (`cancel_requests`, `unassigned`, `mine`), `payment_status`, `assigned_to`, `q`, `from`, `to`, `page`, `per_page`. Kèm `counts` |
+| GET | `/admin/orders/{id}` | Chi tiết. `next` là các trạng thái người gọi được chuyển sang |
+| PATCH | `/admin/orders/{id}/status` | `{status, carrier?, tracking_code?, note?}` |
+| PATCH | `/admin/orders/{id}/assignee` | `{user_id}`. Nhân viên chỉ tự nhận đơn trống; Admin giao cho bất kỳ ai hoặc `null` (route mới) |
+| POST | `/admin/orders/{id}/cancel-request` | `{approve, note}`. Từ chối phải có `note` (route mới) |
+| GET | `/admin/orders/staff` | Admin lấy danh sách nhân viên phân công được (route mới) |
+
+`from`, `to` tính theo ngày Việt Nam.
+
+### Mã lỗi (`code`)
+
+| HTTP | `code` |
+|---|---|
+| 403 | `ACCOUNT_LOCKED`, `PERMISSION_DENIED`, `NOT_ASSIGNED`, `ADMIN_ONLY` |
+| 404 | `ORDER_NOT_FOUND` |
+| 409 | `INVALID_TRANSITION`, `NO_REQUEST`, `ALREADY_REQUESTED`, `ORDER_CLOSED`, `AMOUNT_LOCKED` |
+| 422 | `REASON_REQUIRED`, `CANNOT_CANCEL`, `NOT_ELIGIBLE`, lỗi nhập liệu |
+
+## Quy tắc nghiệp vụ
+
+- `OrderWorkflow` là nơi duy nhất đổi trạng thái. Mỗi lần đổi đều khóa dòng đơn và đọc lại, nên hai người thao tác cùng lúc chỉ một người thành công.
+- Hủy đơn gọi `CheckoutService::release()` của M04: hoàn tồn theo sổ kho và trả lượt mã, đúng một lần.
+- Nhân viên xử lý đơn chưa ai nhận thì đơn tự gán cho người đó.
+- Tiền của đơn đã thanh toán bị khóa ở model `Order`.
+- Khách không nhận được tên nhân viên và ghi chú nội bộ. Lý do hủy và lý do từ chối thì khách thấy.
+
+## Schema mới
+
+Migration `2026_12_21_110000_add_processing_fields_and_history_to_orders`:
+
+- `orders`: `assigned_to`, `cancel_requested_at`, `cancel_reason`, `completed_at`.
+- Bảng `order_histories(order_id, actor_id, action, from_status, to_status, note, created_at)`.
+
+Sau khi pull: `docker compose --profile tools run --rm php php artisan migrate --force`.
+
+## Điểm nối cho module khác
+
+| Module | Cách nối |
+|---|---|
+| M05 (Thu) | Webhook cập nhật `payment_status = paid`, đơn tự hết "Chờ thanh toán". Đơn `needs_refund = true` là đã hủy nhưng đã trả tiền; hoàn xong đặt `payment_status = refunded`. Có thể nghe sự kiện `OrderStatusChanged` |
+| M09 (Quốc) | Quyền đánh giá vẫn dựa vào `status = completed` |
+| M10 (Mỹ) | Quyền xử lý đơn lấy từ permission `manage_orders` của vai trò |
+| M11 (Mỹ) | Nghe `App\Modules\Orders\Events\OrderStatusChanged($order, $from, $to)`, phát sau khi đã lưu |
+| M13 (Huyền) | Doanh thu dùng `payment_status`, `completed_at` |
+| M14 (Vũ) | `completed_at` là mốc tính lịch nhắc thay cước. Khi dòng đơn có căng cước, thêm điều kiện "chỉ hủy trước khi xác nhận" vào `OrderWorkflow::customerCancel()` và `nextFor()` |

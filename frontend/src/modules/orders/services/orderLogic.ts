@@ -1,0 +1,71 @@
+// Labels and rules for showing orders. No browser or React imports here, so tests can load it directly.
+
+export type OrderStatus = "pending" | "confirmed" | "processing" | "shipping" | "completed" | "cancelled" | "returned";
+type StatusSource = { status: string; awaiting_payment?: boolean; cancel_requested_at?: string | null };
+
+export const STATUS_LABELS: Record<string, string> = {
+  pending: "Chờ xác nhận",
+  confirmed: "Đã xác nhận",
+  processing: "Đang chuẩn bị",
+  shipping: "Đang giao",
+  completed: "Hoàn thành",
+  cancelled: "Đã hủy",
+  returned: "Đã trả hàng",
+};
+export const FILTERS = ["pending", "confirmed", "shipping", "completed", "cancelled"] as const;
+
+/** Stripe orders share "pending" in the database but customers must know they still have to pay. */
+export function statusLabel(order: StatusSource) {
+  return order.awaiting_payment ? "Chờ thanh toán" : (STATUS_LABELS[order.status] ?? order.status);
+}
+
+export const PAYMENT_STATUS: Record<string, string> = {
+  unpaid: "Chưa thanh toán",
+  pending: "Đang chờ thanh toán",
+  paid: "Đã thanh toán",
+  failed: "Thanh toán thất bại",
+  refunded: "Đã hoàn tiền",
+  partial_refund: "Đã hoàn một phần",
+};
+export const PAYMENT_METHOD: Record<string, string> = {
+  cod: "Thanh toán khi nhận hàng",
+  stripe: "Thẻ qua Stripe",
+  bank_transfer: "Chuyển khoản",
+  pos_cash: "Tiền mặt tại quầy",
+  pos_transfer: "Chuyển khoản tại quầy",
+};
+export const EVENT_LABELS: Record<string, string> = {
+  placed: "Đã đặt hàng",
+  confirmed: "Shop đã xác nhận đơn",
+  shipping: "Đã giao cho đơn vị vận chuyển",
+  completed: "Đã giao thành công",
+  cancelled: "Đơn đã hủy",
+  cancel_requested: "Khách yêu cầu hủy đơn",
+  cancel_rejected: "Shop từ chối yêu cầu hủy",
+  assigned: "Phân công xử lý",
+};
+
+const STEPS = ["pending", "confirmed", "shipping", "completed"];
+/** Index of the current step on the delivery track, or -1 for orders that left it. */
+export function trackStep(status: string) {
+  return STEPS.indexOf(status === "processing" ? "confirmed" : status);
+}
+export const TRACK_LABELS = ["Đặt hàng", "Xác nhận", "Đang giao", "Hoàn thành"];
+
+export function addressText(address: Record<string, unknown> | null | undefined) {
+  return ["line1", "line2", "ward", "district", "city"].map((key) => address?.[key]).filter(Boolean).join(", ");
+}
+
+/** Shop time, whatever the device is set to. */
+export function dateTime(value: string) {
+  return new Date(value).toLocaleString("vi-VN", {
+    timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+  });
+}
+
+/** Drops empty values so the address bar and the request only carry real filters. */
+export function toQuery(filters: Record<string, string | number | null | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, String(value));
+  return query.toString();
+}

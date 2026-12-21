@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Models;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\Orders\Exceptions\OrderException;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -11,9 +12,21 @@ class Order extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['code', 'user_id', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address', 'billing_address', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount_amount', 'shipping_fee', 'total', 'coupon_code', 'note', 'source', 'placed_at', 'confirmed_at', 'cancelled_at'];
+    protected $fillable = ['code', 'user_id', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address', 'billing_address', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount_amount', 'shipping_fee', 'total', 'coupon_code', 'note', 'source', 'placed_at', 'confirmed_at', 'cancelled_at', 'completed_at', 'assigned_to', 'cancel_requested_at', 'cancel_reason'];
 
-    protected $casts = ['shipping_address' => 'array', 'billing_address' => 'array', 'subtotal' => 'decimal:2', 'discount_amount' => 'decimal:2', 'shipping_fee' => 'decimal:2', 'total' => 'decimal:2', 'placed_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime'];
+    protected $casts = ['shipping_address' => 'array', 'billing_address' => 'array', 'subtotal' => 'decimal:2', 'discount_amount' => 'decimal:2', 'shipping_fee' => 'decimal:2', 'total' => 'decimal:2', 'placed_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime', 'completed_at' => 'datetime', 'cancel_requested_at' => 'datetime'];
+
+    private const AMOUNTS = ['subtotal', 'discount_amount', 'shipping_fee', 'total'];
+
+    protected static function booted(): void
+    {
+        // Specification, Module 6: the amount must not change once money has been collected.
+        static::updating(function (Order $order) {
+            if (in_array($order->getOriginal('payment_status'), ['paid', 'refunded', 'partial_refund']) && $order->isDirty(self::AMOUNTS)) {
+                throw new OrderException('AMOUNT_LOCKED', 'Không thể sửa tiền của đơn đã thanh toán.');
+            }
+        });
+    }
 
     public function items()
     {
@@ -28,6 +41,21 @@ class Order extends Model
     public function shipment()
     {
         return $this->hasOne(Shipment::class);
+    }
+
+    public function histories()
+    {
+        return $this->hasMany(OrderHistory::class)->orderBy('id');
+    }
+
+    public function assignee()
+    {
+        return $this->belongsTo(User::class, 'assigned_to')->withTrashed();
+    }
+
+    public function isAwaitingPayment(): bool
+    {
+        return $this->status === 'pending' && $this->payment_method === 'stripe' && $this->payment_status !== 'paid';
     }
 
     public function user()

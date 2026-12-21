@@ -1,0 +1,79 @@
+<?php
+
+namespace App\Modules\Orders\Services;
+
+use App\Modules\Authentication\Models\User;
+use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Models\OrderHistory;
+use App\Modules\Orders\Models\OrderItem;
+
+/** Shapes orders for the API. Customers never receive staff names or internal notes. */
+class OrderPresenter
+{
+    public const DETAILS = ['items.product.category:id,name,slug', 'shipment', 'histories.actor:id,name,deleted_at'];
+
+    /** Notes on these actions are written to the customer; the rest stay between staff. */
+    private const PUBLIC_NOTES = ['cancelled', 'cancel_requested', 'cancel_rejected'];
+
+    private const COMMON = [
+        'id', 'code', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount_amount', 'shipping_fee', 'total',
+        'coupon_code', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address', 'note',
+        'created_at', 'placed_at', 'cancel_reason', 'cancel_requested_at',
+    ];
+
+    public function __construct(private OrderWorkflow $workflow) {}
+
+    public function forCustomer(Order $order): array
+    {
+        return [
+            ...$this->common($order),
+            'cancel' => $this->workflow->customerCancel($order),
+            ...$this->timeline($order, fn (OrderHistory $h) => $h->action === 'assigned' ? null : [
+                'note' => in_array($h->action, self::PUBLIC_NOTES) ? $h->note : null,
+            ]),
+        ];
+    }
+
+    public function forStaff(Order $order, User $staff): array
+    {
+        $open = $this->workflow->nextFor($order, $staff) !== [] || $order->cancel_requested_at;
+
+        return [
+            ...$this->common($order),
+            'assignee' => $order->assignee?->only(['id', 'name']),
+            'next' => $this->workflow->nextFor($order, $staff),
+            'can_claim' => $open && ! $order->assigned_to && ! $staff->hasRole('ADMIN'),
+            'needs_refund' => $order->status === 'cancelled' && $order->payment_status === 'paid',
+            ...$this->timeline($order, fn (OrderHistory $h) => ['note' => $h->note, 'actor' => $h->actor?->name]),
+        ];
+    }
+
+    private function common(Order $order): array
+    {
+        return [
+            ...$order->only(self::COMMON),
+            'awaiting_payment' => $order->isAwaitingPayment(),
+            'items' => $order->items->map(fn (OrderItem $item) => [
+                ...$item->only(['id', 'product_id', 'variant_id', 'product_name', 'variant_name', 'sku', 'quantity', 'unit_price', 'line_total']),
+                'product' => $item->relationLoaded('product')
+                    ? $item->product?->only(['id', 'name', 'slug', 'thumbnail', 'specs', 'status', 'category']) : null,
+            ]),
+            'shipment' => $order->relationLoaded('shipment')
+                ? $order->shipment?->only(['carrier', 'tracking_code', 'status', 'shipped_at', 'delivered_at']) : null,
+        ];
+    }
+
+    private function timeline(Order $order, callable $describe): array
+    {
+        if (! $order->relationLoaded('histories')) {
+            return [];
+        }
+        $placed = ['action' => 'placed', 'at' => $order->placed_at ?? $order->created_at, 'note' => null];
+
+        return ['timeline' => $order->histories->map(function (OrderHistory $h) use ($describe) {
+            $extra = $describe($h);
+
+            return $extra === null ? null : ['action' => $h->action, 'at' => $h->created_at, ...$extra];
+        })->filter()->prepend($placed)->values()];
+    }
+}

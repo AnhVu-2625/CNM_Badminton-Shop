@@ -23,4 +23,6 @@ export type DemoOrder = {
     unit_price: number;
   }[];
   stockReturned?: boolean;
+  /** The customer's reason while a cancel request waits for an answer. */
+  cancelRequest?: string;
 };

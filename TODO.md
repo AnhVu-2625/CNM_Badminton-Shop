@@ -161,13 +161,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** OrderController.php; Models/Order.php, OrderItem.php, Shipment.php; pages/MyOrders.tsx, OrdersPanel.tsx.
 - **Phối hợp:** Thu (TV4)/M05/M07 và Huyền (TV3)/M13: tiền/tồn/báo cáo; Mỹ (TV1)/M11: thông báo; Vũ (TV2)/M14: dòng đơn căng cước.
 
-- [ ] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
-- [ ] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
-- [ ] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
-- [ ] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
+- [x] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
+- [x] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
+- [x] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 23 test BE, 6 test FE, 21 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/06-orders/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/06-orders/docs/API.md). Hoàn tiền chờ M05, email chờ M11, căng cước chờ M14.
 
 ### M13 — Thống kê và báo cáo
 

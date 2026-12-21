@@ -1,63 +1,72 @@
-import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
-import { api } from "../../../services/api";
-import type { Order } from "../../../types/index";
-
+import { useCallback, useEffect, useState } from "react";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
+import { toProblem } from "../../cart-checkout/services/cartApi";
+import { LineThumb, Pager, StatusTag, Tabs } from "../components/OrderParts";
+import "../orders.css";
+import { fetchMyOrders, type CustomerOrder, type Page } from "../services/orderApi";
+import { dateTime, FILTERS, STATUS_LABELS, toQuery } from "../services/orderLogic";
+
+const TABS = [{ id: "", label: "Tất cả" }, ...FILTERS.map((id) => ({ id: id as string, label: STATUS_LABELS[id] }))];
+
 export function MyOrders() {
   const { user } = useAuth();
-  const [items, setItems] = useState<Order[]>([]);
+  const [params, setParams] = useSearchParams();
+  const status = params.get("status") || "";
+  const page = Number(params.get("page")) || 1;
+  const [result, setResult] = useState<Page<CustomerOrder> | null>(null);
+  const [problem, setProblem] = useState("");
 
-  useEffect(() => {
-    if (user) api.get("/my/orders").then((r) => setItems(r.data.data || []));
-  }, [user]);
+  const load = useCallback(() => {
+    let stale = false;
+    setProblem("");
+    fetchMyOrders({ status, page })
+      .then((next) => !stale && setResult(next))
+      .catch((e) => !stale && setProblem(toProblem(e).message));
+    return () => { stale = true; };
+  }, [status, page]);
+  useEffect(() => (user ? load() : undefined), [load, user?.id]);
 
   if (!user) return <Navigate to="/login" replace />;
-
   return (
-    <div className="container-page" style={{ padding: "28px 20px" }}>
-      <h1 style={{ color: "#102A43" }}>Đơn hàng của tôi</h1>
-
-      <div
-        className="card"
-        tabIndex={0}
-        role="region"
-        aria-label="Bảng dữ liệu có thể cuộn ngang"
-        style={{ padding: 16, overflowX: "auto" }}
-      >
-        <table className="table">
-          <thead>
-            <tr>
-              <th>Mã</th>
-              <th>Ngày</th>
-              <th>Tổng</th>
-              <th>Thanh toán</th>
-              <th>Trạng thái</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {items.map((o) => (
-              <tr key={o.id}>
-                <td>{o.code}</td>
-                <td>{new Date(o.created_at).toLocaleString("vi-VN")}</td>
-                <td>{money(o.total)}</td>
-                <td>{o.payment_status}</td>
-                <td>{o.status}</td>
-              </tr>
-            ))}
-
-            {items.length === 0 && (
-              <tr>
-                <td colSpan={5} style={{ padding: 20, color: "#627d98" }}>
-                  Bạn chưa có đơn hàng.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+    <div className="od-page">
+      <h1>Đơn hàng của tôi</h1>
+      <Tabs tabs={TABS} value={status} onChange={(id) => setParams(toQuery({ status: id }))} />
+      {problem && (
+        <p className="od-alert" role="alert">
+          {problem} <button type="button" onClick={load}>Tải lại</button>
+        </p>
+      )}
+      {!result && !problem && <div className="shop-skeleton" role="status" aria-label="Đang tải" />}
+      {result && !result.data.length && (
+        <div className="od-empty">
+          <p>{status ? `Không có đơn nào ở trạng thái ${STATUS_LABELS[status]}.` : "Bạn chưa đặt đơn nào."}</p>
+          {!status && <Link className="shop-button" to="/products">Xem sản phẩm</Link>}
+        </div>
+      )}
+      <ul className="od-list">
+        {result?.data.map((order) => (
+          <li key={order.id}>
+            <Link to={`/my-orders/${order.id}`}>
+              <div className="od-thumbs">{order.items.slice(0, 3).map((line) => <LineThumb key={line.id} line={line} />)}</div>
+              <div className="od-list-main">
+                <strong>
+                  {order.items[0]?.product_name ?? `Đơn ${order.code}`}
+                  {order.items.length > 1 && ` và ${order.items.length - 1} sản phẩm khác`}
+                </strong>
+                <small>{order.code}, đặt lúc {dateTime(order.created_at)}</small>
+              </div>
+              <div className="od-list-side">
+                <strong className="od-num">{money(Number(order.total))}</strong>
+                <StatusTag order={order} />
+                {order.cancel === "requested" && <small>Đang chờ shop duyệt hủy</small>}
+              </div>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {result && <Pager page={result.current_page} last={result.last_page} onPage={(next) => setParams(toQuery({ status, page: next }))} />}
     </div>
   );
 }
