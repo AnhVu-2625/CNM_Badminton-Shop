@@ -1,222 +1,95 @@
-import { useEffect, useState } from "react";
-import { api } from "../../../services/api";
+import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
-function Stat({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: any;
-  accent?: string;
-}) {
-  return (
-    <div className="card" style={{ padding: 18 }}>
-      <div style={{ color: "#627d98", fontSize: 13, fontWeight: 700 }}>
-        {label}
-      </div>
+import { toProblem } from "../../cart-checkout/services/cartApi";
+import "../../orders/orders.css";
+import { ApprovalList, LowStockList, OrderList, Panel, TopProducts, WorkList } from "../components/ReportParts";
+import { SalesChart } from "../components/SalesChart";
+import "../reports.css";
+import { fetchDashboard, type AdminStats, type StaffStats } from "../services/reportApi";
 
-      <div
-        style={{
-          fontSize: 28,
-          fontWeight: 800,
-          color: accent || "#102A43",
-          marginTop: 6,
-        }}
-      >
-        {value}
+export function AdminDashboard() {
+  const [stats, setStats] = useState<AdminStats | StaffStats | null>(null);
+  const [problem, setProblem] = useState("");
+  const load = useCallback(() => {
+    fetchDashboard()
+      .then((next) => { setStats(next); setProblem(""); })
+      .catch((e) => setProblem(toProblem(e).message));
+  }, []);
+  useEffect(() => {
+    load();
+    // Orders arrive while the tab is in the background: refresh when the reader comes back.
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, [load]);
+
+  return (
+    <div className="rp-page">
+      <div className="rp-title">
+        <h1>Tổng quan</h1>
+        {stats?.role === "admin" && <Link className="btn-outline" to="/admin/reports">Xem báo cáo</Link>}
       </div>
+      {problem && <p className="rp-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>}
+      {!stats && !problem && <p role="status">Đang tải số liệu…</p>}
+      {stats?.role === "admin" && <AdminView stats={stats} />}
+      {stats?.role === "staff" && <StaffView stats={stats} />}
     </div>
   );
 }
 
-export function AdminDashboard() {
-  const [d, setD] = useState<any>(null);
-
-  useEffect(() => {
-    api
-      .get("/admin/dashboard/stats")
-      .then((r) => setD(r.data.data))
-      .catch(() => {});
-  }, []);
-
-  if (!d)
-    return (
-      <div className="card" style={{ padding: 20 }}>
-        Đang tải dashboard...
-      </div>
-    );
-
-  const max = Math.max(
-    1,
-    ...(d.revenueByDay || []).map((x: any) => Number(x.revenue)),
-  );
-
+function AdminView({ stats: { today, month, top_products, orders, low_stock, approvals } }: { stats: AdminStats }) {
   return (
-    <div>
-      <h1 style={{ margin: "0 0 16px", color: "#102A43" }}>Dashboard</h1>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-          gap: 14,
-        }}
-      >
-        <Stat label="Doanh thu" value={money(d.revenue)} accent="#087E8B" />
-
-        <Stat label="Tổng đơn hàng" value={d.totalOrders} />
-
-        <Stat label="Đơn chờ xử lý" value={d.pendingOrders} accent="#d97706" />
-
-        <Stat label="Sản phẩm" value={d.totalProducts} />
-
-        <Stat label="Sắp hết hàng" value={d.lowStock} accent="#c0392b" />
-
-        <Stat label="Khách hàng" value={d.totalCustomers} />
+    <>
+      <div className="rp-split">
+        <section className="rp-panel">
+          <header><h2>Doanh thu tháng này</h2></header>
+          <p className="rp-hero">{money(month.revenue.total)}</p>
+          <p>{month.revenue.orders} đơn hoàn thành, {month.orders} đơn đặt mới. Hôm nay: {money(today.revenue)}, {today.orders} đơn mới.</p>
+          <SalesChart series={month.series} />
+        </section>
+        <Panel title="Cần xử lý">
+          <WorkList items={[
+            { label: "Đơn chờ xác nhận", count: orders.new, to: "/admin/orders?status=pending" },
+            { label: "Yêu cầu hủy đơn", count: orders.cancel_requests, to: "/admin/orders?queue=cancel_requests", urgent: true },
+            { label: "Đơn hủy cần hoàn tiền", count: orders.needs_refund, to: "/admin/orders?status=cancelled&payment_status=paid", urgent: true },
+            { label: "Yêu cầu sản phẩm chờ duyệt", count: approvals.pending, to: "/admin/approvals" },
+            { label: "Mặt hàng sắp hết", count: low_stock.count, to: "/admin/inventory" },
+          ]} />
+        </Panel>
       </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))",
-          gap: 16,
-          marginTop: 16,
-        }}
-      >
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 12 }}>
-            Doanh thu theo ngày
-          </div>
-
-          <div
-            style={{ display: "flex", alignItems: "end", gap: 8, height: 180 }}
-          >
-            {(d.revenueByDay || []).slice(-10).map((x: any) => (
-              <div key={x.day} style={{ flex: 1, textAlign: "center" }}>
-                <div
-                  style={{
-                    height: Math.max(6, (Number(x.revenue) / max) * 140),
-                    background: "linear-gradient(180deg,#0aa2b1,#087E8B)",
-                    borderRadius: 8,
-                  }}
-                ></div>
-
-                <div style={{ fontSize: 10, color: "#627d98", marginTop: 6 }}>
-                  {String(x.day).slice(5)}
-                </div>
-              </div>
-            ))}
-
-            {(!d.revenueByDay || d.revenueByDay.length === 0) && (
-              <div style={{ color: "#627d98" }}>Chưa có dữ liệu.</div>
-            )}
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 12 }}>
-            Sản phẩm bán chạy
-          </div>
-
-          {(d.topProducts || []).map((p: any) => (
-            <div
-              key={p.product_name}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                padding: "10px 0",
-                borderBottom: "1px solid #eef2f6",
-              }}
-            >
-              <span>{p.product_name}</span>
-              <b>{p.qty}</b>
-            </div>
-          ))}
-        </div>
+      <div className="rp-halves">
+        <Panel title="Đơn hàng gần đây" link={{ to: "/admin/orders", label: "Tất cả đơn" }}><OrderList orders={orders.list} empty="Chưa có đơn hàng nào." /></Panel>
+        <Panel title="Bán chạy tháng này"><TopProducts products={top_products} /></Panel>
+        <Panel title="Sắp hết hàng" link={{ to: "/admin/inventory", label: "Xem kho" }}><LowStockList stock={low_stock} /></Panel>
+        <Panel title="Yêu cầu chờ duyệt" link={{ to: "/admin/approvals", label: "Xem tất cả" }}><ApprovalList requests={approvals.list} empty="Không có yêu cầu nào chờ duyệt." /></Panel>
       </div>
+    </>
+  );
+}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))",
-          gap: 16,
-          marginTop: 16,
-        }}
-      >
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 10 }}>
-            Đơn hàng gần đây
-          </div>
-
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Mã</th>
-                <th>Khách</th>
-                <th>Tổng</th>
-                <th>TT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d.recentOrders || []).map((o: any) => (
-                <tr key={o.id}>
-                  <td>{o.code}</td>
-                  <td>{o.customer_name}</td>
-                  <td>{money(o.total)}</td>
-                  <td>
-                    <span
-                      className="badge"
-                      style={{ background: "#eef6ff", color: "#2b6cb0" }}
-                    >
-                      {o.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 10 }}>
-            Yêu cầu sản phẩm chờ duyệt
-          </div>
-
-          {(d.pendingApprovals || []).map((a: any) => (
-            <div
-              key={a.id}
-              style={{
-                padding: "10px 0",
-                borderBottom: "1px solid #eef2f6",
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 600 }}>
-                  {a.product?.name || a.proposed_data?.name || "Sản phẩm mới"}
-                </div>
-                <div style={{ fontSize: 12, color: "#627d98" }}>
-                  {a.type} · {a.submitter?.name}
-                </div>
-              </div>
-
-              <span
-                className="badge"
-                style={{ background: "#fff7e6", color: "#b7791f" }}
-              >
-                {a.status}
-              </span>
-            </div>
-          ))}
-
-          {(!d.pendingApprovals || d.pendingApprovals.length === 0) && (
-            <div style={{ color: "#627d98" }}>Không có yêu cầu chờ duyệt.</div>
-          )}
-        </div>
+function StaffView({ stats: { orders, low_stock, approvals } }: { stats: StaffStats }) {
+  const work = [
+    ...(orders ? [
+      { label: "Đơn mới chờ xác nhận", count: orders.new, to: "/admin/orders?status=pending" },
+      { label: "Đơn của tôi cần xử lý", count: orders.mine, to: "/admin/orders?queue=mine" },
+      { label: "Khách yêu cầu hủy", count: orders.cancel_requests, to: "/admin/orders?queue=cancel_requests", urgent: true },
+    ] : []),
+    ...(low_stock ? [{ label: "Mặt hàng sắp hết", count: low_stock.count, to: "/admin/inventory" }] : []),
+  ];
+  if (!work.length && !approvals) return <p className="rp-empty">Tài khoản của bạn chưa được cấp quyền làm việc nào. Liên hệ Admin để được phân quyền.</p>;
+  return (
+    <>
+      {!!work.length && <Panel title="Cần xử lý"><WorkList items={work} /></Panel>}
+      <div className="rp-halves">
+        {orders && <Panel title="Đơn cần làm tiếp" link={{ to: "/admin/orders", label: "Tất cả đơn" }}><OrderList orders={orders.list} empty="Bạn đã xử lý hết đơn." /></Panel>}
+        {low_stock && <Panel title="Sắp hết hàng" link={{ to: "/admin/inventory", label: "Xem kho" }}><LowStockList stock={low_stock} /></Panel>}
+        {approvals && (
+          <Panel title="Kết quả duyệt của tôi" link={{ to: "/admin/approvals", label: "Xem tất cả" }}>
+            <p className="rp-note">{approvals.pending} chờ duyệt, {approvals.approved} đã duyệt, {approvals.rejected} bị từ chối</p>
+            <ApprovalList own requests={approvals.list} empty="Bạn chưa gửi yêu cầu sản phẩm nào." />
+          </Panel>
+        )}
       </div>
-    </div>
+    </>
   );
 }

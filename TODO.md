@@ -179,13 +179,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** DashboardController.php; pages/DashboardPanel.tsx, ReportsPanel.tsx; components/ của reports.
 - **Phối hợp:** Huyền (TV3)/M06 và Thu (TV4)/M05/M07: nguồn dữ liệu và cách tính; Mỹ (TV1)/M10: quyền báo cáo.
 
-- [ ] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
-- [ ] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
-- [ ] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
-- [ ] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
+- [x] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
+- [x] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
+- [x] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 19 test BE, 8 test FE, trình duyệt đủ 4 actor đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/13-reports/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/13-reports/docs/API.md). Hoàn tiền một phần chờ M05, mục menu "Báo cáo" chờ PR tích hợp layout.
 
 ## TV4 — M05, M07, M08
 

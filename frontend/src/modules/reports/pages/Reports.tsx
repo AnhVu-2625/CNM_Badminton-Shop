@@ -1,0 +1,181 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { useAuth } from "../../../shared/auth/AuthProvider";
+import { money } from "../../../shared/ui/format";
+import { toProblem } from "../../cart-checkout/services/cartApi";
+import { Pager } from "../../orders/components/OrderParts";
+import "../../orders/orders.css";
+import { STATUS_LABELS } from "../../orders/services/orderLogic";
+import { Panel, TopProducts } from "../components/ReportParts";
+import { SalesChart } from "../components/SalesChart";
+import "../reports.css";
+import { downloadCsv, fetchSales, fetchStock, type SalesReport, type StockPage } from "../services/reportApi";
+import { EXPORTS, longDate, presets, rangeProblem, shopToday, type ExportType, type Range } from "../services/reportLogic";
+
+export function Reports() {
+  const { user } = useAuth();
+  // Employees share the admin area but not the shop's revenue. The API refuses them as well.
+  return user?.roles.includes("ADMIN") ? <ReportPage /> : <Navigate to="/admin" replace />;
+}
+
+function ReportPage() {
+  const [params, setParams] = useSearchParams();
+  const options = presets(shopToday());
+  const from = params.get("from") ?? options[2].range.from;
+  const to = params.get("to") ?? options[2].range.to;
+  const wrong = rangeProblem({ from, to });
+  const choose = (range: Range) => setParams(range, { replace: true });
+
+  return (
+    <div className="rp-page">
+      <h1>Báo cáo</h1>
+      <div className="rp-filters">
+        <div className="rp-presets" role="group" aria-label="Chọn nhanh khoảng thời gian">
+          {options.map(({ label, range }) => (
+            <button key={label} type="button" aria-pressed={range.from === from && range.to === to} onClick={() => choose(range)}>{label}</button>
+          ))}
+        </div>
+        <label>Từ ngày<input type="date" className="input" value={from} onChange={(e) => choose({ from: e.target.value, to })} /></label>
+        <label>Đến ngày<input type="date" className="input" value={to} onChange={(e) => choose({ from, to: e.target.value })} /></label>
+      </div>
+      {wrong ? <p className="rp-alert" role="alert">{wrong}</p> : <Results key={`${from}_${to}`} from={from} to={to} />}
+    </div>
+  );
+}
+
+function Results({ from, to }: Range) {
+  const [report, setReport] = useState<SalesReport | null>(null);
+  const [problem, setProblem] = useState("");
+  const load = useCallback(() => {
+    let current = true;
+    fetchSales({ from, to })
+      .then((next) => { if (current) { setReport(next); setProblem(""); } })
+      .catch((e) => { if (current) setProblem(toProblem(e).message); });
+    return () => { current = false; };
+  }, [from, to]);
+  useEffect(load, [load]);
+
+  if (problem) return <p className="rp-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>;
+  if (!report) return <p role="status">Đang tải báo cáo…</p>;
+  const { revenue, orders, series, top_products } = report;
+  const { needs_refund, refunded, partial_refund } = orders.excluded;
+
+  return (
+    <>
+      <div className="rp-split">
+        <section className="rp-panel">
+          <header><h2>Doanh thu</h2></header>
+          <p className="rp-hero">{money(revenue.total)}</p>
+          <p>{revenue.orders} đơn hoàn thành, trung bình {money(revenue.average)} mỗi đơn.</p>
+          <SalesChart series={series} />
+        </section>
+        <Panel title="Cách tính">
+          <dl className="rp-sum">
+            <div><dt>Tiền hàng</dt><dd>{money(revenue.goods)}</dd></div>
+            <div><dt>Giảm giá</dt><dd>{revenue.discount ? "−" : ""}{money(revenue.discount)}</dd></div>
+            <div><dt>Phí giao hàng</dt><dd>{money(revenue.shipping)}</dd></div>
+            <div className="is-total"><dt>Doanh thu</dt><dd>{money(revenue.total)}</dd></div>
+          </dl>
+          <p className="rp-note">Gồm đơn đã hoàn thành và đã thanh toán, tính theo ngày hoàn thành. Không gồm đơn hủy, đơn hoàn tiền. Doanh thu không phải lợi nhuận vì shop chưa quản lý giá vốn.</p>
+        </Panel>
+      </div>
+      <div className="rp-halves">
+        <Panel title={`${orders.total} đơn đặt trong kỳ`}>
+          {orders.total ? (
+            <dl className="rp-sum">
+              {Object.entries(orders.by_status).filter(([, count]) => count).map(([status, count]) => (
+                <div key={status}><dt>{STATUS_LABELS[status]}</dt><dd>{count}</dd></div>
+              ))}
+            </dl>
+          ) : <p className="rp-empty">Không có đơn nào được đặt.</p>}
+          {needs_refund.orders > 0 && <p className="rp-note rp-warn">{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền: {money(needs_refund.total)}.</p>}
+          {refunded.orders > 0 && <p className="rp-note">{refunded.orders} đơn đã hoàn tiền: {money(refunded.total)}.</p>}
+          {partial_refund.orders > 0 && <p className="rp-note rp-warn">{partial_refund.orders} đơn hoàn một phần, tổng {money(partial_refund.total)}, chưa tính vào doanh thu. Cần đối soát với Stripe.</p>}
+        </Panel>
+        <Panel title="Sản phẩm bán chạy"><TopProducts products={top_products} /></Panel>
+      </div>
+      <Stock from={from} to={to} />
+      <Export from={from} to={to} />
+    </>
+  );
+}
+
+function Stock({ from, to }: Range) {
+  const [low, setLow] = useState(false);
+  const [page, setPage] = useState(1);
+  const [stock, setStock] = useState<StockPage | null>(null);
+  const [problem, setProblem] = useState("");
+  const latest = useRef(0);
+  const load = useCallback(() => {
+    const ticket = ++latest.current;
+    fetchStock({ from, to }, low, page)
+      .then((next) => { if (ticket === latest.current) { setStock(next); setProblem(""); } })
+      .catch((e) => { if (ticket === latest.current) setProblem(toProblem(e).message); });
+  }, [from, to, low, page]);
+  useEffect(load, [load]);
+
+  return (
+    <Panel title="Tồn kho">
+      <p className="rp-note">Số tồn là hiện tại. Cột nhập và xuất tính từ {longDate(from)} đến {longDate(to)}.</p>
+      <label className="rp-check">
+        <input type="checkbox" checked={low} onChange={(e) => { setLow(e.target.checked); setPage(1); }} />
+        Chỉ hiện hàng sắp hết{stock ? ` (${stock.low_count})` : ""}
+      </label>
+      {problem && <p className="rp-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>}
+      {!stock && !problem && <p role="status">Đang tải tồn kho…</p>}
+      {stock && !problem && (stock.data.length ? (
+        <div className="rp-table" tabIndex={0} role="region" aria-label="Tồn kho, cuộn ngang được">
+          <table>
+            <thead>
+              <tr><th>Sản phẩm</th><th className="rp-num">Bán được</th><th className="rp-num">Đang giữ</th><th className="rp-num">Tối thiểu</th><th className="rp-num">Nhập</th><th className="rp-num">Xuất</th></tr>
+            </thead>
+            <tbody>
+              {stock.data.map((row) => (
+                <tr key={row.sku}>
+                  <td><strong>{row.product}</strong><small>{[row.variant, row.sku, !row.selling && "ngừng bán"].filter(Boolean).join(", ")}</small></td>
+                  <td className="rp-num"><strong>{row.sellable}</strong>{row.low && <small className="rp-warn">Sắp hết</small>}</td>
+                  <td className="rp-num">{row.reserved}</td>
+                  <td className="rp-num">{row.min_stock}</td>
+                  <td className="rp-num">{row.moved_in}</td>
+                  <td className="rp-num">{row.moved_out}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <p className="rp-empty">{low ? "Không có sản phẩm nào sắp hết." : "Chưa có dữ liệu tồn kho."}</p>)}
+      {stock && <Pager page={stock.current_page} last={stock.last_page} onPage={setPage} />}
+    </Panel>
+  );
+}
+
+function Export({ from, to }: Range) {
+  const [type, setType] = useState<ExportType>("revenue");
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const download = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await downloadCsv(type, { from, to });
+      setMessage({ ok: true, text: "Đã tải file CSV." });
+    } catch (e) {
+      setMessage({ ok: false, text: toProblem(e).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Panel title="Xuất CSV">
+      <div className="rp-export">
+        <label>Nội dung
+          <select className="input" value={type} onChange={(e) => { setType(e.target.value as ExportType); setMessage(null); }}>
+            {Object.entries(EXPORTS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+        <button type="button" className="btn-primary" disabled={busy} onClick={download}>{busy ? "Đang xuất…" : "Tải file CSV"}</button>
+      </div>
+      {message && <p className={message.ok ? "rp-note" : "rp-alert"} role={message.ok ? "status" : "alert"}>{message.text}</p>}
+    </Panel>
+  );
+}
