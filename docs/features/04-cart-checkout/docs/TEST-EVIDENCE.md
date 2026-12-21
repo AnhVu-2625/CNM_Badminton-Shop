@@ -19,7 +19,7 @@ Hai lỗi tìm thấy và đã sửa:
 - Gọi `CheckoutService::release()` nhiều lần cho một đơn thì tồn hoàn một lần nhưng lượt dùng mã bị trả nhiều lần. Có test tái hiện.
 - Đổi số lượng rồi rời trang giỏ ngay thì thay đổi bị mất. Đã kiểm tra lại trên trình duyệt.
 
-Chạy lại sau khi sửa, dùng SQLite: 76 test trong `app/Modules` và 27 test FE đạt; 27 kiểm tra trên trình duyệt với API thật, đủ 4 actor, đều đạt. Chưa chạy lại hai bản sửa này trên PostgreSQL.
+Chạy lại sau khi sửa, dùng SQLite: 76 test trong `app/Modules` và 27 test FE đạt; 27 kiểm tra trên trình duyệt với API thật, đủ 4 actor, đều đạt. Đã chạy lại trên PostgreSQL 17 (database test riêng): M04 29 test, M06 23 test, M13 19 test đều đạt.
 
 ## Theo actor
 
