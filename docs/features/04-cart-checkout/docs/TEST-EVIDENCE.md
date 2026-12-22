@@ -35,6 +35,10 @@ SQLite và PostgreSQL 17: M04 33 test, M06 25 test, M13 19 test đạt. FE 28 te
 
 Nhánh hiện có 48 route (thêm `POST /admin/orders/{id}/transfer`).
 
+## Đối chiếu bộ test case CART-001 → CART-158 (22/12/2026)
+
+Bảng từng case và bằng chứng: [TEST-CASES.md](TEST-CASES.md). Thêm 14 test Backend (`CartTestCasesTest.php`) và 1 test FE; `app/Modules` trên SQLite 96 test, 905 assertion đạt, FE 9 test đạt. Chưa chạy lại trên PostgreSQL.
+
 ## Theo actor
 
 | Actor | Đã kiểm tra |

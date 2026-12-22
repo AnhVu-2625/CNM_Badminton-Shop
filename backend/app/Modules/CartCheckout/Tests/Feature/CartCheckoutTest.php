@@ -7,22 +7,19 @@ use App\Modules\CartCheckout\Events\OrderPlaced;
 use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\CartCheckout\Services\CheckoutService;
 use App\Modules\CartCheckout\Services\CouponService;
-use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Promotions\Models\Coupon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 class CartCheckoutTest extends TestCase
 {
+    use CartTestHelpers;
     use RefreshDatabase;
-
-    private ProductVariant $variant;
 
     protected function setUp(): void
     {
@@ -405,64 +402,5 @@ class CartCheckoutTest extends TestCase
         $this->as($other)->getJson('/api/v1/checkout')->assertJsonCount(0, 'data.addresses');
         $this->as($other)->postJson('/api/v1/checkout', ['address_id' => $address->id, 'payment_method' => 'cod'])
             ->assertStatus(422)->assertJsonPath('code', 'ADDRESS_NOT_FOUND');
-    }
-
-    // ---- Helpers ----
-
-    /** Sends the next request as this account (real Bearer token) or as a guest. */
-    private function as(?User $user, ?string $cartToken = null): static
-    {
-        $this->app['auth']->forgetGuards();
-        $this->flushHeaders();
-        if ($user) {
-            $this->withToken($user->createToken('test')->plainTextToken);
-        }
-
-        return $cartToken ? $this->withHeader('X-Cart-Token', $cartToken) : $this;
-    }
-
-    private function variant(string $sku): ProductVariant
-    {
-        return ProductVariant::with(['product', 'inventory'])->where('sku', $sku)->firstOrFail();
-    }
-
-    private function customer(): User
-    {
-        $user = User::factory()->create(['status' => 'active']);
-        $user->roles()->attach(User::where('username', 'customer')->first()->roles()->value('roles.id'));
-
-        return $user;
-    }
-
-    private function customerWithCart(int $quantity = 1): User
-    {
-        $customer = $this->customer();
-        $this->as($customer)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id, 'quantity' => $quantity])->assertCreated();
-
-        return $customer;
-    }
-
-    private function add(?string $token, int $quantity): TestResponse
-    {
-        return $this->as(null, $token)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id, 'quantity' => $quantity]);
-    }
-
-    private function guestCart(int $quantity, ?string $token = null): string
-    {
-        return $this->add($token, $quantity)->assertCreated()->json('cart_token');
-    }
-
-    private function stock(): int
-    {
-        return $this->variant->inventory()->value('quantity');
-    }
-
-    private function form(array $override = []): array
-    {
-        return [
-            'customer_name' => 'Nguyễn Thị Test', 'customer_phone' => '0901234567',
-            'shipping_address' => ['line1' => '12 Lê Lợi', 'ward' => 'Bến Thành', 'city' => 'TP. Hồ Chí Minh'],
-            'payment_method' => 'cod', ...$override,
-        ];
     }
 }

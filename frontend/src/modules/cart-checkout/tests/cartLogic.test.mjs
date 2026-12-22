@@ -19,6 +19,12 @@ test("typed quantities are clamped to stock and nonsense is rejected", () => {
   assert.equal(parseQuantity("500", 400), 99);
   for (const bad of ["", "-2", "1.5", "abc"]) assert.equal(parseQuantity(bad, 5), null);
 });
+test("CART-029..034, 040: the quantity box turns 0 into 1 and refuses symbols, blanks and decimals", () => {
+  assert.equal(parseQuantity(" 3 ", 5), 3);
+  assert.equal(parseQuantity("0", 5), 1);
+  for (const bad of ["   ", "#$%", "1e3", "3,5", "+2", "١٢", "<b>2</b>"]) assert.equal(parseQuantity(bad, 5), null, bad);
+  assert.equal(parseQuantity("2", 0), 1); // even with no stock left the box never shows 0
+});
 test("phone numbers are normalised the way the server does it", () => {
   assert.equal(normalizePhone("+84 901.234-567"), "0901234567");
 });
