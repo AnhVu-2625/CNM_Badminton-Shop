@@ -136,13 +136,10 @@ export function CartPage() {
   const { summary } = cart;
   const saving = working || Object.keys(drafts).length > 0;
   const canCheckout = !saving && !summary.has_issues;
-  const next = user
-    ? { label: "Đặt hàng", to: "/checkout" }
-    : { label: "Đăng nhập để đặt hàng", to: "/login?next=/checkout" };
   const checkoutButton = canCheckout ? (
-    <Link className="shop-button cc-go" to={next.to}>{next.label}</Link>
+    <Link className="shop-button cc-go" to="/checkout">Đặt hàng</Link>
   ) : (
-    <button type="button" className="shop-button cc-go" disabled>{saving ? "Đang cập nhật…" : next.label}</button>
+    <button type="button" className="shop-button cc-go" disabled>{saving ? "Đang cập nhật…" : "Đặt hàng"}</button>
   );
 
   return (
@@ -179,9 +176,7 @@ export function CartPage() {
           <p className="cc-hint">
             {summary.has_issues
               ? "Xử lý các sản phẩm báo đỏ trước khi đặt hàng."
-              : user
-                ? "Nhập mã giảm giá ở bước tiếp theo."
-                : "Giỏ hàng được giữ nguyên và chuyển vào tài khoản khi bạn đăng nhập."}
+              : "Nhập mã giảm giá ở bước tiếp theo."}
           </p>
           <Link className="cc-link" to="/products">Tiếp tục mua sắm</Link>
         </aside>

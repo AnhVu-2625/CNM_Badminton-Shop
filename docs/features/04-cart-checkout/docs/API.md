@@ -88,7 +88,7 @@ Sau khi pull: `docker compose --profile tools run --rm php php artisan migrate -
 
 | Module | Cách nối |
 |---|---|
-| M01 (Mỹ) | Không cần gọi gì để gộp giỏ. Trang giỏ mở `/login?next=/checkout`; Login có thể đọc `next` để đưa khách quay lại. Địa chỉ đọc/ghi qua `customer_addresses` |
+| M01 (Mỹ) | Không cần gọi gì để gộp giỏ. Khách vãng lai thêm hàng được nhưng mở `/cart` thì bị chuyển sang `/login?next=/cart`; Login đọc `next` để đưa khách quay lại, không có `next` thì về trang chủ. Địa chỉ đọc/ghi qua `customer_addresses` |
 | M05 (Thu) | Đặt tên route tạo phiên Stripe là `payments.stripe.session` và có `STRIPE_SECRET` thì lựa chọn Stripe tự mở. Đơn Stripe tạo ở `payment_status = pending`, tồn đã trừ; hết hạn thanh toán gọi `CheckoutService::release()` |
 | M08 (Thu) | Số tiền giảm lấy từ `CouponCalculator`; M04 kiểm tra thêm hạn mức, một lần mỗi tài khoản, điều kiện `new_customer` và tăng/trả `used_count` |
 | M11 (Mỹ) | Lắng nghe sự kiện `App\Modules\CartCheckout\Events\OrderPlaced`, phát một lần sau khi đơn đã lưu. Lỗi gửi mail không làm hỏng đơn |

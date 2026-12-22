@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { api } from "../../../services/api";
 import { demoMode } from "../../../services/demo";
 import { demoHome } from "../demo/session";
@@ -8,6 +8,9 @@ import { useAuth } from "../../../shared/auth/AuthProvider";
 export function Login() {
   const { login } = useAuth();
   const nav = useNavigate();
+  // Where the customer was going, e.g. /login?next=/cart. Only paths inside this site are followed.
+  const wanted = useSearchParams()[0].get("next") || "";
+  const next = /^\/(?![/\\])/.test(wanted) ? wanted : null;
 
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
@@ -21,11 +24,13 @@ export function Login() {
       login(r.data.data.token, r.data.data.user);
       const roles = r.data.data.user.roles || [];
       nav(
-        demoMode
-          ? demoHome(r.data.data.user)
-          : roles.includes("ADMIN") || roles.includes("EMPLOYEE")
-            ? "/admin"
-            : "/",
+        next && roles.includes("CUSTOMER")
+          ? next
+          : demoMode
+            ? demoHome(r.data.data.user)
+            : roles.includes("ADMIN") || roles.includes("EMPLOYEE")
+              ? "/admin"
+              : "/",
       );
     } catch (e: any) {
       setErr(e?.response?.data?.message || "Đăng nhập thất bại");
