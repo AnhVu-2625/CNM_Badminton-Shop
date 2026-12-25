@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
+import { money } from "../../../shared/ui/format";
 import { BankTransferGuide } from "../../cart-checkout/components/BankTransferGuide";
 import { addToCart, toProblem } from "../../cart-checkout/services/cartApi";
 import { ActionDialog } from "../components/ActionDialog";
 import { OrderLines, OrderTotals, StatusTag, StatusTrack, Timeline } from "../components/OrderParts";
 import "../orders.css";
 import { cancelMyOrder, fetchMyOrder, type CustomerOrder } from "../services/orderApi";
-import { addressText, dateTime, PAYMENT_METHOD, PAYMENT_STATUS } from "../services/orderLogic";
+import { addressText, buyAgainProblem, dateTime, PAYMENT_METHOD, PAYMENT_STATUS } from "../services/orderLogic";
 
 export function MyOrderDetail() {
   const { id = "" } = useParams();
@@ -18,14 +19,20 @@ export function MyOrderDetail() {
   const [message, setMessage] = useState("");
   const [cancelling, setCancelling] = useState(false);
   const [buying, setBuying] = useState(false);
+  const [inCart, setInCart] = useState(false);
 
   const load = useCallback(() => {
     setProblem("");
     return fetchMyOrder(id).then(setOrder).catch((e) => setProblem(toProblem(e).message));
   }, [id]);
-  useEffect(() => { if (user) void load(); }, [load, user?.id]);
+  useEffect(() => {
+    if (!user) return;
+    void load();
+    window.addEventListener("focus", load); // The shop may have moved the order meanwhile.
+    return () => window.removeEventListener("focus", load);
+  }, [load, user?.id]);
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={`/login?next=/my-orders/${id}`} replace />;
   if (!order)
     return (
       <div className="od-page">
@@ -56,18 +63,22 @@ export function MyOrderDetail() {
     setBuying(true);
     setMessage("");
     setProblem("");
-    const failed: string[] = [];
+    setInCart(false);
+    const failed: { name: string; reason: string }[] = [];
     for (const line of order.items) {
       try {
-        if (!line.variant_id) throw new Error("gone");
-        await addToCart(line.variant_id, line.quantity);
-      } catch {
-        failed.push(line.product_name);
+        if (line.variant_id) await addToCart(line.variant_id, line.quantity);
+        else failed.push({ name: line.product_name, reason: "Sản phẩm đã ngừng bán." });
+      } catch (e) {
+        failed.push({ name: line.product_name, reason: toProblem(e).message });
       }
     }
     setBuying(false);
-    if (!failed.length) nav("/cart");
-    else setProblem(`Không thêm được vào giỏ: ${failed.join(", ")}. Sản phẩm đã hết hàng hoặc ngừng bán.`);
+    const refused = buyAgainProblem(failed, order.items.length);
+    if (!refused) return nav("/cart");
+    setProblem(refused);
+    setInCart(failed.length < order.items.length);
+    window.scrollTo(0, 0);
   };
 
   return (
@@ -81,13 +92,14 @@ export function MyOrderDetail() {
         <StatusTag order={order} />
       </header>
       {message && <p className="od-ok" role="status">{message}</p>}
-      {problem && <p className="od-alert" role="alert">{problem}</p>}
+      {problem && <p className="od-alert" role="alert">{problem} {inCart && <Link to="/cart">Xem giỏ hàng</Link>}</p>}
       {order.cancel === "requested" && (
         <p className="od-info">Shop đang xem yêu cầu hủy của bạn. Lý do: {order.cancel_reason}</p>
       )}
       {order.status === "cancelled" && order.payment_status === "paid" && (
         <p className="od-info">Đơn đã thanh toán. Shop sẽ hoàn tiền về phương thức bạn đã dùng.</p>
       )}
+      {order.payment_status === "refunded" && <p className="od-ok">Shop đã hoàn {money(Number(order.total))} cho bạn.</p>}
       {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
       <StatusTrack status={order.status} />
       <div className="od-layout">

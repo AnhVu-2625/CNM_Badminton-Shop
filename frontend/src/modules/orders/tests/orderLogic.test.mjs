@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressText, dateTime, FILTERS, STATUS_LABELS, statusLabel, toQuery, trackStep } from "../services/orderLogic.ts";
+import { addressText, buyAgainProblem, dateTime, FILTERS, STATUS_LABELS, statusLabel, toQuery, trackStep } from "../services/orderLogic.ts";
 
 test("an unpaid Stripe order reads as waiting for payment, not for confirmation", () => {
   assert.equal(statusLabel({ status: "pending", awaiting_payment: true }), "Chờ thanh toán");
@@ -21,4 +21,10 @@ test("times are shown in shop time", () => {
 });
 test("empty filters are left out of the query", () => {
   assert.equal(toQuery({ status: "", q: "a b", page: undefined, from: null }), "q=a+b");
+});
+test("buying again says what was added and why the rest was not", () => {
+  const gone = { name: "Vợt A", reason: "Sản phẩm đã ngừng bán." };
+  assert.equal(buyAgainProblem([], 2), null);
+  assert.equal(buyAgainProblem([gone], 2), "Đã thêm 1/2 sản phẩm vào giỏ. Vợt A: Sản phẩm đã ngừng bán.");
+  assert.equal(buyAgainProblem([gone], 1), "Chưa thêm được sản phẩm nào vào giỏ. Vợt A: Sản phẩm đã ngừng bán.");
 });

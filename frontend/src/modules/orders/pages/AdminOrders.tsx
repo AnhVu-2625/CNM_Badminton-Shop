@@ -6,9 +6,10 @@ import { toProblem } from "../../cart-checkout/services/cartApi";
 import { Pager, StatusTag, Tabs } from "../components/OrderParts";
 import "../orders.css";
 import { fetchOrders, type StaffPage } from "../services/orderApi";
-import { dateTime, FILTERS, PAYMENT_STATUS, STATUS_LABELS, toQuery } from "../services/orderLogic";
+import { dateTime, FILTERS, PAYMENT_STATUS, QUEUE_LABELS, STATUS_LABELS, toQuery } from "../services/orderLogic";
 
-const QUEUES = ["cancel_requests", "unassigned", "mine"];
+/** Lists that need someone to act on them stand out. */
+const URGENT = ["cancel_requests", "needs_refund"];
 
 export function AdminOrders() {
   const { user } = useAuth();
@@ -48,9 +49,9 @@ export function AdminOrders() {
   const tabs = [
     { id: "", label: "Tất cả" },
     ...FILTERS.map((id) => ({ id: id as string, label: STATUS_LABELS[id], count: counts[id] })),
-    { id: "cancel_requests", label: "Yêu cầu hủy", count: counts.cancel_requests, urgent: true },
-    { id: "unassigned", label: "Chưa ai nhận", count: counts.unassigned },
-    ...(isAdmin ? [] : [{ id: "mine", label: "Của tôi", count: counts.mine }]),
+    ...Object.entries(QUEUE_LABELS)
+      .filter(([id]) => !isAdmin || !["mine", "my_work"].includes(id))
+      .map(([id, label]) => ({ id, label, count: counts[id], urgent: URGENT.includes(id) })),
   ];
 
   return (
@@ -59,7 +60,7 @@ export function AdminOrders() {
       <Tabs
         tabs={tabs}
         value={tab}
-        onChange={(id) => filter(QUEUES.includes(id) ? { queue: id, status: "" } : { status: id, queue: "" })}
+        onChange={(id) => filter(id in QUEUE_LABELS ? { queue: id, status: "" } : { status: id, queue: "" })}
       />
       <div className="od-filters">
         <div>
@@ -105,7 +106,7 @@ export function AdminOrders() {
                     <td className="od-num"><strong>{money(Number(order.total))}</strong><small>{order.items.reduce((sum, line) => sum + line.quantity, 0)} sản phẩm</small></td>
                     <td>{PAYMENT_STATUS[order.payment_status]}{order.needs_refund && <small className="od-warn">Cần hoàn tiền</small>}</td>
                     <td><StatusTag order={order} />{order.cancel_requested_at && <small className="od-warn">Khách yêu cầu hủy</small>}</td>
-                    <td>{order.assignee?.name ?? <small>Chưa có</small>}</td>
+                    <td>{order.assignee?.name ?? <small>Chưa có</small>}{isAdmin && order.assignee?.available === false && order.next.length > 0 && <small className="od-warn">Không còn xử lý đơn</small>}</td>
                   </tr>
                 ))}
               </tbody>

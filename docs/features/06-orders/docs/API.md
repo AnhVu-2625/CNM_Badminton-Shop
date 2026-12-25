@@ -24,7 +24,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 | `shipping` | `cancelled` | Chỉ Admin | Có lý do, dùng khi giao không thành công |
 
 - "Chờ thanh toán" là `pending` của đơn Stripe hoặc chuyển khoản chưa trả tiền (`awaiting_payment = true`).
-- Đơn chuyển khoản chưa trả tiền sau 24 giờ tự hủy và hoàn tồn. Chưa có scheduler nên việc này chạy khi có người mở giỏ, đặt hàng hoặc danh sách đơn quản trị, tối đa mỗi phút một lần.
+- Đơn chuyển khoản chưa trả tiền sau 24 giờ tự hủy và hoàn tồn. Chưa có scheduler nên việc này chạy khi có người mở giỏ, đặt hàng, danh sách đơn, tổng quan hoặc báo cáo, tối đa mỗi phút một lần. Riêng trang chi tiết đơn luôn kiểm tra ngay.
 - `processing` và `returned` còn trong database cũ nhưng không chuyển vào được nữa. Đổi trả nằm ngoài phiên bản đầu (mục E của đặc tả).
 - Đang có yêu cầu hủy thì phải trả lời trước, mọi chuyển trạng thái khác trả 409.
 
@@ -44,12 +44,13 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 | GET | `/my/orders?status=&page=` | Đơn của tôi |
 | GET | `/my/orders/{id}` | Chi tiết, vận chuyển, lịch sử |
 | POST | `/my/orders/{id}/cancel` | `{reason?}`, hủy ngay hoặc gửi yêu cầu |
-| GET | `/admin/orders` | Lọc `status`, `queue` (`cancel_requests`, `unassigned`, `mine`), `payment_status`, `assigned_to`, `q`, `from`, `to`, `page`, `per_page`. Kèm `counts` |
+| GET | `/admin/orders` | Lọc `status`, `queue` (`to_confirm`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `mine`, `my_work`), `payment_status`, `assigned_to`, `q`, `from`, `to`, `page`, `per_page`. Kèm `counts` |
 | GET | `/admin/orders/{id}` | Chi tiết. `next` là các trạng thái người gọi được chuyển sang |
 | PATCH | `/admin/orders/{id}/status` | `{status, carrier?, tracking_code?, note?}` |
 | PATCH | `/admin/orders/{id}/assignee` | `{user_id}`. Nhân viên chỉ tự nhận đơn trống; Admin giao cho bất kỳ ai hoặc `null` (route mới) |
 | POST | `/admin/orders/{id}/cancel-request` | `{approve, note}`. Từ chối phải có `note` (route mới) |
 | POST | `/admin/orders/{id}/transfer` | `{note?}`. Xác nhận đã nhận tiền chuyển khoản, ghi `payments` và lịch sử. Đơn đã hủy vẫn ghi nhận được, khi đó `needs_refund = true` (route mới) |
+| POST | `/admin/orders/{id}/refund` | `{note?}`. Chỉ Admin. Ghi nhận đã hoàn tiền đơn chuyển khoản đã hủy, chuyển `payment_status` sang `refunded` (route mới). Đơn Stripe hoàn qua M05 |
 | GET | `/admin/orders/staff` | Admin lấy danh sách nhân viên phân công được (route mới) |
 
 `from`, `to` tính theo ngày Việt Nam.
@@ -60,7 +61,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 |---|---|
 | 403 | `ACCOUNT_LOCKED`, `PERMISSION_DENIED`, `NOT_ASSIGNED`, `ADMIN_ONLY` |
 | 404 | `ORDER_NOT_FOUND` |
-| 409 | `INVALID_TRANSITION`, `NO_TRANSFER_DUE`, `NO_REQUEST`, `ALREADY_REQUESTED`, `ORDER_CLOSED`, `AMOUNT_LOCKED` |
+| 409 | `INVALID_TRANSITION`, `NO_TRANSFER_DUE`, `NO_REFUND_DUE`, `NO_REQUEST`, `ALREADY_REQUESTED`, `ORDER_CLOSED`, `AMOUNT_LOCKED` |
 | 422 | `REASON_REQUIRED`, `CANNOT_CANCEL`, `NOT_ELIGIBLE`, lỗi nhập liệu |
 
 ## Quy tắc nghiệp vụ
@@ -68,6 +69,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 - `OrderWorkflow` là nơi duy nhất đổi trạng thái. Mỗi lần đổi đều khóa dòng đơn và đọc lại, nên hai người thao tác cùng lúc chỉ một người thành công.
 - Hủy đơn gọi `CheckoutService::release()` của M04: hoàn tồn theo sổ kho và trả lượt mã, đúng một lần.
 - Nhân viên xử lý đơn chưa ai nhận thì đơn tự gán cho người đó.
+- Người phụ trách bị khóa, xóa hoặc mất quyền thì `assignee.available = false` và đơn vào hàng đợi `unassigned` của Admin để giao lại.
 - Tiền của đơn đã thanh toán bị khóa ở model `Order`.
 - Khách không nhận được tên nhân viên và ghi chú nội bộ. Lý do hủy và lý do từ chối thì khách thấy.
 
@@ -81,6 +83,8 @@ Migration `2026_12_21_110000_add_processing_fields_and_history_to_orders`:
 Sau khi pull: `docker compose --profile tools run --rm php php artisan migrate --force`.
 
 ## Điểm nối cho module khác
+
+Liên kết M04, M06, M13: xem [INTEGRATION-M04-M06-M13.md](INTEGRATION-M04-M06-M13.md).
 
 | Module | Cách nối |
 |---|---|

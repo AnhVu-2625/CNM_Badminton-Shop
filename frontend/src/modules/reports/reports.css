@@ -384,3 +384,9 @@
     min-width: 0;
   }
 }
+.rp-page .rp-sum dt a,
+.rp-page .rp-note a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

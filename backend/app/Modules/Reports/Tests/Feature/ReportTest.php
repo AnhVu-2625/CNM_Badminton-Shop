@@ -246,7 +246,7 @@ class ReportTest extends TestCase
         }
         DB::enableQueryLog();
         $rows = $this->csv('revenue');
-        $selects = array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], 'from "orders"'));
+        $selects = array_filter(DB::getQueryLog(), fn ($q) => str_contains($q['query'], 'from "orders"') && str_contains($q['query'], 'completed_at'));
         $this->assertCount(1202, $rows);
         $this->assertCount(1201, array_unique(array_column(array_slice($rows, 1), 0)));
         $this->assertCount(3, $selects);

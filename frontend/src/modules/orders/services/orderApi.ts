@@ -42,10 +42,13 @@ export type OrderBase = {
 };
 export type CustomerOrder = OrderBase & { cancel: "now" | "request" | "requested" | null; bank_transfer?: BankTransferInfo | null };
 export type StaffOrder = OrderBase & {
-  assignee: { id: number; name: string } | null;
+  /** available is false when the employee can no longer process orders. */
+  assignee: { id: number; name: string; available: boolean } | null;
   next: OrderStatus[];
   can_claim: boolean;
   needs_refund: boolean;
+  /** An admin can record that a bank transfer was sent back. */
+  can_refund: boolean;
   /** A bank transfer the shop has not confirmed yet. */
   awaits_transfer: boolean;
 };
@@ -74,5 +77,7 @@ export const assignOrder = async (id: number, user_id: number | null) =>
   (await api.patch<Saved<StaffOrder>>(`/admin/orders/${id}/assignee`, { user_id })).data;
 export const confirmTransfer = async (id: number, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/transfer`, { note: note || null })).data;
+export const refundTransfer = async (id: number, note: string) =>
+  (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/refund`, { note: note || null })).data;
 export const answerCancelRequest = async (id: number, approve: boolean, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/cancel-request`, { approve, note: note || null })).data;

@@ -23,7 +23,7 @@ class BankTransfer
             ...$this->account(),
             'amount' => (int) round((float) $order->total),
             'content' => $order->code,
-            'pay_before' => ($order->placed_at ?? $order->created_at)->copy()->addHours(Order::TRANSFER_HOURS),
+            'pay_before' => $order->paymentDeadline(),
         ];
     }
 

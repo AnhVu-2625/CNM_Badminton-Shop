@@ -32,13 +32,13 @@ export type AdminStats = {
   today: { revenue: number; orders: number };
   month: { period: Period; revenue: Revenue; orders: number; series: Point[] };
   top_products: TopProduct[];
-  orders: { new: number; cancel_requests: number; needs_refund: number; list: OrderBrief[] };
+  orders: { new: number; awaiting_transfer: number; cancel_requests: number; needs_refund: number; unassigned: number; list: OrderBrief[] };
   low_stock: LowStock;
   approvals: { pending: number; list: ApprovalBrief[] };
 };
 export type StaffStats = {
   role: "staff";
-  orders: { new: number; mine: number; cancel_requests: number; list: OrderBrief[] } | null;
+  orders: { new: number; mine: number; awaiting_transfer: number; cancel_requests: number; list: OrderBrief[] } | null;
   low_stock: LowStock | null;
   approvals: { pending: number; approved: number; rejected: number; list: ApprovalBrief[] } | null;
 };

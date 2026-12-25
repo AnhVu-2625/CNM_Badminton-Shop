@@ -44,7 +44,27 @@ export const EVENT_LABELS: Record<string, string> = {
   cancel_rejected: "Shop từ chối yêu cầu hủy",
   assigned: "Phân công xử lý",
   payment_received: "Shop đã nhận tiền chuyển khoản",
+  refunded: "Shop đã hoàn tiền",
 };
+
+/** Work lists of the order page. The dashboard links here by the same ids, so its numbers match. */
+export const QUEUE_LABELS: Record<string, string> = {
+  to_confirm: "Cần xác nhận",
+  awaiting_transfer: "Chờ nhận chuyển khoản",
+  cancel_requests: "Yêu cầu hủy",
+  needs_refund: "Cần hoàn tiền",
+  unassigned: "Chưa ai nhận",
+  mine: "Của tôi",
+  my_work: "Việc của tôi",
+};
+export const queueLink = (queue: string) => `/admin/orders?queue=${queue}`;
+
+/** What to tell the customer after "Mua lại" when some lines could not be added. */
+export function buyAgainProblem(failed: { name: string; reason: string }[], total: number): string | null {
+  if (!failed.length) return null;
+  const reasons = failed.map(({ name, reason }) => `${name}: ${reason}`).join(" ");
+  return failed.length < total ? `Đã thêm ${total - failed.length}/${total} sản phẩm vào giỏ. ${reasons}` : `Chưa thêm được sản phẩm nào vào giỏ. ${reasons}`;
+}
 
 const STEPS = ["pending", "confirmed", "shipping", "completed"];
 /** Index of the current step on the delivery track, or -1 for orders that left it. */

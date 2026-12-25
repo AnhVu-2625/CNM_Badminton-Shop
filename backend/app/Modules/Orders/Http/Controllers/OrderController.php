@@ -8,17 +8,19 @@ use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderAccess;
 use App\Modules\Orders\Services\OrderPresenter;
 use App\Modules\Orders\Services\OrderWorkflow;
+use App\Modules\Orders\Services\UnpaidOrders;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /** A customer's own orders. Someone else's order looks like one that does not exist. */
 class OrderController extends Controller
 {
-    public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access) {}
+    public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access, private UnpaidOrders $unpaid) {}
 
     public function index(ListOrdersRequest $request): JsonResponse
     {
         $this->access->requireActive($request->user());
+        $this->unpaid->expire();
         $orders = Order::with('items.product.category:id,name,slug')->where('user_id', $request->user()->id)
             ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
             ->orderByDesc('id')->paginate($request->integer('per_page', 10));
@@ -32,7 +34,7 @@ class OrderController extends Controller
         $order = Order::where('user_id', $request->user()->id)->find((int) $id);
         abort_unless($order, 404, 'Không tìm thấy đơn hàng.');
 
-        return $this->respond($order);
+        return $this->respond($this->unpaid->refresh($order));
     }
 
     public function cancel(Request $request, string $id): JsonResponse

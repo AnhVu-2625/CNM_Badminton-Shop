@@ -31,9 +31,9 @@ class DashboardReport
             ],
             'top_products' => $this->sales->topProducts($month, 5),
             'orders' => [
-                'new' => $this->actionable(Order::where('status', 'pending'))->count(),
-                'cancel_requests' => ListOrdersRequest::queue(Order::query(), 'cancel_requests', 0)->count(),
-                'needs_refund' => Order::where('status', 'cancelled')->where('payment_status', 'paid')->count(),
+                'new' => $this->queue(Order::query(), 'to_confirm'),
+                ...collect(['awaiting_transfer', 'cancel_requests', 'needs_refund', 'unassigned'])
+                    ->mapWithKeys(fn ($queue) => [$queue => $this->queue(Order::query(), $queue)])->all(),
                 'list' => $this->briefs(Order::query()->orderByDesc('id')->limit(6)),
             ],
             'low_stock' => $this->lowStock(),
@@ -54,12 +54,14 @@ class DashboardReport
 
     private function staffOrders(User $staff): array
     {
-        $open = fn () => $this->actionable($this->access->visibleTo($staff)->whereIn('status', self::OPEN));
+        $visible = fn () => $this->access->visibleTo($staff);
+        $open = fn () => ListOrdersRequest::actionable($this->access->visibleTo($staff)->whereIn('status', self::OPEN));
 
         return [
-            'new' => $open()->where('status', 'pending')->count(),
-            'mine' => $open()->where('assigned_to', $staff->id)->count(),
-            'cancel_requests' => $open()->whereNotNull('cancel_requested_at')->count(),
+            'new' => $this->queue($visible(), 'to_confirm'),
+            'mine' => $this->queue($visible(), 'my_work', $staff->id),
+            'awaiting_transfer' => $this->queue($visible(), 'awaiting_transfer'),
+            'cancel_requests' => $this->queue($visible(), 'cancel_requests'),
             // Customers waiting for an answer first, then the oldest order.
             'list' => $this->briefs($open()->orderByRaw('case when cancel_requested_at is null then 1 else 0 end')->orderBy('id')->limit(8)),
         ];
@@ -76,10 +78,10 @@ class DashboardReport
         ];
     }
 
-    /** Leaves out prepaid orders the customer has not paid yet: nobody can process them. Mirrors Order::isAwaitingPayment(). */
-    private function actionable(Builder $orders): Builder
+    /** The same work lists as the order page (M06), so a number always matches the page it links to. */
+    private function queue(Builder $orders, string $queue, int $userId = 0): int
     {
-        return $orders->where(fn ($q) => $q->where('status', '!=', 'pending')->orWhereNotIn('payment_method', Order::PREPAID)->orWhere('payment_status', 'paid'));
+        return ListOrdersRequest::queue($orders, $queue, $userId)->count();
     }
 
     private function briefs(Builder $orders): array

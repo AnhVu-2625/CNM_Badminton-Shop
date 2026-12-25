@@ -17,12 +17,12 @@ use Illuminate\Http\Request;
 /** Order processing for admins and employees. The route checks the role, OrderAccess checks permission and assignment. */
 class AdminOrderController extends Controller
 {
-    public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access) {}
+    public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access, private UnpaidOrders $unpaid) {}
 
-    public function index(ListOrdersRequest $request, UnpaidOrders $unpaid): JsonResponse
+    public function index(ListOrdersRequest $request): JsonResponse
     {
         $staff = $this->staffUser($request);
-        $unpaid->expire();
+        $this->unpaid->expire();
         $matching = $request->search($this->access->visibleTo($staff));
         $page = $request->narrow(clone $matching)->with(['items', 'assignee:id,name,deleted_at'])
             ->orderByDesc('id')->paginate($request->integer('per_page', 15));
@@ -32,7 +32,7 @@ class AdminOrderController extends Controller
             // Tab badges follow the search box and dates, not the selected tab.
             'counts' => [
                 ...(clone $matching)->toBase()->groupBy('status')->selectRaw('status, count(*) as amount')->pluck('amount', 'status')->map(fn ($amount) => (int) $amount)->all(),
-                ...collect(['cancel_requests', 'unassigned', 'mine'])->mapWithKeys(fn ($queue) => [
+                ...collect(ListOrdersRequest::QUEUES)->mapWithKeys(fn ($queue) => [
                     $queue => ListOrdersRequest::queue(clone $matching, $queue, $staff->id)->count(),
                 ])->all(),
             ],
@@ -46,7 +46,7 @@ class AdminOrderController extends Controller
         abort_unless($order, 404, 'Không tìm thấy đơn hàng.');
         $this->access->requireOrder($staff, $order);
 
-        return $this->respond($order, $staff);
+        return $this->respond($this->unpaid->refresh($order), $staff);
     }
 
     public function updateStatus(MoveOrderRequest $request, string $id): JsonResponse
@@ -85,6 +85,17 @@ class AdminOrderController extends Controller
         $order = $this->workflow->confirmTransfer((int) $id, $staff, $data['note'] ?? null);
 
         return $this->respond($order, $staff, "Đơn {$order->code}: đã ghi nhận tiền chuyển khoản.");
+    }
+
+    /** The admin sent a bank transfer back by hand. Card refunds go through Stripe (M05). */
+    public function refundTransfer(Request $request, string $id): JsonResponse
+    {
+        $staff = $this->staffUser($request);
+        $this->access->requireAdmin($staff);
+        $data = $request->validate(['note' => 'nullable|string|max:500']);
+        $order = $this->workflow->refundTransfer((int) $id, $staff, $data['note'] ?? null);
+
+        return $this->respond($order, $staff, "Đơn {$order->code}: đã ghi nhận hoàn tiền.");
     }
 
     public function staff(Request $request): JsonResponse

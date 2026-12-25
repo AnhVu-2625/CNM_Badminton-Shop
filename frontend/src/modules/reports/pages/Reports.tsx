@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import { Pager } from "../../orders/components/OrderParts";
 import "../../orders/orders.css";
-import { STATUS_LABELS } from "../../orders/services/orderLogic";
+import { STATUS_LABELS, toQuery } from "../../orders/services/orderLogic";
 import { Panel, TopProducts } from "../components/ReportParts";
 import { SalesChart } from "../components/SalesChart";
 import "../reports.css";
@@ -59,6 +59,8 @@ function Results({ from, to }: Range) {
   if (!report) return <p role="status">Đang tải báo cáo…</p>;
   const { revenue, orders, series, top_products } = report;
   const { needs_refund, refunded, partial_refund } = orders.excluded;
+  /** The order page counts days the same way, so the list has exactly the orders counted here. */
+  const ordersIn = (filter: Record<string, string>) => `/admin/orders?${toQuery({ ...filter, from, to })}`;
 
   return (
     <>
@@ -84,11 +86,11 @@ function Results({ from, to }: Range) {
           {orders.total ? (
             <dl className="rp-sum">
               {Object.entries(orders.by_status).filter(([, count]) => count).map(([status, count]) => (
-                <div key={status}><dt>{STATUS_LABELS[status]}</dt><dd>{count}</dd></div>
+                <div key={status}><dt><Link to={ordersIn({ status })}>{STATUS_LABELS[status]}</Link></dt><dd>{count}</dd></div>
               ))}
             </dl>
           ) : <p className="rp-empty">Không có đơn nào được đặt.</p>}
-          {needs_refund.orders > 0 && <p className="rp-note rp-warn">{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền: {money(needs_refund.total)}.</p>}
+          {needs_refund.orders > 0 && <p className="rp-note rp-warn"><Link to={ordersIn({ queue: "needs_refund" })}>{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền</Link>: {money(needs_refund.total)}.</p>}
           {refunded.orders > 0 && <p className="rp-note">{refunded.orders} đơn đã hoàn tiền: {money(refunded.total)}.</p>}
           {partial_refund.orders > 0 && <p className="rp-note rp-warn">{partial_refund.orders} đơn hoàn một phần, tổng {money(partial_refund.total)}, chưa tính vào doanh thu. Cần đối soát với Stripe.</p>}
         </Panel>

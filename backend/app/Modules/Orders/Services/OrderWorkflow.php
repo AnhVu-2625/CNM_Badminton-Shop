@@ -147,6 +147,24 @@ class OrderWorkflow
             && in_array($order->status, ['pending', 'cancelled']);
     }
 
+    /** The admin sent the money of a cancelled order back from the shop's bank account. */
+    public function refundTransfer(int $id, User $admin, ?string $note): Order
+    {
+        return $this->change($id, function (Order $order) use ($admin, $note) {
+            if (! $this->canRefundTransfer($order)) {
+                throw new OrderException('NO_REFUND_DUE', 'Đơn này không có khoản chuyển khoản nào cần hoàn.');
+            }
+            $order->update(['payment_status' => 'refunded']);
+            $order->payments()->where('provider', 'bank_transfer')->where('status', 'paid')->update(['status' => 'refunded']);
+            $this->log($order, $admin, 'refunded', note: $note);
+        });
+    }
+
+    public function canRefundTransfer(Order $order): bool
+    {
+        return $order->payment_method === 'bank_transfer' && $order->status === 'cancelled' && $order->payment_status === 'paid';
+    }
+
     /** The payment deadline passed. Checked again under the lock: staff may have just confirmed the money. */
     public function expire(int $id): Order
     {

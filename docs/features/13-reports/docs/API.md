@@ -39,9 +39,10 @@ Báo cáo xét vai trò Admin, không xét permission `view_reports`, vì đặc
 
 ### Tổng quan
 
-- **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `cancel_requests`, `needs_refund`, `list`), `low_stock`, `approvals`.
-- **Nhân viên:** `orders` (`new`, `mine`, `cancel_requests`, `list`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
-- Đơn Stripe, chuyển khoản chưa thanh toán không nằm trong số đơn cần xử lý.
+- **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `list`), `low_stock`, `approvals`.
+- **Nhân viên:** `orders` (`new`, `mine`, `awaiting_transfer`, `cancel_requests`, `list`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
+- Đơn Stripe, chuyển khoản chưa thanh toán không nằm trong số đơn cần xử lý. Đơn chuyển khoản chờ nhận tiền đếm riêng ở `awaiting_transfer`.
+- Mỗi số đếm dùng chung cách lọc với `GET /admin/orders?queue=` của M06, xem [liên kết M04, M06, M13](../../06-orders/docs/INTEGRATION-M04-M06-M13.md).
 
 Endpoint này đã có từ trước nhưng cấu trúc trả về thay đổi. Trước đây nhân viên cũng nhận được doanh thu toàn shop.
 

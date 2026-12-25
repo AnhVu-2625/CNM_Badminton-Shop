@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import "../../orders/orders.css";
+import { queueLink } from "../../orders/services/orderLogic";
 import { ApprovalList, LowStockList, OrderList, Panel, TopProducts, WorkList } from "../components/ReportParts";
 import { SalesChart } from "../components/SalesChart";
 import "../reports.css";
@@ -49,9 +50,11 @@ function AdminView({ stats: { today, month, top_products, orders, low_stock, app
         </section>
         <Panel title="Cần xử lý">
           <WorkList items={[
-            { label: "Đơn chờ xác nhận", count: orders.new, to: "/admin/orders?status=pending" },
-            { label: "Yêu cầu hủy đơn", count: orders.cancel_requests, to: "/admin/orders?queue=cancel_requests", urgent: true },
-            { label: "Đơn hủy cần hoàn tiền", count: orders.needs_refund, to: "/admin/orders?status=cancelled&payment_status=paid", urgent: true },
+            { label: "Đơn chờ xác nhận", count: orders.new, to: queueLink("to_confirm") },
+            { label: "Chuyển khoản chờ xác nhận tiền", count: orders.awaiting_transfer, to: queueLink("awaiting_transfer") },
+            { label: "Yêu cầu hủy đơn", count: orders.cancel_requests, to: queueLink("cancel_requests"), urgent: true },
+            { label: "Đơn hủy cần hoàn tiền", count: orders.needs_refund, to: queueLink("needs_refund"), urgent: true },
+            { label: "Đơn chưa ai phụ trách", count: orders.unassigned, to: queueLink("unassigned") },
             { label: "Yêu cầu sản phẩm chờ duyệt", count: approvals.pending, to: "/admin/approvals" },
             { label: "Mặt hàng sắp hết", count: low_stock.count, to: "/admin/inventory" },
           ]} />
@@ -70,9 +73,10 @@ function AdminView({ stats: { today, month, top_products, orders, low_stock, app
 function StaffView({ stats: { orders, low_stock, approvals } }: { stats: StaffStats }) {
   const work = [
     ...(orders ? [
-      { label: "Đơn mới chờ xác nhận", count: orders.new, to: "/admin/orders?status=pending" },
-      { label: "Đơn của tôi cần xử lý", count: orders.mine, to: "/admin/orders?queue=mine" },
-      { label: "Khách yêu cầu hủy", count: orders.cancel_requests, to: "/admin/orders?queue=cancel_requests", urgent: true },
+      { label: "Đơn mới chờ xác nhận", count: orders.new, to: queueLink("to_confirm") },
+      { label: "Đơn của tôi cần xử lý", count: orders.mine, to: queueLink("my_work") },
+      { label: "Chuyển khoản chờ xác nhận tiền", count: orders.awaiting_transfer, to: queueLink("awaiting_transfer") },
+      { label: "Khách yêu cầu hủy", count: orders.cancel_requests, to: queueLink("cancel_requests"), urgent: true },
     ] : []),
     ...(low_stock ? [{ label: "Mặt hàng sắp hết", count: low_stock.count, to: "/admin/inventory" }] : []),
   ];

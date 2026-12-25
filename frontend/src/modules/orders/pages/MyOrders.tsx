@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, Navigate, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useLocation, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
@@ -12,6 +12,7 @@ const TABS = [{ id: "", label: "Tất cả" }, ...FILTERS.map((id) => ({ id: id 
 
 export function MyOrders() {
   const { user } = useAuth();
+  const here = useLocation();
   const [params, setParams] = useSearchParams();
   const status = params.get("status") || "";
   const page = Number(params.get("page")) || 1;
@@ -27,8 +28,13 @@ export function MyOrders() {
     return () => { stale = true; };
   }, [status, page]);
   useEffect(() => (user ? load() : undefined), [load, user?.id]);
+  useEffect(() => {
+    // The shop may have moved an order while the tab was in the background.
+    window.addEventListener("focus", load);
+    return () => window.removeEventListener("focus", load);
+  }, [load]);
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) return <Navigate to={`/login?next=${encodeURIComponent(here.pathname + here.search)}`} replace />;
   return (
     <div className="od-page">
       <h1>Đơn hàng của tôi</h1>

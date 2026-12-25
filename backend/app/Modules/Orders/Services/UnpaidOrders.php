@@ -25,4 +25,10 @@ class UnpaidOrders
                 ->each(fn (int $id) => $this->workflow->expire($id));
         });
     }
+
+    /** An order opened on its own must never show payment instructions that are no longer valid. */
+    public function refresh(Order $order): Order
+    {
+        return $order->paymentDeadline()?->isPast() ? (rescue(fn () => $this->workflow->expire($order->id)) ?? $order) : $order;
+    }
 }

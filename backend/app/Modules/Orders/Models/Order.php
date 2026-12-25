@@ -7,6 +7,7 @@ use App\Modules\Orders\Exceptions\OrderException;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Carbon;
 
 class Order extends Model
 {
@@ -62,6 +63,13 @@ class Order extends Model
     public function isAwaitingPayment(): bool
     {
         return $this->status === 'pending' && in_array($this->payment_method, self::PREPAID) && $this->payment_status !== 'paid';
+    }
+
+    /** When an unpaid bank transfer gives its stock back; null for every other order. */
+    public function paymentDeadline(): ?Carbon
+    {
+        return $this->payment_method === 'bank_transfer' && $this->payment_status === 'pending' && $this->status === 'pending'
+            ? ($this->placed_at ?? $this->created_at)->copy()->addHours(self::TRANSFER_HOURS) : null;
     }
 
     public function user()

@@ -22,7 +22,10 @@ class OrderPresenter
         'created_at', 'placed_at', 'cancel_reason', 'cancel_requested_at',
     ];
 
-    public function __construct(private OrderWorkflow $workflow, private BankTransfer $transfer) {}
+    /** @var list<int>|null loaded once per request, a list page shows many orders */
+    private ?array $activeStaff = null;
+
+    public function __construct(private OrderWorkflow $workflow, private BankTransfer $transfer, private OrderAccess $access) {}
 
     public function forCustomer(Order $order): array
     {
@@ -42,10 +45,15 @@ class OrderPresenter
 
         return [
             ...$this->common($order),
-            'assignee' => $order->assignee?->only(['id', 'name']),
+            'assignee' => $order->assignee ? [
+                ...$order->assignee->only(['id', 'name']),
+                // False when the employee was locked or lost the permission: an admin has to reassign the order.
+                'available' => in_array($order->assigned_to, $this->activeStaff ??= $this->access->staff()->pluck('id')->all()),
+            ] : null,
             'next' => $this->workflow->nextFor($order, $staff),
             'can_claim' => $open && ! $order->assigned_to && ! $staff->hasRole('ADMIN'),
             'awaits_transfer' => $this->workflow->awaitsTransfer($order),
+            'can_refund' => $staff->hasRole('ADMIN') && $this->workflow->canRefundTransfer($order),
             'needs_refund' => $order->status === 'cancelled' && $order->payment_status === 'paid',
             ...$this->timeline($order, fn (OrderHistory $h) => ['note' => $h->note, 'actor' => $h->actor?->name]),
         ];

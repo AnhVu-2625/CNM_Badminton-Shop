@@ -6,7 +6,7 @@ import { ActionDialog, type DialogField } from "../components/ActionDialog";
 import { OrderLines, OrderTotals, StatusTag, StatusTrack, Timeline } from "../components/OrderParts";
 import "../orders.css";
 import {
-  answerCancelRequest, assignOrder, confirmTransfer, fetchOrder, fetchStaff, moveOrder,
+  answerCancelRequest, assignOrder, confirmTransfer, fetchOrder, fetchStaff, moveOrder, refundTransfer,
   type MovePayload, type StaffOrder,
 } from "../services/orderApi";
 import { addressText, dateTime, PAYMENT_METHOD, PAYMENT_STATUS } from "../services/orderLogic";
@@ -49,6 +49,11 @@ const RECEIVED: Action = {
   id: "received", title: "Xác nhận đã nhận tiền", confirm: "Đã nhận đủ tiền", fields: [note],
   hint: "Chỉ bấm khi tiền đã vào tài khoản của shop, đúng số tiền và nội dung là mã đơn.",
   run: (id, values) => confirmTransfer(id, values.note || ""),
+};
+const REFUND: Action = {
+  id: "refund", title: "Ghi nhận đã hoàn tiền", confirm: "Đã hoàn tiền", fields: [note],
+  hint: "Chỉ bấm khi đã chuyển trả khách đủ số tiền của đơn.",
+  run: (id, values) => refundTransfer(id, values.note || ""),
 };
 const REJECT: Action = {
   id: "reject", title: "Từ chối hủy đơn", confirm: "Từ chối", hint: "Khách sẽ thấy lý do này.",
@@ -112,6 +117,11 @@ export function AdminOrderDetail() {
       {message && <p className="od-ok" role="status">{message}</p>}
       {problem && <p className="od-alert" role="alert">{problem}</p>}
       {order.needs_refund && <p className="od-alert">Đơn đã hủy nhưng khách đã trả tiền. Admin cần hoàn tiền.</p>}
+      {order.can_refund && (
+        <div className="od-buttons od-actions">
+          <button type="button" className="btn-primary" onClick={() => setAction(REFUND)}>{REFUND.title}</button>
+        </div>
+      )}
       {order.awaiting_payment && <p className="od-info">Khách chưa thanh toán xong, chưa thể xác nhận đơn.</p>}
       {order.awaits_transfer && (
         <div className="od-buttons od-actions">
@@ -166,6 +176,7 @@ export function AdminOrderDetail() {
             ) : (
               <p>{order.assignee?.name ?? "Chưa có ai nhận đơn này."}</p>
             )}
+            {isAdmin && isOpen && order.assignee?.available === false && <p className="od-warn">Người này không còn xử lý đơn được. Hãy giao cho nhân viên khác.</p>}
           </section>
           <section>
             <h2>Khách hàng</h2>

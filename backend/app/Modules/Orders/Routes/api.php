@@ -17,5 +17,6 @@ Route::middleware(['auth:sanctum', 'role:ADMIN,EMPLOYEE'])->prefix('admin/orders
     Route::patch('{id}/status', [AdminOrderController::class, 'updateStatus'])->whereNumber('id');
     Route::patch('{id}/assignee', [AdminOrderController::class, 'assign'])->whereNumber('id');
     Route::post('{id}/transfer', [AdminOrderController::class, 'confirmTransfer'])->whereNumber('id');
+    Route::post('{id}/refund', [AdminOrderController::class, 'refundTransfer'])->whereNumber('id');
     Route::post('{id}/cancel-request', [AdminOrderController::class, 'answerCancelRequest'])->whereNumber('id');
 });
