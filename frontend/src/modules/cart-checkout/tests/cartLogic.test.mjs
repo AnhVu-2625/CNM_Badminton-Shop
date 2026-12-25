@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  couponRefusal, normalizePhone, parseQuantity, serverFieldErrors, shuttleFlight, totals, validateDelivery,
+  addressToForm, COURT, couponRefusal, normalizePhone, onlyVariant, parseQuantity, pickSuggestions, paymentWording, savedAddress, serverFieldErrors, shuttleFlight, starterPicks, totals, validateDelivery,
 } from "../services/cartLogic.ts";
 
 test("shipping is charged below 1.000.000₫, free from there, and zero for an empty cart", () => {
@@ -49,4 +49,47 @@ test("a coupon works once per account, and new-customer codes only before the fi
 test("the shuttle crosses the net only when shipping is free", () => {
   assert.ok(shuttleFlight(999_999, 1_000_000).x < 236);
   assert.ok(shuttleFlight(1_000_000, 1_000_000).x > 250);
+});
+const item = (id, kind, brand = "yonex", more = {}) => ({
+  id, name: `P${id}`, category: { slug: kind }, brand: { slug: brand }, variants: [{ id: id * 10, inventory: { quantity: 5 } }], ...more,
+});
+const SHOP = [
+  item(1, "vot-cau-long", "yonex", { is_featured: true }), item(2, "giay-cau-long"), item(3, "phu-kien"), item(4, "qua-cau-long", "victor"),
+  item(5, "qua-cau-long"), item(6, "balo-tui-vot", "victor"), item(7, "ao-quan-the-thao"),
+];
+const addOns = (...cart) => pickSuggestions(SHOP, cart).accessories.map(({ product, goesWith }) => [product.id, goesWith]);
+test("add-ons depend on what is in the cart, preferring the same brand", () => {
+  assert.deepEqual(addOns(SHOP[0]), [[3, "P1"], [5, "P1"]]); // racket: grip, then shuttles of its brand
+  assert.deepEqual(addOns(SHOP[1]), [[7, "P2"], [6, "P2"]]); // shoes: clothes, then a bag, never a racket grip
+  assert.deepEqual(addOns(item(9, "vot-cau-long", "victor")), [[3, "P9"], [4, "P9"]]);
+  assert.deepEqual(addOns(SHOP[0], SHOP[1]), [[3, "P1"], [7, "P2"]]); // one for each
+});
+test("suggestions skip kinds already in the cart, products in the cart and sold-out ones", () => {
+  assert.deepEqual(addOns(SHOP[0], SHOP[2]).map(([id]) => id), [5, 6]);
+  assert.ok(!pickSuggestions(SHOP, [SHOP[0]]).others.some((p) => p.id === 1));
+  assert.deepEqual(pickSuggestions([item(3, "phu-kien", "yonex", { variants: [{ id: 30, inventory: { quantity: 0 } }] })], [SHOP[0]]), { accessories: [], others: [] });
+});
+test("an empty cart suggests one product of each kind and still fills four cards", () => {
+  assert.deepEqual(starterPicks(SHOP).map((p) => p.id), [1, 2, 4, 3]);
+  assert.equal(starterPicks([item(1, "vot-cau-long"), item(2, "vot-cau-long")]).length, 2);
+});
+test("an untouched saved address is reused, an edited one is sent as new", () => {
+  const book = [{ id: 8, receiver_name: "An", phone: "0901234567", line1: "1 Lê Lợi", line2: COURT, ward: "Bến Thành", district: null, city: "TP. Hồ Chí Minh" }];
+  const { court, ...fields } = addressToForm(book[0]);
+  const form = { ...fields, customer_email: "" };
+  assert.equal(court, true);
+  assert.equal(savedAddress({ ...form, customer_phone: "+84 901 234 567" }, true, book).id, 8);
+  assert.equal(savedAddress(form, false, book), undefined);
+  assert.equal(savedAddress({ ...form, line1: "2 Lê Lợi" }, true, book), undefined);
+});
+test("a card adds straight to the cart only when there is nothing to choose", () => {
+  assert.equal(onlyVariant({ variants: [{ id: 7 }] }).id, 7);
+  assert.equal(onlyVariant({ variants: [{ id: 7 }, { id: 8 }] }), null);
+});
+test("the confirmation never claims an order is already paid", () => {
+  for (const method of ["cod", "bank_transfer", "stripe"]) {
+    const { status, total, message } = paymentWording(method);
+    assert.doesNotMatch([status, total, message("1đ")].join(" "), /đã thanh toán|thành công/i);
+  }
+  assert.match(paymentWording("bank_transfer").message("1.000đ"), /1\.000đ/);
 });

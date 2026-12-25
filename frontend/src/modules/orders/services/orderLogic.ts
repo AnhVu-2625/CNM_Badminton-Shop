@@ -66,6 +66,13 @@ export function buyAgainProblem(failed: { name: string; reason: string }[], tota
   return failed.length < total ? `Đã thêm ${total - failed.length}/${total} sản phẩm vào giỏ. ${reasons}` : `Chưa thêm được sản phẩm nào vào giỏ. ${reasons}`;
 }
 
+const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+/** Finds an order by its code or a product in it, with or without Vietnamese accents. */
+export function matchesOrder(order: { code: string; items: { product_name: string }[] }, search: string) {
+  const wanted = plain(search.trim());
+  return [order.code, ...order.items.map((line) => line.product_name)].some((text) => plain(text).includes(wanted));
+}
+
 const STEPS = ["pending", "confirmed", "shipping", "completed"];
 /** Index of the current step on the delivery track, or -1 for orders that left it. */
 export function trackStep(status: string) {

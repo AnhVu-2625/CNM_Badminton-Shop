@@ -19,6 +19,7 @@ type FieldProps = {
   type?: string;
   autoComplete?: string;
   list?: string;
+  placeholder?: string;
 };
 
 export function Field({ name, label, form, errors, onChange, wide, ...input }: FieldProps) {
@@ -42,51 +43,46 @@ export function Field({ name, label, form, errors, onChange, wide, ...input }: F
 
 type Props = Pick<FieldProps, "form" | "errors" | "onChange"> & {
   addresses: SavedAddress[];
-  addressId: number | null;
-  onAddress: (id: number | null) => void;
+  /** The saved address the form currently equals. */
+  savedId: number | null;
+  onPick: (address: SavedAddress | null) => void;
   save: boolean;
   onSave: (save: boolean) => void;
 };
 
-export function DeliveryFields({ addresses, addressId, onAddress, save, onSave, ...field }: Props) {
+export function DeliveryFields({ addresses, savedId, onPick, save, onSave, ...field }: Props) {
   return (
-    <>
+    <div className="cc-fields">
       {addresses.length > 0 && (
-        <div className="cc-choices">
-          {addresses.map((a) => (
-            <label key={a.id} className="cc-choice">
-              <input type="radio" name="address" checked={addressId === a.id} onChange={() => onAddress(a.id)} />
-              <span>
-                <strong>{a.receiver_name}, {a.phone}</strong>
-                {[a.line1, a.line2, a.ward, a.district, a.city].filter(Boolean).join(", ")}
-              </span>
-            </label>
-          ))}
-          <label className="cc-choice">
-            <input type="radio" name="address" checked={addressId === null} onChange={() => onAddress(null)} />
-            <span><strong>Giao đến địa chỉ khác</strong></span>
-          </label>
+        <div className="cc-field is-wide">
+          <label className="label" htmlFor="checkout-saved">Địa chỉ đã lưu</label>
+          <select
+            id="checkout-saved"
+            className="input"
+            value={savedId ?? ""}
+            onChange={(e) => onPick(addresses.find((a) => a.id === Number(e.target.value)) ?? null)}
+          >
+            {addresses.map((a) => (
+              <option key={a.id} value={a.id}>
+                {[a.receiver_name, a.line1, a.line2, a.ward, a.district, a.city].filter(Boolean).join(", ")}
+              </option>
+            ))}
+            <option value="">Địa chỉ mới</option>
+          </select>
         </div>
       )}
-      <div className="cc-fields">
-        {addressId === null && (
-          <>
-            <Field {...field} name="customer_name" label="Họ tên người nhận" autoComplete="name" />
-            <Field {...field} name="customer_phone" label="Số điện thoại" type="tel" autoComplete="tel" />
-            <Field {...field} name="line1" label="Số nhà, tên đường" autoComplete="address-line1" wide />
-            <Field {...field} name="ward" label="Phường/xã (nếu có)" autoComplete="address-level3" />
-            <Field {...field} name="city" label="Tỉnh/thành phố" autoComplete="address-level1" list="checkout-cities" />
-            <datalist id="checkout-cities">{CITIES.map((city) => <option key={city} value={city} />)}</datalist>
-          </>
-        )}
-        <Field {...field} name="customer_email" label="Email nhận xác nhận đơn (nếu có)" type="email" autoComplete="email" wide />
-        {addressId === null && (
-          <label className="cc-check">
-            <input type="checkbox" checked={save} onChange={(e) => onSave(e.target.checked)} />
-            Lưu địa chỉ này cho lần sau
-          </label>
-        )}
-      </div>
-    </>
+      <Field {...field} name="customer_name" label="Họ và tên người nhận" autoComplete="name" />
+      <Field {...field} name="customer_phone" label="Số điện thoại" type="tel" autoComplete="tel" />
+      <Field {...field} name="line1" label="Địa chỉ giao hàng chi tiết" placeholder="Số nhà, tên đường" autoComplete="address-line1" wide />
+      <Field {...field} name="ward" label="Phường/xã (nếu có)" autoComplete="address-level3" />
+      <Field {...field} name="city" label="Tỉnh/thành phố" autoComplete="address-level1" list="checkout-cities" />
+      <datalist id="checkout-cities">{CITIES.map((city) => <option key={city} value={city} />)}</datalist>
+      {savedId === null && (
+        <label className="cc-check">
+          <input type="checkbox" checked={save} onChange={(e) => onSave(e.target.checked)} />
+          Lưu địa chỉ này cho lần sau
+        </label>
+      )}
+    </div>
   );
 }

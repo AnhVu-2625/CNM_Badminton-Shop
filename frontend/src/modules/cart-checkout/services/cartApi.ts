@@ -1,6 +1,6 @@
 import { isAxiosError } from "axios";
 import { api } from "../../../services/api";
-import type { CartItem, Order } from "../../../types/index";
+import type { CartItem } from "../../../types/index";
 
 export type LineIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
 export type CartLineData = CartItem & {
@@ -40,7 +40,23 @@ export type BankTransferInfo = {
   content: string;
   pay_before: string;
 };
-export type PlacedOrder = Order & { bank_transfer?: BankTransferInfo | null };
+/** Amounts are decimal strings, as the API stores them. */
+export type PlacedOrder = {
+  id: number;
+  code: string;
+  customer_name: string;
+  customer_phone: string;
+  shipping_address: Record<string, unknown> | null;
+  payment_method: string;
+  subtotal: string;
+  discount_amount: string;
+  shipping_fee: string;
+  total: string;
+  coupon_code: string | null;
+  placed_at: string;
+  items: { variant_id: number; product_name: string; variant_name: string | null; quantity: number; line_total: string }[];
+  bank_transfer?: BankTransferInfo | null;
+};
 export type CheckoutPreview = {
   cart: CartData;
   coupon: { code: string; valid: boolean; message: string } | null;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { axisTop, exportName, labelStep, longDate, presets, rangeProblem, shopToday, shortDate, shortMoney } from "../services/reportLogic.ts";
+import { axisTop, countTop, exportName, labelStep, linePoints, longDate, presets, rangeProblem, shopToday, shortDate, shortMoney } from "../services/reportLogic.ts";
 
 const ranges = (today) => Object.fromEntries(presets(today).map((p) => [p.label, p.range]));
 
@@ -35,4 +35,11 @@ test("labels thin out instead of overlapping", () => {
 });
 test("the file name says what it holds and for which days", () => {
   assert.equal(exportName("stock", { from: "2026-12-01", to: "2026-12-21" }), "ton-kho_2026-12-01_2026-12-21.csv");
+});
+test("an order axis only shows whole numbers, also at its middle line", () => {
+  for (const [max, top] of [[0, 0], [1, 2], [3, 4], [8, 8], [9, 10]]) assert.equal(countTop(max), top);
+});
+test("the revenue line spans the box, with the best day at the top", () => {
+  assert.deepEqual(linePoints([0, 50, 100], 200, 40), [[0, 40], [100, 20], [200, 0]]);
+  assert.deepEqual(linePoints([5], 200, 40), [[0, 0], [200, 0]]);
 });

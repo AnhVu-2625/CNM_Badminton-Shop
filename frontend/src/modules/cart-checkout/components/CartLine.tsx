@@ -32,16 +32,13 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove }: Props)
         <ProductIllustration product={product} />
       </div>
       <div className="cc-line-info">
+        <span className="cc-kind">{[product.brand?.name, product.category?.name].filter(Boolean).join(" • ")}</span>
         {line.issue === "unavailable" ? (
           <strong>{product.name}</strong>
         ) : (
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         )}
         <span>{[line.variant.name, line.variant.color].filter(Boolean).join(", ") || line.variant.sku}</span>
-        <span className="cc-unit">
-          {money(line.unit_price)}
-          {line.previous_price !== null && <s>{money(line.previous_price)}</s>}
-        </span>
         {line.previous_price !== null && (
           <em className="cc-note">
             Giá đã {line.unit_price > line.previous_price ? "tăng" : "giảm"} từ lúc bạn thêm vào giỏ.
@@ -81,7 +78,17 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove }: Props)
           </button>
         </div>
       )}
-      {canBuy && <strong className="cc-line-total">{money(line.unit_price * quantity)}</strong>}
+      {canBuy && (
+        <div className="cc-line-total">
+          <strong>{money(line.unit_price * quantity)}</strong>
+          {(quantity > 1 || line.previous_price !== null) && (
+            <span className="cc-unit">
+              Đơn giá: {money(line.unit_price)}
+              {line.previous_price !== null && <s>{money(line.previous_price)}</s>}
+            </span>
+          )}
+        </div>
+      )}
       <button type="button" className="cc-remove" aria-label={`Bỏ ${product.name} khỏi giỏ`} onClick={onRemove}>
         <Trash2 size={18} />
       </button>

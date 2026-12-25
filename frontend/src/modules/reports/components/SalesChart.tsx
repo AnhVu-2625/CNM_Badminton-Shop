@@ -1,27 +1,28 @@
 import { useState } from "react";
 import { money } from "../../../shared/ui/format";
 import type { Point } from "../services/reportApi";
-import { axisTop, labelStep, longDate, shortDate, shortMoney } from "../services/reportLogic";
+import { axisTop, countTop, labelStep, longDate, shortDate, shortMoney } from "../services/reportLogic";
 
-/** Revenue per day or month. Hover or tap a column for the exact amount; the table below holds every value. */
-export function SalesChart({ series }: { series: Point[] }) {
+/** Revenue (or completed orders) per day or month. Hover or tap a column for the exact amount; the table below holds every value. */
+export function SalesChart({ series, metric = "revenue" }: { series: Point[]; metric?: "revenue" | "orders" }) {
   const [active, setActive] = useState<number | null>(null);
-  const best = series.reduce((top, point) => (point.revenue > top.revenue ? point : top), series[0]);
-  const top = axisTop(best?.revenue ?? 0);
+  const best = series.reduce((top, point) => (point[metric] > top[metric] ? point : top), series[0]);
+  const byRevenue = metric === "revenue";
+  const top = byRevenue ? axisTop(best?.revenue ?? 0) : countTop(best?.orders ?? 0);
   if (!top) return <p className="rp-empty">Không có doanh thu trong khoảng thời gian này.</p>;
   const step = labelStep(series.length, 8);
   const shown = active === null ? null : series[active];
 
   return (
     <div className="rp-chart">
-      <div className="rp-plot" role="img" aria-label={`Biểu đồ doanh thu. Cao nhất ${money(best.revenue)} vào ${longDate(best.date)}.`} onMouseLeave={() => setActive(null)}>
+      <div className="rp-plot" role="img" aria-label={`Biểu đồ ${byRevenue ? "doanh thu" : "số đơn hoàn thành"}. Cao nhất ${byRevenue ? money(best.revenue) : `${best.orders} đơn`} vào ${longDate(best.date)}.`} onMouseLeave={() => setActive(null)}>
         {[1, 0.5, 0].map((part) => (
-          <div key={part} className="rp-grid" style={{ bottom: `${part * 100}%` }}><span>{shortMoney(top * part)}</span></div>
+          <div key={part} className="rp-grid" style={{ bottom: `${part * 100}%` }}><span>{byRevenue ? shortMoney(top * part) : top * part}</span></div>
         ))}
         <div className="rp-bars">
           {series.map((point, i) => (
             <div key={point.date} className={`rp-col${active === i ? " is-active" : ""}`} onMouseEnter={() => setActive(i)} onClick={() => setActive(i)}>
-              {point.revenue > 0 && <i style={{ height: `${(point.revenue / top) * 100}%` }} />}
+              {point[metric] > 0 && <i className={point === best ? "is-best" : undefined} style={{ height: `${(point[metric] / top) * 100}%` }} />}
               {i % step === 0 && <small className={(i / step) % 2 ? "rp-spare" : undefined}>{shortDate(point.date)}</small>}
             </div>
           ))}

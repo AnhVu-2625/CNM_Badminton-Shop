@@ -2,14 +2,17 @@ import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { ProductIllustration } from "../../catalog/components/ProductIllustration";
-import type { OrderBase, OrderLine } from "../services/orderApi";
+import type { OrderBase, OrderLine, TimelineEntry } from "../services/orderApi";
 import { dateTime, EVENT_LABELS, statusLabel, TRACK_LABELS, trackStep } from "../services/orderLogic";
 
 export function StatusTag({ order }: { order: OrderBase }) {
   return <span className={`od-tag is-${order.awaiting_payment ? "unpaid" : order.status}`}>{statusLabel(order)}</span>;
 }
 
-export function StatusTrack({ status }: { status: string }) {
+/** History entries that date each step of the track. */
+const TRACK_EVENTS = ["placed", "confirmed", "shipping", "completed"];
+
+export function StatusTrack({ status, timeline = [] }: { status: string; timeline?: TimelineEntry[] }) {
   const current = trackStep(status);
   if (current < 0) return null;
   return (
@@ -22,11 +25,13 @@ export function StatusTrack({ status }: { status: string }) {
         >
           <span>{(step < current || current === 3) && <Check size={14} strokeWidth={3} />}</span>
           {label}
+          {step <= current && <StepTime entry={timeline.find((entry) => entry.action === TRACK_EVENTS[step])} />}
         </li>
       ))}
     </ol>
   );
 }
+const StepTime = ({ entry }: { entry?: TimelineEntry }) => (entry ? <small>{dateTime(entry.at)}</small> : null);
 
 export function LineThumb({ line }: { line: OrderLine }) {
   return <div className="od-thumb">{line.product && <ProductIllustration product={line.product} />}</div>;

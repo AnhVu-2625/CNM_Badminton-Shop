@@ -55,6 +55,16 @@ export function axisTop(max: number) {
   return [1, 2, 5, 10].map((step) => step * power).find((top) => top >= max)!;
 }
 
+/** Axis top for order counts: even, so the middle line is a whole number too. */
+export const countTop = (max: number) => 2 * Math.ceil(max / 2);
+
+/** Points of a line that fills a width × height box; a single value becomes a flat line. */
+export function linePoints(values: number[], width: number, height: number): [number, number][] {
+  const all = values.length === 1 ? [values[0], values[0]] : values;
+  const max = Math.max(...all) || 1;
+  return all.map((value, i) => [(i / (all.length - 1)) * width, height - (value / max) * height]);
+}
+
 /** Shows at most `room` labels, evenly spaced. */
 export const labelStep = (count: number, room: number) => Math.max(1, Math.ceil(count / room));
 

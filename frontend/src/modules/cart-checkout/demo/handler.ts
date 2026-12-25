@@ -101,7 +101,7 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
     if (problem) return fail(problem);
     address = {
       id: nextId(addresses), receiver_name: form.customer_name, phone: normalizePhone(form.customer_phone),
-      line1: form.line1, ward: form.ward, city: form.city, is_default: !addresses.length,
+      line1: form.line1, line2: body.shipping_address?.line2 || null, ward: form.ward, city: form.city, is_default: !addresses.length,
     };
     if (body.save_address) localStorage.setItem(addressKey, JSON.stringify([...addresses, address]));
   }
@@ -145,7 +145,16 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
   localStorage.setItem(managementKey, JSON.stringify(state));
   localStorage.removeItem(cartKey());
   return response({
-    data: { ...order, customer_name: order.customer, payment_method: "cod", payment_status: "unpaid" },
+    data: {
+      id: order.id, code: order.code, customer_name: order.customer, customer_phone: order.phone,
+      shipping_address: address, payment_method: "cod", payment_status: "unpaid",
+      subtotal: order.subtotal, discount_amount: order.discount, shipping_fee: order.shippingFee, total: order.total,
+      coupon_code: order.coupon ?? null, placed_at: new Date().toISOString(),
+      items: cart.items.map((line) => ({
+        variant_id: line.variant_id, product_name: line.variant.product.name, variant_name: line.variant.name,
+        quantity: line.quantity, line_total: line.line_total,
+      })),
+    },
     message: "Đặt hàng thành công.",
   });
 };

@@ -20,11 +20,12 @@ export function CouponBox({ coupon, busy, onApply }: {
   const apply = () => code.trim() && onApply(code.trim());
   return (
     <div className="cc-coupon">
-      <label className="label" htmlFor="checkout-coupon">Mã giảm giá</label>
+      <label className="label" htmlFor="checkout-coupon">Mã ưu đãi</label>
       <div>
         <input
           id="checkout-coupon"
           className="input"
+          placeholder="Nhập mã"
           autoCapitalize="characters"
           value={code}
           onChange={(e) => setCode(e.target.value)}

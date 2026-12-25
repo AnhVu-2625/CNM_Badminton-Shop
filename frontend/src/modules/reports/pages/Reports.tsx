@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
@@ -5,9 +6,11 @@ import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import { Pager } from "../../orders/components/OrderParts";
 import "../../orders/orders.css";
-import { STATUS_LABELS, toQuery } from "../../orders/services/orderLogic";
-import { Panel, TopProducts } from "../components/ReportParts";
+import { FILTERS, STATUS_LABELS, toQuery } from "../../orders/services/orderLogic";
+import { Ranking } from "../components/Ranking";
+import { Panel } from "../components/ReportParts";
 import { SalesChart } from "../components/SalesChart";
+import { Scoreboard } from "../components/Scoreboard";
 import "../reports.css";
 import { downloadCsv, fetchSales, fetchStock, type SalesReport, type StockPage } from "../services/reportApi";
 import { EXPORTS, longDate, presets, rangeProblem, shopToday, type ExportType, type Range } from "../services/reportLogic";
@@ -28,7 +31,13 @@ function ReportPage() {
 
   return (
     <div className="rp-page">
-      <h1>Báo cáo</h1>
+      <div className="rp-title">
+        <div>
+          <h1>Hiệu suất bán hàng & Kho</h1>
+          <p className="rp-lead">Doanh thu, đơn hàng, sản phẩm bán chạy và tồn kho của shop.</p>
+        </div>
+        <a className="btn-primary" href="#rp-export"><Download size={17} /> Xuất báo cáo</a>
+      </div>
       <div className="rp-filters">
         <div className="rp-presets" role="group" aria-label="Chọn nhanh khoảng thời gian">
           {options.map(({ label, range }) => (
@@ -46,6 +55,7 @@ function ReportPage() {
 function Results({ from, to }: Range) {
   const [report, setReport] = useState<SalesReport | null>(null);
   const [problem, setProblem] = useState("");
+  const [metric, setMetric] = useState<"revenue" | "orders">("revenue");
   const load = useCallback(() => {
     let current = true;
     fetchSales({ from, to })
@@ -62,16 +72,32 @@ function Results({ from, to }: Range) {
   /** The order page counts days the same way, so the list has exactly the orders counted here. */
   const ordersIn = (filter: Record<string, string>) => `/admin/orders?${toQuery({ ...filter, from, to })}`;
 
+  const statuses = Object.keys(STATUS_LABELS).filter((status) => (FILTERS as readonly string[]).includes(status) || orders.by_status[status]);
+  const most = Math.max(1, ...Object.values(orders.by_status));
+
   return (
     <>
       <div className="rp-split">
-        <section className="rp-panel">
-          <header><h2>Doanh thu</h2></header>
-          <p className="rp-hero">{money(revenue.total)}</p>
-          <p>{revenue.orders} đơn hoàn thành, trung bình {money(revenue.average)} mỗi đơn.</p>
-          <SalesChart series={series} />
-        </section>
-        <Panel title="Cách tính">
+        <Scoreboard report={report} />
+        <Panel title={`${orders.total} đơn đặt trong kỳ`}>
+          {orders.total ? (
+            <ul className="rp-columns">
+              {statuses.map((status) => (
+                <li key={status}>
+                  <span>{orders.by_status[status] ?? 0}</span>
+                  <i style={{ height: `${((orders.by_status[status] ?? 0) / most) * 100}%` }} />
+                  <Link to={ordersIn({ status })}>{STATUS_LABELS[status]}</Link>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="rp-empty">Không có đơn nào được đặt.</p>}
+          {needs_refund.orders > 0 && <p className="rp-note rp-warn"><Link to={ordersIn({ queue: "needs_refund" })}>{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền</Link>: {money(needs_refund.total)}.</p>}
+          {refunded.orders > 0 && <p className="rp-note">{refunded.orders} đơn đã hoàn tiền: {money(refunded.total)}.</p>}
+          {partial_refund.orders > 0 && <p className="rp-note rp-warn">{partial_refund.orders} đơn hoàn một phần, tổng {money(partial_refund.total)}, chưa tính vào doanh thu. Cần đối soát với Stripe.</p>}
+        </Panel>
+      </div>
+      <div className="rp-split is-flipped">
+        <Panel title="Cách tính doanh thu">
           <dl className="rp-sum">
             <div><dt>Tiền hàng</dt><dd>{money(revenue.goods)}</dd></div>
             <div><dt>Giảm giá</dt><dd>{revenue.discount ? "−" : ""}{money(revenue.discount)}</dd></div>
@@ -80,22 +106,18 @@ function Results({ from, to }: Range) {
           </dl>
           <p className="rp-note">Gồm đơn đã hoàn thành và đã thanh toán, tính theo ngày hoàn thành. Không gồm đơn hủy, đơn hoàn tiền. Doanh thu không phải lợi nhuận vì shop chưa quản lý giá vốn.</p>
         </Panel>
+        <section className="rp-panel">
+          <header>
+            <h2>Đối chiếu doanh thu & số đơn</h2>
+            <div className="rp-presets" role="group" aria-label="Số liệu trên biểu đồ">
+              <button type="button" aria-pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>Doanh thu</button>
+              <button type="button" aria-pressed={metric === "orders"} onClick={() => setMetric("orders")}>Số đơn</button>
+            </div>
+          </header>
+          <SalesChart series={series} metric={metric} />
+        </section>
       </div>
-      <div className="rp-halves">
-        <Panel title={`${orders.total} đơn đặt trong kỳ`}>
-          {orders.total ? (
-            <dl className="rp-sum">
-              {Object.entries(orders.by_status).filter(([, count]) => count).map(([status, count]) => (
-                <div key={status}><dt><Link to={ordersIn({ status })}>{STATUS_LABELS[status]}</Link></dt><dd>{count}</dd></div>
-              ))}
-            </dl>
-          ) : <p className="rp-empty">Không có đơn nào được đặt.</p>}
-          {needs_refund.orders > 0 && <p className="rp-note rp-warn"><Link to={ordersIn({ queue: "needs_refund" })}>{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền</Link>: {money(needs_refund.total)}.</p>}
-          {refunded.orders > 0 && <p className="rp-note">{refunded.orders} đơn đã hoàn tiền: {money(refunded.total)}.</p>}
-          {partial_refund.orders > 0 && <p className="rp-note rp-warn">{partial_refund.orders} đơn hoàn một phần, tổng {money(partial_refund.total)}, chưa tính vào doanh thu. Cần đối soát với Stripe.</p>}
-        </Panel>
-        <Panel title="Sản phẩm bán chạy"><TopProducts products={top_products} /></Panel>
-      </div>
+      <Ranking products={top_products} />
       <Stock from={from} to={to} />
       <Export from={from} to={to} />
     </>
@@ -169,7 +191,7 @@ function Export({ from, to }: Range) {
   };
   return (
     <Panel title="Xuất CSV">
-      <div className="rp-export">
+      <div className="rp-export" id="rp-export">
         <label>Nội dung
           <select className="input" value={type} onChange={(e) => { setType(e.target.value as ExportType); setMessage(null); }}>
             {Object.entries(EXPORTS).map(([id, { label }]) => <option key={id} value={id}>{label}</option>)}

@@ -1,16 +1,21 @@
+import { ArrowRight, BadgeCheck, ShoppingCart } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
 import "../cart-checkout.css";
 import { CartLine } from "../components/CartLine";
+import { CouponBox } from "../components/CouponBox";
 import { Notice, PageSkeleton } from "../components/Notice";
 import { ShippingRally } from "../components/ShippingRally";
+import { Steps } from "../components/Steps";
+import { Accessories, AlsoLike, useProducts } from "../components/Suggestions";
 import { Totals } from "../components/Totals";
 import {
-  addToCart, clearCart, fetchCart, removeLine, setQuantity, toProblem,
-  type CartData, type CartLineData,
+  addToCart, clearCart, fetchCart, fetchCheckout, removeLine, setQuantity, toProblem,
+  type CartData, type CartLineData, type CheckoutPreview,
 } from "../services/cartApi";
+import { pickSuggestions, starterPicks } from "../services/cartLogic";
 
 const SAVE_DELAY = 350;
 
@@ -24,6 +29,9 @@ export function CartPage() {
   const [lineErrors, setLineErrors] = useState<Record<number, string>>({});
   const [removed, setRemoved] = useState<CartLineData[]>([]);
   const [working, setWorking] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [priced, setPriced] = useState<CheckoutPreview | null>(null);
+  const [pricing, setPricing] = useState(false);
   // Quantity changes still waiting for the customer to stop clicking.
   const waiting = useRef(new Map<number, { timer: number; quantity: number }>());
   const latest = useRef(0);
@@ -52,6 +60,28 @@ export function CartPage() {
       pending.clear();
     };
   }, []);
+
+  // The server prices the coupon again whenever the cart changes.
+  const subtotal = cart?.summary.subtotal ?? 0;
+  useEffect(() => {
+    if (!couponCode || !subtotal) return;
+    let stale = false;
+    setPricing(true);
+    fetchCheckout(couponCode)
+      .then((next) => !stale && setPriced(next))
+      .catch((e) => !stale && setProblem(toProblem(e).message))
+      .finally(() => !stale && setPricing(false));
+    return () => { stale = true; };
+  }, [couponCode, subtotal]);
+  const applyCoupon = (code: string) => {
+    setProblem("");
+    setPriced(null);
+    setPricing(false);
+    setCouponCode(code);
+  };
+
+  const products = useProducts();
+  const addSuggestion = (variantId: number) => run(() => addToCart(variantId, 1));
 
   const changeQuantity = (id: number, quantity: number) => {
     setDrafts((all) => ({ ...all, [id]: quantity }));
@@ -125,34 +155,63 @@ export function CartPage() {
 
   if (!cart.items.length)
     return (
-      <>
-        <Notice title="Giỏ hàng chưa có gì" action={{ label: "Xem sản phẩm", to: "/products" }}>
-          Chọn vợt, giày hoặc ống cầu, món bạn thêm sẽ nằm ở đây.
-        </Notice>
+      <div className="cc-page">
+        <header className="cc-head">
+          <div>
+            <h1>Giỏ hàng của bạn</h1>
+            <p>Các sản phẩm bạn chọn sẽ xuất hiện tại đây.</p>
+          </div>
+          <Steps current={1} />
+        </header>
+        {problem && <p className="cc-alert" role="alert">{problem}</p>}
         {undoBar}
-      </>
+        <section className="cc-empty">
+          <span><ShoppingCart size={38} /></span>
+          <h2>Giỏ hàng của bạn đang trống</h2>
+          <p>Khám phá vợt, giày và phụ kiện cầu lông để bắt đầu mua sắm.</p>
+          <Link className="shop-button" to="/products">Khám phá sản phẩm <ArrowRight size={18} /></Link>
+        </section>
+        <AlsoLike
+          products={starterPicks(products)}
+          onAdd={addSuggestion}
+          hint="Gợi ý vợt, giày và phụ kiện cho buổi tập tiếp theo."
+        />
+      </div>
     );
 
-  const { summary } = cart;
+  const suggestions = pickSuggestions(products, cart.items.map((line) => line.variant.product));
+  // A preview of an older cart must not show its totals next to the current lines.
+  const coupon = couponCode ? (priced?.coupon ?? null) : null;
+  const discounted = coupon?.valid && priced?.cart.summary.subtotal === subtotal;
+  const summary = discounted ? { ...priced!.cart.summary, has_issues: cart.summary.has_issues } : cart.summary;
+  const checkoutUrl = coupon?.valid ? `/checkout?coupon=${encodeURIComponent(coupon.code)}` : "/checkout";
   const saving = working || Object.keys(drafts).length > 0;
   const canCheckout = !saving && !summary.has_issues;
   const checkoutButton = canCheckout ? (
-    <Link className="shop-button cc-go" to="/checkout">Đặt hàng</Link>
+    <Link className="shop-button cc-go" to={checkoutUrl}>Tiến hành đặt hàng <ArrowRight size={18} /></Link>
   ) : (
-    <button type="button" className="shop-button cc-go" disabled>{saving ? "Đang cập nhật…" : "Đặt hàng"}</button>
+    <button type="button" className="shop-button cc-go" disabled>{saving ? "Đang cập nhật…" : "Tiến hành đặt hàng"}</button>
   );
 
   return (
     <div className="cc-page">
       <header className="cc-head">
-        <h1>Giỏ hàng</h1>
-        <button type="button" className="cc-link" disabled={saving} onClick={() => change(clearCart, cart.items)}>
-          Xóa tất cả
-        </button>
+        <div>
+          <h1>Giỏ hàng của bạn</h1>
+          <p>Kiểm tra số lượng và chọn thêm phụ kiện ra sân.</p>
+        </div>
+        <Steps current={1} />
       </header>
+      {subtotal > 0 && summary.free_shipping_remaining === 0 && (
+        <p className="cc-banner">
+          <BadgeCheck size={19} />
+          <span>Đơn hàng đã đủ điều kiện <strong>Miễn phí vận chuyển</strong>.</span>
+        </p>
+      )}
       {problem && <p className="cc-alert" role="alert">{problem}</p>}
       {undoBar}
       <div className="cc-layout">
+        <div className="cc-main">
         <ul className="cc-lines">
           {cart.items.map((line) => (
             <CartLine
@@ -165,22 +224,26 @@ export function CartPage() {
             />
           ))}
         </ul>
-        <aside className="cc-summary" aria-label="Tóm tắt giỏ hàng" aria-busy={saving}>
+        <button type="button" className="cc-link" disabled={saving} onClick={() => change(clearCart, cart.items)}>
+          Xóa tất cả
+        </button>
+        <Accessories picks={suggestions.accessories} onAdd={addSuggestion} />
+        </div>
+        <aside className="cc-summary" aria-label="Tóm tắt giỏ hàng" aria-busy={saving || pricing}>
+          <h2>Tóm tắt đơn hàng</h2>
           {summary.subtotal > 0 && (
             <>
               <ShippingRally summary={summary} />
-              <Totals summary={summary} />
+              <CouponBox coupon={coupon} busy={pricing} onApply={applyCoupon} />
+              <Totals summary={summary} couponCode={discounted ? coupon!.code : undefined} />
             </>
           )}
           {checkoutButton}
-          <p className="cc-hint">
-            {summary.has_issues
-              ? "Xử lý các sản phẩm báo đỏ trước khi đặt hàng."
-              : "Nhập mã giảm giá ở bước tiếp theo."}
-          </p>
+          {summary.has_issues && <p className="cc-hint">Xử lý các sản phẩm báo đỏ trước khi đặt hàng.</p>}
           <Link className="cc-link" to="/products">Tiếp tục mua sắm</Link>
         </aside>
       </div>
+      <AlsoLike products={suggestions.others} onAdd={addSuggestion} hint="Gợi ý thêm vợt, giày và phụ kiện cầu lông." />
       <div className="cc-bar">
         <span>
           Tổng cộng <strong>{money(summary.total)}</strong>

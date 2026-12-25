@@ -85,3 +85,102 @@ export function shuttleFlight(subtotal: number, target: number) {
     path: `M${start} Q${a.map((n) => n.toFixed(1))} ${at.map((n) => n.toFixed(1))}`,
   };
 }
+
+type SuggestedVariant = { id: number; inventory?: { quantity: number } };
+type InCart = { id: number; name: string; category?: { slug: string }; brand?: { slug: string } };
+type Suggested = InCart & { is_featured?: boolean; variants: SuggestedVariant[] };
+
+/** What a player usually needs along with each kind of product, most useful first. */
+const GOES_WITH: Record<string, string[]> = {
+  "vot-cau-long": ["phu-kien", "qua-cau-long", "balo-tui-vot", "ao-quan-the-thao"],
+  "giay-cau-long": ["ao-quan-the-thao", "balo-tui-vot", "qua-cau-long"],
+  "qua-cau-long": ["phu-kien", "balo-tui-vot", "ao-quan-the-thao"],
+  "ao-quan-the-thao": ["balo-tui-vot", "qua-cau-long", "phu-kien"],
+  "phu-kien": ["qua-cau-long", "balo-tui-vot", "ao-quan-the-thao"],
+  "balo-tui-vot": ["qua-cau-long", "phu-kien", "ao-quan-the-thao"],
+};
+const slug = (product: InCart) => product.category?.slug ?? "";
+const sameBrand = (a: InCart, b: InCart) => !!a.brand && a.brand.slug === b.brand?.slug;
+const available = <T extends Suggested>(products: T[], cart: InCart[]) =>
+  products.filter((p) => p.variants.some((v) => (v.inventory?.quantity ?? 0) > 0) && !cart.some((item) => item.id === p.id));
+
+/** Add-ons for what is in the cart (one per kind), each with the item it goes with, and more products to look at. */
+export function pickSuggestions<T extends Suggested>(products: T[], cart: InCart[]) {
+  const free = available(products, cart);
+  const ranked = free
+    .flatMap((product) => {
+      const matches = cart.flatMap((item) => {
+        const rank = (GOES_WITH[slug(item)] ?? []).indexOf(slug(product));
+        // Being the right kind of product counts more than being the same brand.
+        return rank < 0 ? [] : [{ product, goesWith: item.name, score: -2 * rank + Number(sameBrand(product, item)) }];
+      });
+      return matches.length ? [matches.reduce((best, match) => (match.score >= best.score ? match : best))] : [];
+    })
+    .filter(({ product }) => !cart.some((item) => slug(item) === slug(product)))
+    .sort((a, b) => b.score - a.score);
+  const accessories = ranked.filter((a, i) => ranked.findIndex((b) => slug(b.product) === slug(a.product)) === i).slice(0, 2);
+
+  const interest = (p: T) => 2 * Number(cart.some((item) => sameBrand(p, item))) + Number(!!p.is_featured);
+  const others = free
+    .filter((p) => !accessories.some(({ product }) => product === p))
+    .sort((a, b) => interest(b) - interest(a))
+    .slice(0, 4);
+  return { accessories, others };
+}
+
+const STARTER_KIT = ["vot-cau-long", "giay-cau-long", "qua-cau-long", "phu-kien"];
+/** Four cards for an empty cart: one of each kind a player needs, topped up with featured products. */
+export function starterPicks<T extends Suggested>(products: T[]) {
+  const free = available(products, []).sort((a, b) => Number(!!b.is_featured) - Number(!!a.is_featured));
+  const kit = STARTER_KIT.flatMap((kind) => free.find((p) => slug(p) === kind) ?? []);
+  return [...new Set([...kit, ...free])].slice(0, 4);
+}
+
+/** The variant to add straight from a card, or null when the customer has to choose one. */
+export function onlyVariant<V extends SuggestedVariant>(product: { variants: V[] }): V | null {
+  return product.variants.length === 1 ? product.variants[0] : null;
+}
+
+/** Stored as the second address line, so the shop and the shipper see it on the order. */
+export const COURT = "Sân cầu lông";
+type AddressBookEntry = {
+  id: number; receiver_name: string; phone: string; line1: string;
+  line2?: string | null; ward?: string | null; district?: string | null; city: string;
+};
+const joined = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join(", ");
+
+/** A saved address as the form shows it. */
+export function addressToForm(a: AddressBookEntry) {
+  const court = a.line2 === COURT;
+  return {
+    customer_name: a.receiver_name, customer_phone: a.phone, court,
+    line1: joined(a.line1, court ? null : a.line2), ward: joined(a.ward, a.district), city: a.city,
+  };
+}
+
+/** The saved address the form still equals, or undefined once the customer has edited anything. */
+export function savedAddress<A extends AddressBookEntry>(form: DeliveryForm, court: boolean, addresses: A[]) {
+  return addresses.find((a) => {
+    const saved = addressToForm(a);
+    return saved.court === court && saved.line1 === form.line1.trim() && saved.ward === form.ward.trim() &&
+      saved.city === form.city.trim() && saved.customer_name === form.customer_name.trim() &&
+      normalizePhone(saved.customer_phone) === normalizePhone(form.customer_phone);
+  });
+}
+
+/** What the confirmation page says about money. Nothing is paid yet at that point, whatever the method. */
+export function paymentWording(method: string) {
+  return method === "cod"
+    ? {
+        status: "Thanh toán khi nhận hàng",
+        next: "Đang chờ xác nhận",
+        total: "Cần trả khi nhận",
+        message: (total: string) => `Shop sẽ xác nhận đơn trước khi giao. Bạn chuẩn bị ${total} khi nhận hàng.`,
+      }
+    : {
+        status: "Đang chờ thanh toán",
+        next: "Sau khi nhận được tiền",
+        total: "Cần thanh toán",
+        message: (total: string) => `Đơn đang chờ thanh toán ${total}. Shop bắt đầu xử lý khi đã nhận được tiền.`,
+      };
+}

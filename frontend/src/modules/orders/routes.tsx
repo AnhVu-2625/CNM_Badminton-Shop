@@ -5,7 +5,6 @@ import { AdminLayout } from "../../shared/layouts/AdminLayout";
 import { Shell } from "../../shared/layouts/StoreShell";
 import { AdminOrderDetail } from "./pages/AdminOrderDetail";
 import { AdminOrders } from "./pages/AdminOrders";
-import { MyOrderDetail } from "./pages/MyOrderDetail";
 import { MyOrders } from "./pages/MyOrders";
 
 const store = (page: React.ReactNode) => <Shell>{page}</Shell>;
@@ -17,7 +16,7 @@ const admin = (page: React.ReactNode) => (
 
 export const routes: RouteObject[] = [
   { path: "/my-orders", element: store(<MyOrders />) },
-  { path: "/my-orders/:id", element: store(<MyOrderDetail />) },
+  { path: "/my-orders/:id", element: store(<MyOrders />) },
   // Demo mode manages orders in its own workspace (management.tsx).
   ...(!demoMode
     ? [

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addressText, buyAgainProblem, dateTime, FILTERS, STATUS_LABELS, statusLabel, toQuery, trackStep } from "../services/orderLogic.ts";
+import { addressText, buyAgainProblem, dateTime, FILTERS, matchesOrder, STATUS_LABELS, statusLabel, toQuery, trackStep } from "../services/orderLogic.ts";
 
 test("an unpaid Stripe order reads as waiting for payment, not for confirmation", () => {
   assert.equal(statusLabel({ status: "pending", awaiting_payment: true }), "Chờ thanh toán");
@@ -27,4 +27,9 @@ test("buying again says what was added and why the rest was not", () => {
   assert.equal(buyAgainProblem([], 2), null);
   assert.equal(buyAgainProblem([gone], 2), "Đã thêm 1/2 sản phẩm vào giỏ. Vợt A: Sản phẩm đã ngừng bán.");
   assert.equal(buyAgainProblem([gone], 1), "Chưa thêm được sản phẩm nào vào giỏ. Vợt A: Sản phẩm đã ngừng bán.");
+});
+test("orders are found by code or product name, accents or not", () => {
+  const order = { code: "BS-1234", items: [{ product_name: "Vợt Yonex Astrox" }, { product_name: "Ống cầu Đỏ" }] };
+  for (const text of ["", "bs-12", "vot yonex", "ỐNG CẦU", "do"]) assert.equal(matchesOrder(order, text), true, text);
+  assert.equal(matchesOrder(order, "victor"), false);
 });
