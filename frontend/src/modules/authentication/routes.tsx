@@ -2,25 +2,26 @@ import type { RouteObject } from "react-router-dom";
 import { Shell } from "../../shared/layouts/StoreShell";
 import { AuthCallback } from "./pages/AuthCallback";
 import { ForgotPassword } from "./pages/ForgotPassword";
+import { Profile } from "./pages/Profile";
 import { Login } from "./pages/Login";
 import { Register } from "./pages/Register";
 
 export const routes: RouteObject[] = [
   {
-    path: "/login",
+    path: "/account",
     element: (
       <Shell>
-        <Login />
+        <Profile />
       </Shell>
     ),
   },
   {
+    path: "/login",
+    element: <Login />,
+  },
+  {
     path: "/register",
-    element: (
-      <Shell>
-        <Register />
-      </Shell>
-    ),
+    element: <Register />,
   },
   {
     path: "/forgot-password",

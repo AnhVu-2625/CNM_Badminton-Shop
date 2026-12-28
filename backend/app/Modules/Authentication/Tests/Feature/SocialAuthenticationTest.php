@@ -1,0 +1,94 @@
+<?php
+
+namespace App\Modules\Authentication\Tests\Feature;
+
+use App\Modules\Authentication\Models\AuthHandoff;
+use App\Modules\Authentication\Models\SocialAccount;
+use App\Modules\Authentication\Models\User;
+use App\Modules\Authentication\Tests\Support\Tv1TestCase;
+use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\User as SocialUser;
+use Mockery;
+
+class SocialAuthenticationTest extends Tv1TestCase
+{
+    private function provider(): void
+    {
+        config(['services.google.client_id' => 'test-client', 'services.google.client_secret' => 'test-secret', 'services.google.redirect' => 'http://localhost/api/v1/auth/google/callback']);
+    }
+
+    private function identity(string $email): void
+    {
+        $identity = (new SocialUser)->setRaw(['email_verified' => true])->map(['id' => 'provider-123', 'email' => $email, 'name' => 'Social Person']);
+        $provider = Mockery::mock();
+        $provider->shouldReceive('user')->once()->andReturn($identity);
+        Socialite::shouldReceive('driver')->with('google')->once()->andReturn($provider);
+    }
+
+    public function test_missing_configuration_and_invalid_oauth_state_fail_safely(): void
+    {
+        config(['services.google.client_id' => null]);
+        $this->get('/api/v1/auth/google/redirect')->assertRedirectContains('error=social_unavailable');
+        $this->provider();
+        $this->get('/api/v1/auth/google/callback?code=invalid&state=invalid')->assertRedirectContains('error=social_failed');
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_provider_email_does_not_silently_link_existing_admin(): void
+    {
+        $admin = $this->person('ADMIN');
+        $this->provider();
+        $this->identity($admin->email);
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_failed');
+        $this->assertSame(0, SocialAccount::count());
+        $this->assertSame(0, $admin->tokens()->count());
+    }
+
+    public function test_new_social_user_gets_only_customer_role_and_single_use_exchange_code(): void
+    {
+        $this->provider();
+        $this->identity('social@example.test');
+        $response = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])->get('/api/v1/auth/google/callback')->assertRedirect();
+        $location = $response->headers->get('Location');
+        $this->assertStringContainsString('/auth/callback#code=', $location);
+        $this->assertStringNotContainsString('token=', $location);
+        parse_str(parse_url($location, PHP_URL_FRAGMENT), $fragment);
+        $code = $fragment['code'];
+        $this->api('POST', '/auth/social/exchange', ['code' => $code])->assertOk()->assertJsonPath('data.user.roles.0', 'CUSTOMER');
+        $this->api('POST', '/auth/social/exchange', ['code' => $code])->assertUnprocessable();
+    }
+
+    public function test_expired_social_ticket_and_locked_user_cannot_exchange(): void
+    {
+        $user = $this->person();
+        $code = str_repeat('a', 64);
+        $ticket = AuthHandoff::create(['token_hash' => hash('sha256', $code), 'kind' => 'login', 'user_id' => $user->id, 'expires_at' => now()->subMinute()]);
+        $this->api('POST', '/auth/social/exchange', ['code' => $code])->assertUnprocessable();
+        $ticket->update(['expires_at' => now()->addMinute()]);
+        $user->update(['status' => 'locked']);
+        $this->api('POST', '/auth/social/exchange', ['code' => $code])->assertForbidden();
+    }
+
+    public function test_linking_requires_an_authenticated_single_use_ticket(): void
+    {
+        $this->provider();
+        $user = $this->person('ADMIN');
+        $this->api('POST', '/auth/social/google/link')->assertUnauthorized();
+        $url = $this->api('POST', '/auth/social/google/link', [], $this->token($user))->assertOk()->json('data.url');
+        $this->get($url)->assertRedirectContains('accounts.google.com');
+        $this->get($url)->assertUnprocessable();
+        $this->identity($user->email);
+        $this->withSession(['auth_link_user' => $user->id])->get('/api/v1/auth/google/callback')->assertRedirectContains('/account?linked=1');
+        $this->assertDatabaseHas('social_accounts', ['user_id' => $user->id, 'provider' => 'google']);
+        $this->assertSame(['ADMIN'], $user->fresh()->roleNames());
+    }
+
+    public function test_a_callback_without_a_browser_login_attempt_cannot_issue_a_ticket(): void
+    {
+        $this->provider();
+        $this->identity('unstarted@example.test');
+        $this->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_failed');
+        $this->assertSame(0, User::count());
+        $this->assertSame(0, AuthHandoff::count());
+    }
+}

@@ -29,3 +29,7 @@ Nhân viên/khách không có API quản lý tài khoản; thay quyền có hi�
 - [Checklist của Mỹ (TV1)](../../../TODO.md#tv1--m01-m10-m11): việc chi tiết và bằng chứng tiến độ.
 - [Quy trình phối hợp và điều kiện hoàn thành](../../TEAM-WORKFLOW.md): cấu trúc code, kiểm tra phạm vi và nghiệm thu chung.
 - [Phân công nhóm](../../../README.md#phân-công-cho-5-thành-viên).
+
+## Code và hướng dẫn của Mỹ
+
+- [Triển khai, hợp đồng API và bàn giao](docs/IMPLEMENTATION.md).

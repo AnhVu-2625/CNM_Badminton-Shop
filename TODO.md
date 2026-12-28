@@ -39,13 +39,14 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** AuthController.php; Models/User.php, SocialAccount.php; các trang Login.tsx, Register.tsx, ForgotPassword.tsx, AuthCallback.tsx.
 - **Phối hợp:** Mỹ (TV1)/M10: trạng thái khóa và quyền; Mỹ (TV1)/M11: OTP/email; cả nhóm: payload user/token và lỗi 401/403.
 
-- [ ] BE: hoàn thiện đăng ký, đăng nhập username/password, đăng xuất và thu hồi token; validation, băm mật khẩu, giới hạn thử sai.
-- [ ] BE: Google/Facebook OAuth, xử lý callback và liên kết tài khoản; OTP/quên mật khẩu qua dịch vụ M11; hồ sơ và địa chỉ của chính user.
-- [ ] FE: nối API thật cho các trang xác thực; thêm màn hồ sơ/địa chỉ trong pages/; hiển thị lỗi và trạng thái chờ.
-- [ ] Kiểm thử: sai mật khẩu, tài khoản khóa, OTP sai/hết hạn/dùng lại, callback thất bại, sửa địa chỉ người khác bị từ chối.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: đăng ký bắt buộc OTP email (chưa tạo user/token trước mã đúng); đăng nhập username/password, đăng xuất và thu hồi token; validation, băm mật khẩu, giới hạn thử sai.
+- [x] BE: code Google/Facebook OAuth, callback/liên kết tài khoản; OTP/quên mật khẩu qua M11; hồ sơ và địa chỉ riêng. OAuth đã test giả lập.
+- [ ] Dịch vụ ngoài: tạo Google/Meta app và cấu hình, nghiệm thu đăng nhập OAuth thật. Người dùng đã xác nhận Google đăng nhập thật thành công; Facebook vẫn chờ Meta xác minh.
+- [x] FE: nối API thật cho các trang xác thực; thêm màn hồ sơ/địa chỉ trong pages/; hiển thị lỗi và trạng thái chờ.
+- [x] Kiểm thử: sai mật khẩu, tài khoản khóa, OTP sai/hết hạn/dùng lại, callback thất bại, sửa địa chỉ người khác bị từ chối.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** nhánh bàn giao `my` (chờ tích hợp nhóm, chưa merge); bộ TV1 **50 tests, 461 assertions** trên PostgreSQL 17; FE **14 tests** và production build đạt. [API/hướng dẫn](docs/features/01-authentication/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/features/01-authentication/docs/VERIFICATION.md).
 
 ### M10 — Quản lý người dùng
 
@@ -57,13 +58,15 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** CustomerController.php; Models/Role.php, Permission.php; pages/PeoplePanel.tsx.
 - **Phối hợp:** Mỹ (TV1)/M01: User thuộc Authentication, thay đổi model này phải được phối hợp; cả nhóm: middleware quyền.
 
-- [ ] BE: CRUD tài khoản theo quyền, tìm kiếm/phân trang, phân vai trò, khóa/mở và kiểm tra quyền server.
-- [ ] BE: khóa hoặc thay quyền phải tác động đến phiên/API; bảo vệ quy tắc tài khoản Admin cuối cùng.
-- [ ] FE: nối API quản lý tài khoản và dialog; phân biệt khách hàng/nhân viên/Admin.
-- [ ] Kiểm thử: tự nâng quyền, truy cập sai vai trò, token tài khoản bị khóa, xóa/khóa Admin cuối cùng.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: CRUD tài khoản theo quyền, tìm kiếm/phân trang, phân vai trò, khóa/mở và kiểm tra quyền server.
+- [x] BE: khóa hoặc thay quyền phải tác động đến phiên/API; bảo vệ quy tắc tài khoản Admin cuối cùng.
+- [x] FE: nối API quản lý tài khoản và dialog; phân biệt khách hàng/nhân viên/Admin.
+- [x] M10 bổ sung: lịch sử mua theo user_id (Admin, chỉ đọc, phân trang, giữ lịch sử xóa mềm); API/UI gán quyền nghiệp vụ nhân viên, migration riêng, thu hồi token và middleware kiểm quyền.
+- [ ] Tích hợp nhóm: chủ M06/M07 gắn middleware quyền chi tiết của M10 vào API đơn/kho; không sửa module của thành viên khác.
+- [x] Kiểm thử: tự nâng quyền, truy cập sai vai trò, token tài khoản bị khóa, xóa/khóa Admin cuối cùng.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** [API/quy tắc/file](docs/features/10-user-management/docs/IMPLEMENTATION.md); kiểm thử trình duyệt với API thật: tạo/tìm/khóa user; desktop/mobile. [Ảnh và lệnh test TV1](docs/features/01-authentication/docs/VERIFICATION.md).
 
 ### M11 — Gửi email — Mailtrap
 
@@ -75,13 +78,17 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** Mail/OtpMail.php; Resources/views/; FE hiện có khung module, chỉ tạo UI nếu có nghiệp vụ cần thiết.
 - **Phối hợp:** Mỹ (TV1)/M01: OTP; Huyền (TV3)/M06 và Thu (TV4)/M05: sự kiện đơn/thanh toán; Vũ (TV2)/M14: nhắc cước.
 
-- [ ] BE: template và service gửi OTP/xác nhận đơn/thanh toán theo sự kiện đã chốt; cấu hình Mailtrap trong môi trường local.
-- [ ] BE: gửi sau commit, retry và chống gửi trùng; không ghi OTP/khóa bí mật vào log.
-- [ ] FE: component gửi lại email/trạng thái nếu cần; màn OTP/quên mật khẩu vẫn thuộc M01.
-- [ ] Kiểm thử: mail fake trong test, lỗi gửi không làm mất đơn, retry không nhân đôi; lưu bằng chứng Mailtrap vào docs/.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: template/service OTP, đơn, thanh toán, nhắc cước; M01 đã gọi OTP, hợp đồng bàn giao M05/M06/M14 có trong tài liệu.
+- [x] M11 bổ sung: welcome sau xác minh OTP (đã nối M01); email thay đổi trạng thái đơn có khóa sự kiện chống trùng, template và test riêng (chờ M06 gọi).
+- [ ] Dịch vụ ngoài: preview local đã dùng Gmail SMTP, gửi OTP đăng ký thật thành công và người dùng xác nhận nhận thư (28/12); còn cấu hình/nghiệm thu gửi email trên server.
+- [ ] Tích hợp nhóm: Huyền/Thu/Vũ nối lời gọi email vào sự kiện M06/M05/M14; Mỹ không sửa code các module này.
+- [x] BE: gửi sau commit, retry và chống gửi trùng; không ghi OTP/khóa bí mật vào log.
+- [x] FE: component gửi lại email/trạng thái nếu cần; màn OTP/quên mật khẩu vẫn thuộc M01.
+- [x] Kiểm thử: Mail/Queue fake, commit/rollback, retry/dedupe, lỗi SMTP an toàn, OTP hết hạn bị hủy.
+- [ ] Nghiệm thu sau cấu hình: lưu bằng chứng Mailtrap thật và test tích hợp email với đơn/thanh toán của nhóm.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** [service/API/bàn giao](docs/features/11-email/docs/IMPLEMENTATION.md) · [tạo Mailtrap sau](docs/features/11-email/docs/SETUP.md) · [kết quả test và ảnh nhật ký](docs/features/01-authentication/docs/VERIFICATION.md). Gmail local đã có OTP đăng ký sent và người nhận xác nhận; email trên Render chưa nghiệm thu.
 
 ## TV2 — M03, M14
 

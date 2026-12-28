@@ -15,6 +15,16 @@ class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable, SoftDeletes;
 
+    protected static function booted(): void
+    {
+        static::updated(function (User $user): void {
+            if ($user->wasChanged('status')) {
+                $user->tokens()->delete();
+            }
+        });
+        static::deleting(fn (User $user) => $user->tokens()->delete());
+    }
+
     protected static function newFactory(): UserFactory
     {
         return UserFactory::new();
@@ -67,6 +77,11 @@ class User extends Authenticatable
         }
 
         return $this->roles()->whereIn('name', $roles)->exists();
+    }
+
+    public function hasPermission(string $permission): bool
+    {
+        return app(\App\Modules\UserManagement\Services\PermissionAccess::class)->allows($this, $permission);
     }
 
     public function roleNames(): array
