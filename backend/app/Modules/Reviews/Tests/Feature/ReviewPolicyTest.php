@@ -11,6 +11,8 @@ use App\Modules\Orders\Models\OrderItem;
 use App\Modules\Reviews\Models\Review;
 use App\Modules\UserManagement\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ReviewPolicyTest extends TestCase
@@ -220,7 +222,7 @@ class ReviewPolicyTest extends TestCase
         $this->assertSame(1, Review::where('order_item_id', $completed->id)->count());
     }
 
-    public function test_customer_can_only_edit_or_delete_own_review_and_edit_resets_moderation(): void
+    public function test_customer_can_only_edit_or_delete_own_review_and_edit_publishes_immediately(): void
     {
         $product = $this->product();
         $owner = $this->user();
@@ -241,27 +243,32 @@ class ReviewPolicyTest extends TestCase
         ])->assertOk()
             ->assertJsonPath('data.rating', 3)
             ->assertJsonPath('data.content', 'Đã sửa nội dung')
-            ->assertJsonPath('data.status', 'pending')
+            ->assertJsonPath('data.status', 'approved')
             ->assertJsonPath('data.images.0', 'reviews/edited.jpg');
 
-        // Đang chờ duyệt lại nên chưa hiện công khai.
+        // Sửa đánh giá hiển thị ngay công khai trên trang sản phẩm, không cần chờ duyệt.
         $this->getJson("/api/v1/products/{$product->slug}/reviews")
-            ->assertOk()->assertJsonPath('total', 0);
-
-        // Admin duyệt lại.
-        $this->actingAs($admin, 'sanctum');
-        $this->patchJson("/api/v1/admin/reviews/{$review->id}/status", ['status' => 'approved'])
-            ->assertOk()->assertJsonPath('data.status', 'approved');
-        $this->getJson("/api/v1/products/{$product->slug}/reviews")
-            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('summary.average', 3);
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('summary.average', 3)
+            ->assertJsonPath('data.0.content', 'Đã sửa nội dung');
 
         // Admin ẩn: không công khai, tổng điểm không tính.
+        $this->actingAs($admin, 'sanctum');
         $this->patchJson("/api/v1/admin/reviews/{$review->id}/status", ['status' => 'hidden'])
             ->assertOk()->assertJsonPath('data.status', 'hidden');
         $this->getJson("/api/v1/products/{$product->slug}/reviews")
             ->assertOk()->assertJsonPath('total', 0)->assertJsonPath('summary.count', 0);
 
-        // Chủ sở hữu sửa đánh giá đang ẩn thì vẫn giữ ẩn, không lách kiểm duyệt.
+        // Admin mở hiển thị lại được bình thường.
+        $this->patchJson("/api/v1/admin/reviews/{$review->id}/status", ['status' => 'approved'])
+            ->assertOk()->assertJsonPath('data.status', 'approved');
+        $this->getJson("/api/v1/products/{$product->slug}/reviews")
+            ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('summary.average', 3);
+
+        // Admin ẩn lại rồi chủ sở hữu sửa đánh giá đang ẩn thì vẫn giữ ẩn, không tự mở khóa vi phạm.
+        $this->patchJson("/api/v1/admin/reviews/{$review->id}/status", ['status' => 'hidden'])
+            ->assertOk()->assertJsonPath('data.status', 'hidden');
         $this->actingAs($owner, 'sanctum');
         $this->patchJson("/api/v1/reviews/{$review->id}", ['content' => 'Sửa khi đang ẩn'])
             ->assertOk()->assertJsonPath('data.status', 'hidden');
@@ -358,5 +365,145 @@ class ReviewPolicyTest extends TestCase
         // Admin xóa đánh giá được; khách thường xóa đánh giá người khác thì không.
         $this->deleteJson("/api/v1/reviews/{$r2->id}")->assertOk();
         $this->assertDatabaseMissing('reviews', ['id' => $r2->id]);
+    }
+
+    public function test_noop_update_including_empty_images_keeps_approved_status_and_admin_searches_by_product_name(): void
+    {
+        $product = $this->product('active', 'vot-astrox-99');
+        $customer = $this->user();
+        $admin = $this->user('ADMIN');
+        $item = $this->orderItem($customer, $product, 'completed', 'ORD-NOOP');
+
+        $this->actingAs($customer, 'sanctum');
+        $created = $this->postJson('/api/v1/reviews', [
+            'order_item_id' => $item->id,
+            'product_id' => $product->id,
+            'rating' => 5,
+            'content' => 'Đánh rất tốt',
+        ])->assertCreated()->json('data');
+
+        // Gửi PATCH không đổi nội dung và images: [] -> vẫn giữ approved, message không báo "chờ kiểm duyệt lại".
+        $noop = $this->patchJson('/api/v1/reviews/'.$created['id'], [
+            'rating' => 5,
+            'content' => 'Đánh rất tốt',
+            'images' => [],
+        ])->assertOk()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('message', 'Đã cập nhật đánh giá.');
+        $this->assertStringNotContainsString('chờ kiểm duyệt lại', (string) $noop->json('message'));
+
+        // Admin tìm theo tên sản phẩm không phân biệt hoa/thường.
+        $this->actingAs($admin, 'sanctum');
+        $this->getJson('/api/v1/admin/reviews?q=ASTROX-99')
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.id', $created['id']);
+    }
+
+    public function test_authenticated_customer_can_upload_review_image_and_public_reviews_support_star_and_image_filters(): void
+    {
+        Storage::fake('public');
+        $product = $this->product('active', 'vot-shopee-review');
+        $c1 = $this->user();
+        $c2 = $this->user();
+        $i1 = $this->orderItem($c1, $product, 'completed', 'ORD-REV-IMG-1');
+        $i2 = $this->orderItem($c2, $product, 'completed', 'ORD-REV-IMG-2');
+
+        // Khách chưa đăng nhập bị chặn upload ảnh đánh giá.
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==');
+        $file = UploadedFile::fake()->createWithContent('review-photo.png', $png);
+        $this->post('/api/v1/reviews/images', ['image' => $file], ['Accept' => 'application/json'])
+            ->assertUnauthorized();
+
+        // Khách đăng nhập upload ảnh thật -> nhận path /storage/reviews/... và lưu thật trên disk public.
+        $this->actingAs($c1, 'sanctum');
+        $up = $this->post('/api/v1/reviews/images', [
+            'image' => UploadedFile::fake()->createWithContent('review-photo.png', $png),
+        ], ['Accept' => 'application/json'])->assertCreated();
+
+        $uploadedPath = (string) $up->json('data.path');
+        $this->assertStringStartsWith('/storage/reviews/', $uploadedPath);
+        Storage::disk('public')->assertExists(ltrim(str_replace('/storage/', '', $uploadedPath), '/'));
+
+        // Tạo 1 đánh giá 5 sao có ảnh và 1 đánh giá 4 sao không ảnh.
+        $this->postJson('/api/v1/reviews', [
+            'order_item_id' => $i1->id,
+            'product_id' => $product->id,
+            'rating' => 5,
+            'content' => 'Vợt đẹp y hình!',
+            'images' => [$uploadedPath],
+        ])->assertCreated();
+
+        $this->actingAs($c2, 'sanctum');
+        $this->postJson('/api/v1/reviews', [
+            'order_item_id' => $i2->id,
+            'product_id' => $product->id,
+            'rating' => 4,
+            'content' => 'Tạm ổn',
+            'images' => [],
+        ])->assertCreated();
+
+        // Công khai kiểm tra summary.with_images_count = 1, lọc rating=4 và lọc has_images=1.
+        $all = $this->getJson("/api/v1/products/{$product->slug}/reviews")
+            ->assertOk()
+            ->assertJsonPath('total', 2)
+            ->assertJsonPath('summary.count', 2)
+            ->assertJsonPath('summary.with_images_count', 1);
+
+        $onlyImages = $this->getJson("/api/v1/products/{$product->slug}/reviews?has_images=1")
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.rating', 5);
+        $this->assertSame($uploadedPath, $onlyImages->json('data.0.images.0'));
+
+        $onlyFour = $this->getJson("/api/v1/products/{$product->slug}/reviews?rating=4")
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('data.0.rating', 4);
+        $this->assertSame('Tạm ổn', $onlyFour->json('data.0.content'));
+    }
+
+    public function test_authenticated_customer_can_upload_review_video_and_attach_to_review(): void
+    {
+        Storage::fake('public');
+        $product = $this->product('active', 'vot-review-video');
+        $customer = $this->user();
+        $item = $this->orderItem($customer, $product, 'completed', 'ORD-REV-VID-1');
+
+        $this->actingAs($customer, 'sanctum');
+
+        $videoFile = UploadedFile::fake()->create('unbox-racket.mp4', 1024, 'video/mp4');
+        $up = $this->post('/api/v1/reviews/images', [
+            'image' => $videoFile,
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.kind', 'video');
+
+        $videoPath = (string) $up->json('data.path');
+        $this->assertStringStartsWith('/storage/reviews/', $videoPath);
+        $this->assertStringEndsWith('.mp4', strtolower($videoPath));
+        Storage::disk('public')->assertExists(ltrim(str_replace('/storage/', '', $videoPath), '/'));
+
+        // Từ chối định dạng nguy hiểm.
+        $this->post('/api/v1/reviews/images', [
+            'image' => UploadedFile::fake()->create('script.php', 12, 'application/x-php'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('image');
+
+        // Gắn video vào đánh giá -> xuất hiện ở danh sách công khai và được tính vào bộ lọc có ảnh/video.
+        $this->postJson('/api/v1/reviews', [
+            'order_item_id' => $item->id,
+            'product_id' => $product->id,
+            'rating' => 5,
+            'content' => 'Quay clip đập cầu test vợt thực tế, đánh rất đã tay!',
+            'images' => [$videoPath],
+        ])->assertCreated()
+            ->assertJsonPath('data.status', 'approved')
+            ->assertJsonPath('data.images.0', $videoPath);
+
+        $this->getJson("/api/v1/products/{$product->slug}/reviews?has_images=1")
+            ->assertOk()
+            ->assertJsonPath('total', 1)
+            ->assertJsonPath('summary.with_images_count', 1)
+            ->assertJsonPath('data.0.images.0', $videoPath);
     }
 }

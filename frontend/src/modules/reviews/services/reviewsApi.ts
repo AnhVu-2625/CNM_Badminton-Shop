@@ -51,6 +51,7 @@ export interface ReviewItem {
 export interface RatingSummary {
   average: number;
   count: number;
+  with_images_count?: number;
   distribution: Record<string, number>;
 }
 
@@ -112,10 +113,21 @@ export async function fetchProductReviews(
   productSlugOrId: string | number,
   page = 1,
   perPage = 10,
+  filters?: { rating?: number; has_images?: boolean },
 ): Promise<PaginatedReviews> {
+  const params: Record<string, string | number> = {
+    page,
+    per_page: perPage,
+  };
+  if (filters?.rating && filters.rating >= 1 && filters.rating <= 5) {
+    params.rating = filters.rating;
+  }
+  if (filters?.has_images) {
+    params.has_images = 1;
+  }
   const r = await api.get(
     `/products/${encodeURIComponent(String(productSlugOrId))}/reviews`,
-    { params: { page, per_page: perPage } },
+    { params },
   );
   return {
     current_page: r.data.current_page ?? 1,
@@ -125,6 +137,15 @@ export async function fetchProductReviews(
     last_page: r.data.last_page ?? 1,
     summary: r.data.summary,
   };
+}
+
+export async function uploadReviewImage(file: File): Promise<string> {
+  const formData = new FormData();
+  formData.append("image", file);
+  const r = await api.post("/reviews/images", formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
+  return String(r.data?.data?.path || "");
 }
 
 export async function fetchMyReviews(
@@ -163,6 +184,16 @@ export async function updateReview(
 ): Promise<ReviewItem> {
   const r = await api.patch(`/reviews/${reviewId}`, payload);
   return r.data.data;
+}
+
+export function reviewUpdateNotice(status: ReviewStatus): string {
+  if (status === "hidden") {
+    return "Đã lưu đánh giá. Đánh giá vẫn đang bị ẩn bởi Admin.";
+  }
+  if (status === "pending") {
+    return "Đã lưu đánh giá. Đánh giá đang chờ Admin duyệt lại.";
+  }
+  return "Đã lưu đánh giá.";
 }
 
 export async function deleteReview(reviewId: number): Promise<string> {

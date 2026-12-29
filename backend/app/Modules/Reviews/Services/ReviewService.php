@@ -35,9 +35,18 @@ class ReviewService
             $sum += $n * $star;
         }
 
+        $withImagesCount = Review::query()
+            ->where('product_id', $productId)
+            ->where('status', 'approved')
+            ->whereNotNull('images')
+            ->get(['images'])
+            ->filter(fn (Review $r) => is_array($r->images) && count($r->images) > 0)
+            ->count();
+
         return [
             'average' => $count > 0 ? round($sum / $count, 2) : 0.0,
             'count' => $count,
+            'with_images_count' => $withImagesCount,
             'distribution' => $distribution,
         ];
     }
@@ -107,7 +116,7 @@ class ReviewService
                 'order_item_id' => $item->id,
                 'rating' => (int) $data['rating'],
                 'content' => $data['content'] ?? null,
-                'images' => $data['images'] ?? null,
+                'images' => array_values(is_array($data['images'] ?? null) ? $data['images'] : []),
                 'status' => 'approved',
             ]));
         } catch (UniqueConstraintViolationException $e) {
@@ -130,8 +139,17 @@ class ReviewService
             if (! array_key_exists($field, $data)) {
                 continue;
             }
-            $new = $field === 'rating' ? (int) $data[$field] : $data[$field];
-            if ($new !== $review->{$field}) {
+            if ($field === 'rating') {
+                $new = (int) $data[$field];
+                $current = (int) $review->rating;
+            } elseif ($field === 'images') {
+                $new = array_values(is_array($data[$field]) ? $data[$field] : []);
+                $current = array_values(is_array($review->images) ? $review->images : []);
+            } else {
+                $new = $data[$field];
+                $current = $review->content;
+            }
+            if ($new !== $current) {
                 $changes[$field] = $new;
             }
         }
@@ -140,9 +158,9 @@ class ReviewService
             return $review->load(['product:id,name,slug,thumbnail', 'user:id,name']);
         }
 
-        // Ẩn do vi phạm thì giữ ẩn; sửa nội dung đã duyệt/chờ thì quay lại chờ duyệt
-        // để người dùng không thể lách kiểm duyệt bằng cách sửa sau khi đăng.
-        $changes['status'] = $review->status === 'hidden' ? 'hidden' : 'pending';
+        // Đánh giá khách hàng tự hiển thị công khai ngay khi tạo hoặc chỉnh sửa (không cần chờ duyệt).
+        // Chỉ giữ nguyên 'hidden' nếu quản trị viên đã chủ động ẩn do vi phạm.
+        $changes['status'] = $review->status === 'hidden' ? 'hidden' : 'approved';
         $review->update($changes);
 
         return $review->fresh()->load(['product:id,name,slug,thumbnail', 'user:id,name']);

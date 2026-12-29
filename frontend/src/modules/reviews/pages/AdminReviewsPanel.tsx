@@ -1,5 +1,6 @@
-import { Check, EyeOff, RefreshCw, ShieldAlert, Trash2 } from "lucide-react";
+import { Check, EyeOff, RefreshCw, ShieldAlert, Trash2, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { isPreviewableMedia, isVideoMedia } from "../../../shared/media";
 import "../../../shared/styles/management.css";
 import "../reviews.css";
 import {
@@ -29,6 +30,7 @@ export function AdminReviewsPanel() {
   const [busyId, setBusyId] = useState<number | null>(null);
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
+  const [lightboxSrc, setLightboxSrc] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -226,7 +228,36 @@ export function AdminReviewsPanel() {
                       <strong>{rev.rating}/5</strong>
                     </td>
                     <td style={{ maxWidth: 320, whiteSpace: "pre-wrap" }}>
-                      {rev.content || <em>(Không có nhận xét)</em>}
+                      <div>{rev.content || <em>(Không có nhận xét)</em>}</div>
+                      {rev.images && rev.images.length > 0 && (
+                        <div className="review-images" style={{ marginTop: 6 }}>
+                          {rev.images.map((img, idx) =>
+                            isPreviewableMedia(img) ? (
+                              <button
+                                key={idx}
+                                type="button"
+                                className="review-img-btn"
+                                style={{ width: 48, height: 48 }}
+                                aria-label={`${isVideoMedia(img) ? "Phát video" : "Xem ảnh"} đánh giá ${idx + 1}`}
+                                onClick={() => setLightboxSrc(img)}
+                              >
+                                {isVideoMedia(img) ? (
+                                  <>
+                                    <video src={img} muted playsInline preload="metadata" aria-label={`Video đánh giá ${idx + 1}`} />
+                                    <span className="review-media-badge">▶</span>
+                                  </>
+                                ) : (
+                                  <img src={img} alt={`Ảnh đánh giá ${idx + 1}`} />
+                                )}
+                              </button>
+                            ) : (
+                              <span key={idx} className="review-image-tag">
+                                {img}
+                              </span>
+                            ),
+                          )}
+                        </div>
+                      )}
                     </td>
                     <td>
                       <span className={`review-status-pill ${rev.status}`}>
@@ -294,6 +325,33 @@ export function AdminReviewsPanel() {
           >
             Sau →
           </button>
+        </div>
+      )}
+      {lightboxSrc && (
+        <div
+          className="reviews-lightbox"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Xem ảnh hoặc phát video đánh giá"
+          onClick={() => setLightboxSrc(null)}
+        >
+          <button
+            type="button"
+            className="reviews-lightbox-close"
+            aria-label="Đóng ảnh phóng to"
+            onClick={() => setLightboxSrc(null)}
+          >
+            <X size={20} />
+          </button>
+          {isVideoMedia(lightboxSrc) ? (
+            <video src={lightboxSrc} controls playsInline onClick={(e) => e.stopPropagation()} />
+          ) : (
+            <img
+              src={lightboxSrc}
+              alt="Ảnh đánh giá phóng to"
+              onClick={(e) => e.stopPropagation()}
+            />
+          )}
         </div>
       )}
     </section>
