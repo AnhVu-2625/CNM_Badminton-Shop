@@ -8,6 +8,9 @@ class ModuleSeeder extends Seeder
 {
     public function run(): void
     {
-        // Add only this module's seed data.
+        // Tests of several modules rely on the small, fixed price list of DemoDataSeeder.
+        if (! app()->runningUnitTests()) {
+            $this->call(RealCatalogSeeder::class);
+        }
     }
 }

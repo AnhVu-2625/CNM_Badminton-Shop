@@ -3,6 +3,7 @@
 namespace App\Modules\Catalog\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\Inventory;
@@ -11,20 +12,48 @@ use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AdminProductController extends Controller
 {
     public function index(Request $request)
     {
-        $q = Product::with(['category', 'brand', 'variants.inventory'])->orderByDesc('id');
-        if ($s = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('sku', 'like', "%$s%"));
-        }
-        if ($status = $request->query('status')) {
-            $q->where('status', $status);
-        }
+        $pending = fn ($query) => $query->where('status', 'pending');
+        $q = Product::with(['category', 'brand', 'variants.inventory'])->withExists(['approvalRequests as has_pending_request' => $pending])
+            ->when($request->query('q'), fn ($query, $s) => $query->where(fn ($w) => $w->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")))
+            ->when($request->query('category'), fn ($query, $slug) => $query->whereHas('category', fn ($c) => $c->where('slug', $slug)));
+        // Tab badges follow the search box and the category, not the selected tab.
+        $counts = [
+            'all' => (clone $q)->count(),
+            'active' => (clone $q)->where('status', 'active')->count(),
+            'inactive' => (clone $q)->where('status', '!=', 'active')->count(),
+            'pending' => (clone $q)->whereHas('approvalRequests', $pending)->count(),
+        ];
+        match ($request->query('status')) {
+            null, '' => null,
+            'pending' => $q->whereHas('approvalRequests', $pending),
+            'inactive' => $q->where('status', '!=', 'active'),
+            default => $q->where('status', $request->query('status')),
+        };
+        match ($request->query('sort')) {
+            'updated' => $q->orderByDesc('updated_at'),
+            'name' => $q->orderBy('name'),
+            'price_asc' => $q->orderBy('base_price'),
+            'price_desc' => $q->orderByDesc('base_price'),
+            default => null,
+        };
 
-        return response()->json($q->paginate(min((int) $request->query('per_page', 15), 50)));
+        return response()->json([
+            ...$q->orderByDesc('id')->paginate(max(1, min((int) $request->query('per_page', 15), 50)))->toArray(),
+            'counts' => $counts,
+            'summary' => [
+                'products' => Product::count(),
+                'active' => Product::where('status', 'active')->count(),
+                'requests' => ProductApprovalRequest::where('status', 'pending')
+                    ->when(! $request->user()->hasRole('ADMIN'), fn ($query) => $query->where('submitted_by', $request->user()->id))->count(),
+                'categories' => Category::where('is_active', true)->count(),
+            ],
+        ]);
     }
 
     public function show($id)
@@ -35,6 +64,7 @@ class AdminProductController extends Controller
     public function store(Request $request)
     {
         $data = $this->validateData($request);
+        $this->requireFreeCodes($data);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
             $product = DB::transaction(function () use ($data, $user) {
@@ -56,6 +86,7 @@ class AdminProductController extends Controller
     {
         $product = Product::with(['variants.inventory', 'images', 'category', 'brand'])->findOrFail($id);
         $data = $this->validateData($request, true);
+        $this->requireFreeCodes($data, $product->id);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
             $product = DB::transaction(function () use ($product, $data) {
@@ -123,6 +154,21 @@ class AdminProductController extends Controller
             'variants.*.quantity' => 'nullable|integer|min:0',
             'variants.*.is_active' => 'boolean',
         ]);
+    }
+
+    /** SKUs are unique in the database, deleted products included. */
+    private function requireFreeCodes(array $data, ?int $productId = null): void
+    {
+        if (isset($data['sku']) && Product::withTrashed()->where('sku', $data['sku'])->when($productId, fn ($q) => $q->whereKeyNot($productId))->exists()) {
+            throw ValidationException::withMessages(['sku' => 'Mã SKU '.$data['sku'].' đã được dùng.']);
+        }
+        $variants = collect($data['variants'] ?? []);
+        $twice = $variants->pluck('sku')->duplicates()->first();
+        $taken = $twice ?? $variants->first(fn ($v) => ProductVariant::withTrashed()->where('sku', $v['sku'])
+            ->when($v['id'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))->exists())['sku'] ?? null;
+        if ($taken !== null) {
+            throw ValidationException::withMessages(['variants' => 'Mã SKU phân loại '.$taken.' đã được dùng.']);
+        }
     }
 
     private function productFields(array $data): array

@@ -1,201 +1,99 @@
-import { useEffect, useState } from "react";
-import { api } from "../../../services/api";
-import type { Product } from "../../../types/index";
-
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { AdminPage, Choice, ExportButton, ListState, Pills, SearchBox, Stats, Tag, Thumb, type Tone } from "../../../shared/admin/AdminKit";
+import boxIcon from "../../../shared/admin/icons/box-teal.svg";
+import clockIcon from "../../../shared/admin/icons/clock-amber.svg";
+import eyeIcon from "../../../shared/admin/icons/eye-green.svg";
+import filterIcon from "../../../shared/admin/icons/filter.svg";
+import listIcon from "../../../shared/admin/icons/list-blue.svg";
+import plusIcon from "../../../shared/admin/icons/plus.svg";
+import { saveCsv, useAdminList } from "../../../shared/admin/useAdminList";
+import { useLookups } from "../../../shared/admin/useLookups";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
+import { ProductDialog } from "../components/ProductDialog";
+import { PRODUCT_STATUS, stockOf, type AdminProduct } from "../services/productForm";
+
+const TONES: Record<string, Tone> = { active: "green", out_of_stock: "red", pending: "amber" };
+
 export function AdminProducts() {
   const { user } = useAuth();
-  const isAdmin = user?.roles.includes("ADMIN");
+  const isAdmin = !!user?.roles.includes("ADMIN");
+  const list = useAdminList<AdminProduct>("/admin/products", "sort=updated&per_page=10");
+  const { params, filter, result, search, setSearch } = list;
+  const { categories, brands } = useLookups();
+  const [editing, setEditing] = useState<AdminProduct | "new" | null>(null);
+  const [notice, setNotice] = useState("");
+  const counts = result?.counts ?? {};
 
-  const [items, setItems] = useState<Product[]>([]);
-  const [form, setForm] = useState<any>({
-    name: "",
-    sku: "",
-    category_id: 1,
-    brand_id: 1,
-    base_price: 0,
-    status: "active",
-    short_description: "",
-  });
-
-  const [msg, setMsg] = useState("");
-  const [err, setErr] = useState("");
-
-  const load = () =>
-    api
-      .get("/admin/products?per_page=20")
-      .then((r) => setItems(r.data.data || []));
-
-  useEffect(() => {
-    load();
-  }, []);
-
-  const submit = async (e: any) => {
-    e.preventDefault();
-    setErr("");
-    setMsg("");
-
-    try {
-      const payload = {
-        ...form,
-        base_price: Number(form.base_price),
-        category_id: Number(form.category_id),
-        brand_id: Number(form.brand_id),
-        variants: [
-          {
-            sku: form.sku + "-STD",
-            name: "Mặc định",
-            price: Number(form.base_price),
-            quantity: 10,
-          },
-        ],
-      };
-
-      const r = await api.post("/admin/products", payload);
-      setMsg(r.data.message);
-      setForm({
-        name: "",
-        sku: "",
-        category_id: 1,
-        brand_id: 1,
-        base_price: 0,
-        status: "active",
-        short_description: "",
-      });
-      load();
-    } catch (e: any) {
-      setErr(e?.response?.data?.message || "Có lỗi xảy ra");
-    }
-  };
-
-  const remove = async (id: number) => {
-    if (!confirm("Xóa/ngừng kinh doanh sản phẩm này?")) return;
-    const r = await api.delete(`/admin/products/${id}`);
-    setMsg(r.data.message);
-    load();
+  const save = async () => saveCsv("san-pham", [
+    ["Mã SKU", "Tên", "Danh mục", "Thương hiệu", "Giá bán", "Tồn khả dụng", "Trạng thái"],
+    ...(await list.all()).map((p) => [p.sku, p.name, p.category?.name, p.brand?.name, Number(p.base_price), stockOf(p).sellable, PRODUCT_STATUS[p.status] ?? p.status]),
+  ]);
+  const saved = (message: string) => {
+    setEditing(null);
+    setNotice(message);
+    void list.load();
   };
 
   return (
-    <div>
-      <h1 style={{ margin: "0 0 16px", color: "#102A43" }}>Quản lý sản phẩm</h1>
-
-      <div className="card" style={{ padding: 16, marginBottom: 16 }}>
-        <div style={{ fontWeight: 800, marginBottom: 10 }}>
-          {isAdmin
-            ? "Thêm sản phẩm (áp dụng ngay)"
-            : "Tạo yêu cầu thêm sản phẩm (chờ Admin duyệt)"}
+    <AdminPage
+      title="Sản phẩm"
+      actions={<>
+        <ExportButton label="Xuất danh mục" run={save} />
+        <button type="button" className="ak-button is-primary" onClick={() => setEditing("new")}><img src={plusIcon} alt="" />Thêm sản phẩm</button>
+      </>}
+    >
+      <Stats items={[
+        { label: "Tất cả sản phẩm", value: result?.summary.products, unit: "mẫu", icon: boxIcon, tone: "teal" },
+        { label: "Đang hiển thị", value: result?.summary.active, unit: "mẫu", icon: eyeIcon, tone: "green" },
+        { label: "Chờ duyệt", value: result?.summary.requests, unit: "yêu cầu", icon: clockIcon, tone: "amber" },
+        { label: "Danh mục", value: result?.summary.categories, unit: "nhóm", icon: listIcon, tone: "blue" },
+      ]} />
+      {notice && <p className="ak-ok" role="status">{notice}</p>}
+      <section className="ak-card" aria-label="Danh sách sản phẩm">
+        <div className="ak-title">
+          <h2>Danh mục sản phẩm</h2>
+          <p>Quản lý thông tin, giá bán và trạng thái hiển thị.</p>
+          <Pills label="Lọc theo trạng thái" value={params.get("status") || ""} onChange={(status) => filter({ status })} items={[
+            { id: "", label: "Tất cả", count: counts.all },
+            { id: "active", label: "Đang bán", count: counts.active },
+            { id: "inactive", label: "Không bán", count: counts.inactive },
+            { id: "pending", label: "Có yêu cầu chờ duyệt", count: counts.pending },
+          ]} />
         </div>
-
-        <form
-          onSubmit={submit}
-          style={{
-            display: "grid",
-            gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-            gap: 10,
-          }}
-        >
-          <input
-            className="input"
-            placeholder="Tên sản phẩm"
-            value={form.name}
-            onChange={(e) => setForm({ ...form, name: e.target.value })}
-            required
-          />
-
-          <input
-            className="input"
-            placeholder="SKU"
-            value={form.sku}
-            onChange={(e) => setForm({ ...form, sku: e.target.value })}
-            required
-          />
-
-          <input
-            className="input"
-            placeholder="Giá"
-            type="number"
-            value={form.base_price}
-            onChange={(e) => setForm({ ...form, base_price: e.target.value })}
-            required
-          />
-
-          <input
-            className="input"
-            placeholder="Category ID"
-            value={form.category_id}
-            onChange={(e) => setForm({ ...form, category_id: e.target.value })}
-          />
-
-          <input
-            className="input"
-            placeholder="Brand ID"
-            value={form.brand_id}
-            onChange={(e) => setForm({ ...form, brand_id: e.target.value })}
-          />
-
-          <input
-            className="input"
-            placeholder="Mô tả ngắn"
-            value={form.short_description}
-            onChange={(e) =>
-              setForm({ ...form, short_description: e.target.value })
-            }
-          />
-
-          <button className="btn-primary" type="submit">
-            {isAdmin ? "Lưu sản phẩm" : "Gửi yêu cầu"}
-          </button>
-        </form>
-
-        {msg && <div style={{ marginTop: 10, color: "#087E8B" }}>{msg}</div>}
-        {err && <div style={{ marginTop: 10, color: "#c0392b" }}>{err}</div>}
-      </div>
-
-      <div
-        className="card"
-        tabIndex={0}
-        role="region"
-        aria-label="Bảng dữ liệu có thể cuộn ngang"
-        style={{ padding: 16, overflowX: "auto" }}
-      >
-        <table className="table">
-          <thead>
-            <tr>
-              <th>ID</th>
-              <th>Tên</th>
-              <th>SKU</th>
-              <th>Giá</th>
-              <th>Trạng thái</th>
-              <th></th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {items.map((p) => (
-              <tr key={p.id}>
-                <td>{p.id}</td>
-                <td style={{ fontWeight: 600 }}>{p.name}</td>
-                <td>{p.sku}</td>
-                <td>{money(p.base_price)}</td>
-                <td>
-                  <span
-                    className="badge"
-                    style={{ background: "#eef6ff", color: "#2b6cb0" }}
-                  >
-                    {p.status}
-                  </span>
-                </td>
-                <td>
-                  <button className="btn-outline" onClick={() => remove(p.id)}>
-                    Xóa/Ngừng bán
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    </div>
+        <div className="ak-tools">
+          <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên sản phẩm, SKU…" />
+          <Choice label="Danh mục" icon={filterIcon} value={params.get("category") || ""} onChange={(category) => filter({ category })} options={[["", "Tất cả danh mục"], ...categories.map((c): [string, string] => [c.slug, c.name])]} />
+          <Choice label="Sắp xếp" value={params.get("sort") || "updated"} onChange={(sort) => filter({ sort: sort === "updated" ? "" : sort })} options={[["updated", "Mới cập nhật"], ["name", "Tên A–Z"], ["price_asc", "Giá thấp đến cao"], ["price_desc", "Giá cao đến thấp"]]} />
+        </div>
+        <ListState list={list} unit="sản phẩm" empty="Chưa có sản phẩm nào.">
+          <div className="ak-scroll" tabIndex={0} role="region" aria-label="Bảng sản phẩm, cuộn ngang được">
+            <table className="ak-table">
+              <thead><tr><th>Sản phẩm / Mã SKU</th><th>Danh mục</th><th>Giá</th><th>Tồn khả dụng</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <tbody>
+                {result?.data.map((product) => {
+                  const stock = stockOf(product);
+                  return (
+                    <tr key={product.id}>
+                      <td><span className="ak-item"><Thumb product={product} /><span><strong>{product.name}</strong><small>{product.sku}</small></span></span></td>
+                      <td>{product.category?.name}</td>
+                      <td><strong>{money(Number(product.base_price))}</strong></td>
+                      <td className={stock.low ? "is-low" : undefined}>{stock.sellable}{stock.low > 0 && <small>{stock.low} phân loại sắp hết</small>}</td>
+                      <td>
+                        <Tag tone={TONES[product.status] ?? "grey"}>{PRODUCT_STATUS[product.status] ?? product.status}</Tag>
+                        {product.has_pending_request && <small><Link to={`/admin/approvals?q=${encodeURIComponent(product.sku)}`}>Có yêu cầu chờ duyệt</Link></small>}
+                      </td>
+                      <td><button type="button" className="ak-button is-small" aria-label={`Chỉnh sửa ${product.name}`} onClick={() => setEditing(product)}>Chỉnh sửa</button></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </ListState>
+      </section>
+      {editing && <ProductDialog product={editing === "new" ? null : editing} {...{ categories, brands, isAdmin }} onClose={() => setEditing(null)} onSaved={saved} />}
+    </AdminPage>
   );
 }

@@ -15,9 +15,17 @@ export function ModernProducts() {
     [lastPage, setLastPage] = useState(1),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
-    [reload, setReload] = useState(0);
+    [reload, setReload] = useState(0),
+    [brands, setBrands] = useState<{ slug: string; name: string }[]>([]);
 
   const query = params.toString();
+
+  useEffect(() => {
+    api
+      .get("/brands")
+      .then((r) => setBrands(r.data.data))
+      .catch(() => {}); // The list still works without the brand filter.
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -97,9 +105,9 @@ export function ModernProducts() {
               onChange={(e) => change("brand", e.target.value)}
             >
               <option value="">Tất cả thương hiệu</option>
-              {["Yonex", "Victor", "Li-Ning", "Mizuno"].map((b) => (
-                <option key={b} value={b.toLowerCase()}>
-                  {b}
+              {brands.map((b) => (
+                <option key={b.slug} value={b.slug}>
+                  {b.name}
                 </option>
               ))}
             </select>
