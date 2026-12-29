@@ -1,0 +1,148 @@
+.m03 {
+  color: #102a43;
+  min-width: 0;
+  max-width: 100%;
+}
+.m03 h1 {
+  margin: 0 0 18px;
+}
+.m03 h2 {
+  font-size: 20px;
+  margin: 0;
+}
+.m03-box {
+  padding: 20px;
+  overflow: auto;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.m03-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+.m03-bar .input {
+  flex: 1 1 165px;
+  width: auto;
+  min-width: 0;
+}
+.m03-grid {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+}
+.m03 fieldset {
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.m03 section {
+  border-left: 3px solid #b1dfe1;
+  background: #f4f9fb;
+  padding: 14px;
+  margin: 12px 0;
+}
+.m03 label {
+  display: block;
+  font-weight: 600;
+  font-size: 14px;
+  margin: 8px 0;
+}
+.m03 label .input {
+  display: block;
+  margin-top: 6px;
+  width: 100%;
+  font-weight: 400;
+}
+.m03 textarea.input {
+  height: auto;
+}
+.m03 button {
+  cursor: pointer;
+  white-space: nowrap;
+}
+.m03 button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+.m03 small {
+  display: block;
+  margin-top: 5px;
+  color: #526d82;
+}
+.m03 img {
+  width: 110px;
+  height: 95px;
+  object-fit: contain;
+}
+.m03-state {
+  display: inline-block;
+  white-space: nowrap;
+  border-radius: 18px;
+  padding: 5px 10px;
+  font-size: 13px;
+  color: #486581;
+  background: #eaf1f6;
+}
+.m03-state.approved,
+.m03 [role="status"] {
+  color: #075f54;
+  background: #dcf6ef;
+}
+.m03-state.rejected,
+.m03 [role="alert"] {
+  color: #942919;
+  background: #fff0ed;
+}
+.m03 [role] {
+  padding: 10px;
+  border-radius: 8px;
+}
+.m03-state.pending,
+.m03 .m03-diff > * {
+  background: #fff4cf;
+  color: #775000;
+}
+.m03-compare {
+  overflow: auto;
+  margin: 14px 0;
+}
+.m03-compare .table {
+  table-layout: fixed;
+  min-width: 0;
+  width: 100%;
+}
+.m03-compare .table :is(th, td) {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+.m03-box > .table {
+  min-width: 760px;
+}
+.m03-box > .table td {
+  max-width: 245px;
+  white-space: normal;
+}
+@media (max-width: 650px) {
+  .m03-box {
+    padding: 12px;
+  }
+  .m03 h1 {
+    font-size: 23px;
+  }
+  .m03-compare .table :is(th, td) {
+    font-size: 12px;
+    padding: 7px 4px;
+  }
+  .m03 img {
+    max-width: 100%;
+  }
+  .m03-bar .input {
+    flex-basis: 100%;
+    width: 100%;
+  }
+}
