@@ -7,9 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 
 class CartItem extends Model
 {
-    protected $fillable = ['cart_id', 'variant_id', 'quantity', 'unit_price', 'service_key', 'stringing'];
+    protected $fillable = ['cart_id', 'variant_id', 'quantity', 'unit_price'];
 
-    protected $casts = ['stringing' => 'array', 'unit_price' => 'decimal:2'];
+    protected $casts = ['unit_price' => 'decimal:2'];
 
     public function cart()
     {

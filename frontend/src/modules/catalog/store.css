@@ -204,11 +204,6 @@
   height: 100%;
   object-fit: contain;
   padding: 15px;
-  /* Shop photos have a white background; this lets the card colour through. */
-  mix-blend-mode: multiply;
-}
-:is(.cs-photo, .rp-photo, .od-thumb, .cc-thumb) > .product-photo {
-  padding: 3px;
 }
 .shop-benefits {
   display: grid;
@@ -746,44 +741,10 @@
     background-position: -200% 0;
   }
 }
-.detail-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
-  gap: 36px;
-  align-items: start;
-}
-.detail-photo {
+.shop .detail-illustration .racket-art {
+  height: 350px;
   width: 100%;
-  max-width: 420px;
-  aspect-ratio: 1;
-  padding: 24px;
-  display: grid;
-  place-items: center;
-  background: #fff;
-  border: 1px solid #d7dde3;
-  border-radius: 14px;
-  overflow: hidden;
-}
-.detail-photo > :is(img, .racket-art) {
-  display: block;
-  width: 100%;
-  height: 100%;
-  min-height: 0;
-  object-fit: contain;
-}
-.detail-photo > .product-photo {
-  padding: 0;
-}
-@media (max-width: 760px) {
-  .detail-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 24px;
-  }
-  .detail-photo {
-    max-width: 340px;
-    margin-inline: auto;
-    padding: 18px;
-  }
+  max-width: 340px;
 }
 @media (min-width: 1450px) {
   .hero-panel {
@@ -1300,6 +1261,9 @@
   }
   .modern-catalog {
     padding-bottom: 40px;
+  }
+  .shop .detail-illustration .racket-art {
+    height: 290px;
   }
 }
 @media (max-width: 370px) {

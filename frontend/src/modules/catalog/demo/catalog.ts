@@ -33,11 +33,6 @@ const rows: [string, number, number, number][] = [
   ["Li-Ning Windstorm 72", 1990000, 0, 2],
   ["Túi vợt Victor BR League", 890000, 4, 1],
 ];
-/** Photos of the same or a similar product, in the order of the rows above. */
-const photos = [
-  "yonex-astrox-100zz", "victor-thruster-k-220h", "lining-axforce-80", "yonex-nanoflare-play", "yonex-shb-65z3", "mizuno-wave-claw-3",
-  "yonex-as30", "victor-at-7500m-xanh", "yonex-bg65", "yonex-ac102ex", "lining-windstorm-72", "victor-br7603e",
-];
 export const demoProducts: Product[] = rows.map(
   ([name, price, category, brand], i) => ({
     id: i + 1,
@@ -49,7 +44,6 @@ export const demoProducts: Product[] = rows.map(
       .replace(/đ/g, "d")
       .replace(/[^a-z0-9]+/g, "-"),
     sku: `DEMO-${i + 1}`,
-    thumbnail: `/images/products/${photos[i]}.webp`,
     base_price: price,
     category: categories[category],
     brand: brands[brand],
