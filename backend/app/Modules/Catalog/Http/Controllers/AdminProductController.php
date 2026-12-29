@@ -6,8 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\Inventory;
-use App\Modules\ProductApprovals\Models\ProductApprovalHistory;
-use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
+use App\Modules\ProductApprovals\Services\ApprovalFlow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -34,6 +33,9 @@ class AdminProductController extends Controller
 
     public function store(Request $request)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'create');
+        }
         $data = $this->validateData($request);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
@@ -46,14 +48,13 @@ class AdminProductController extends Controller
 
             return response()->json(['data' => $product, 'message' => 'Tạo sản phẩm thành công.'], 201);
         }
-        // employee => approval request
-        $req = $this->makeRequest(null, 'create', $data, $request->user()->id);
-
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu thêm sản phẩm chờ Admin duyệt.'], 202);
     }
 
     public function update(Request $request, $id)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'update', $id);
+        }
         $product = Product::with(['variants.inventory', 'images', 'category', 'brand'])->findOrFail($id);
         $data = $this->validateData($request, true);
         $user = $request->user();
@@ -69,15 +70,13 @@ class AdminProductController extends Controller
 
             return response()->json(['data' => $product, 'message' => 'Cập nhật sản phẩm thành công.']);
         }
-        $old = $product->toArray();
-        $old['variants'] = $product->variants->toArray();
-        $req = $this->makeRequest($product->id, 'update', $data, $request->user()->id, $old);
-
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu cập nhật chờ Admin duyệt.'], 202);
     }
 
     public function destroy(Request $request, $id)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'delete', $id);
+        }
         $product = Product::with('variants.inventory')->findOrFail($id);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
@@ -86,11 +85,16 @@ class AdminProductController extends Controller
 
             return response()->json(['message' => 'Đã ngừng kinh doanh sản phẩm.']);
         }
-        $old = $product->toArray();
-        $old['variants'] = $product->variants->toArray();
-        $req = $this->makeRequest($product->id, 'delete', ['status' => 'inactive'], $request->user()->id, $old);
+    }
 
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu ngừng kinh doanh chờ Admin duyệt.'], 202);
+    private function propose(Request $request, string $type, $id = null)
+    {
+        $row = app(ApprovalFlow::class)->submit($request->user(), [
+            'type' => $type, 'product_id' => $id,
+            'reason' => $request->input('reason'), 'proposed_data' => $request->except('reason'),
+        ]);
+
+        return response()->json(['data' => $row->load(['product', 'submitter:id,name']), 'message' => 'Đã gửi yêu cầu chờ Admin duyệt.'], 202);
     }
 
     private function validateData(Request $request, bool $isUpdate = false): array
@@ -157,16 +161,5 @@ class AdminProductController extends Controller
         if (! empty($keep)) {
             $product->variants()->whereNotIn('id', $keep)->delete();
         }
-    }
-
-    private function makeRequest(?int $productId, string $type, array $proposed, int $userId, ?array $old = null)
-    {
-        $req = ProductApprovalRequest::create([
-            'product_id' => $productId, 'submitted_by' => $userId, 'type' => $type, 'status' => 'pending',
-            'old_data' => $old, 'proposed_data' => $proposed, 'submitted_at' => now(),
-        ]);
-        ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'submitted', 'actor_id' => $userId, 'payload' => $proposed]);
-
-        return $req->load(['product', 'submitter:id,name']);
     }
 }
