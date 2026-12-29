@@ -3,6 +3,7 @@
 namespace App\Modules\Chatbot\Services;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\BadmintonUtilities\Services\Advisor;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
@@ -67,6 +68,16 @@ class ChatbotService
                 'mode' => 'rule-based',
                 'products' => [],
                 'orders' => $context['orders'],
+                'attachments' => $publicAttachments,
+            ];
+        }
+
+        if ($this->aiConfig()['api_key'] === '' && $attachments === [] && str_contains($lower, 'vợt') && preg_match('/nâng cao|tấn công|phòng thủ|tay mạnh|tay yếu/u', $lower)) {
+            return [
+                'reply' => app(Advisor::class)->chat($lower),
+                'mode' => 'rule-based',
+                'products' => $context['products'],
+                'orders' => [],
                 'attachments' => $publicAttachments,
             ];
         }

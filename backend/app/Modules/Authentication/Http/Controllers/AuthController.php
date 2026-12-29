@@ -3,64 +3,46 @@
 namespace App\Modules\Authentication\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Models\Wishlist;
-use App\Modules\Authentication\Models\CustomerProfile;
 use App\Modules\Authentication\Models\PasswordResetOtp;
-use App\Modules\Authentication\Models\SocialAccount;
 use App\Modules\Authentication\Models\User;
-use App\Modules\Email\Mail\OtpMail;
-use App\Modules\UserManagement\Models\Role;
+use App\Modules\Authentication\Rules\StrongPassword;
+use App\Modules\Authentication\Services\AccountValidation;
+use App\Modules\Authentication\Services\UserPayload;
+use App\Modules\Email\Services\EmailService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Laravel\Socialite\Facades\Socialite;
 
 class AuthController extends Controller
 {
-    public function register(Request $request)
-    {
-        $data = $request->validate([
-            'name' => 'required|string|max:120',
-            'email' => 'required|email|unique:users,email',
-            'username' => 'nullable|string|max:60|unique:users,username',
-            'phone' => 'nullable|string|max:20',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
-        $user = User::create([
-            'name' => $data['name'],
-            'email' => $data['email'],
-            'username' => $data['username'] ?? null,
-            'phone' => $data['phone'] ?? null,
-            'password' => Hash::make($data['password']),
-            'status' => 'active',
-            'email_verified_at' => now(),
-        ]);
-        $roleId = Role::where('name', 'CUSTOMER')->value('id');
-        if ($roleId) {
-            $user->roles()->sync([$roleId]);
-        }
-        CustomerProfile::firstOrCreate(['user_id' => $user->id]);
-        Wishlist::firstOrCreate(['user_id' => $user->id]);
-        $token = $user->createToken('api')->plainTextToken;
-
-        return response()->json(['data' => ['token' => $token, 'user' => $this->userPayload($user)]], 201);
-    }
-
     public function login(Request $request)
     {
-        $data = $request->validate(['login' => 'required|string', 'password' => 'required|string']);
-        $user = User::where('email', $data['login'])->orWhere('username', $data['login'])->first();
-        if (! $user || ! $user->password || ! Hash::check($data['password'], $user->password)) {
-            throw ValidationException::withMessages(['login' => ['Thông tin đăng nhập không đúng.']]);
+        $data = AccountValidation::validate($request, ['login' => 'required|string|max:255', 'password' => 'required|string|max:128']);
+        $key = 'auth-login:'.hash('sha256', strtolower(trim($data['login'])).'|'.$request->ip());
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return response()->json(['message' => 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau.'], 429)->header('Retry-After', (string) RateLimiter::availableIn($key));
         }
-        if ($user->status !== 'active') {
-            return response()->json(['message' => 'Tài khoản đã bị khóa.'], 403);
-        }
-        $token = $user->createToken('api')->plainTextToken;
+        $login = trim($data['login']);
+        try {
+            $session = DB::transaction(function () use ($login, $data) {
+                $user = User::where(fn ($q) => $q->whereRaw('LOWER(email) = ?', [strtolower($login)])->orWhere('username', $login))->lockForUpdate()->first();
+                if (! $user || ! $user->password || ! Hash::check($data['password'], $user->password)) {
+                    throw ValidationException::withMessages(['login' => 'Thông tin đăng nhập không đúng.']);
+                }
+                abort_unless($user->status === 'active', 403, 'Tài khoản đã bị khóa.');
 
-        return response()->json(['data' => ['token' => $token, 'user' => $this->userPayload($user)]]);
+                return UserPayload::session($user);
+            });
+        } catch (ValidationException $error) {
+            RateLimiter::hit($key, 300);
+            throw $error;
+        }
+        RateLimiter::clear($key);
+
+        return response()->json(['data' => $session]);
     }
 
     public function logout(Request $request)
@@ -70,132 +52,98 @@ class AuthController extends Controller
         return response()->json(['message' => 'Đăng xuất thành công.']);
     }
 
-    public function me(Request $request)
+    public function logoutAll(Request $request)
     {
-        return response()->json(['data' => $this->userPayload($request->user())]);
+        $request->user()->tokens()->delete();
+
+        return response()->json(['message' => 'Đã đăng xuất tất cả thiết bị.']);
     }
 
-    public function forgotPassword(Request $request)
+    public function me(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email']);
-        $user = User::where('email', $data['email'])->first();
+        abort_unless($request->user()->status === 'active', 403, 'Tài khoản đã bị khóa.');
+
+        return response()->json(['data' => UserPayload::make($request->user())]);
+    }
+
+    public function forgotPassword(Request $request, EmailService $mail)
+    {
+        $data = AccountValidation::validate($request, ['email' => 'required|email|max:255']);
+        $email = strtolower(trim($data['email']));
+        $user = User::whereRaw('LOWER(email) = ?', [$email])->where('status', 'active')->first();
         if ($user) {
-            $last = PasswordResetOtp::where('email', $data['email'])->latest()->first();
-            if ($last && $last->last_sent_at && $last->last_sent_at->gt(now()->subSeconds(60))) {
-                return response()->json(['message' => 'Vui lòng đợi trước khi gửi lại OTP.'], 429);
-            }
-            $otp = (string) random_int(100000, 999999);
-            PasswordResetOtp::create([
-                'user_id' => $user->id, 'email' => $data['email'], 'otp_hash' => Hash::make($otp),
-                'expires_at' => now()->addMinutes(10), 'attempts' => 0, 'max_attempts' => 5, 'last_sent_at' => now(),
-            ]);
-            try {
-                Mail::to($data['email'])->send(new OtpMail($otp, $user->name));
-            } catch (\Throwable $e) { /* mailer may be unconfigured locally */
-            }
+            DB::transaction(function () use ($user, $mail) {
+                $user = User::lockForUpdate()->findOrFail($user->id);
+                $last = PasswordResetOtp::where('user_id', $user->id)->latest('id')->first();
+                // Uniform response for unknown addresses and cooldown; no account enumeration.
+                if ($last?->last_sent_at?->gt(now()->subMinute())) {
+                    return;
+                }
+                PasswordResetOtp::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now()]);
+                $otp = (string) random_int(100000, 999999);
+                $record = PasswordResetOtp::create(['user_id' => $user->id, 'email' => $user->email, 'otp_hash' => Hash::make($otp),
+                    'expires_at' => now()->addSeconds(60), 'attempts' => 0, 'max_attempts' => 5, 'last_sent_at' => now()]);
+                $mail->otp($record, $otp, $user->name);
+            });
         }
 
-        return response()->json(['message' => 'Nếu email tồn tại, OTP đã được gửi.']);
+        return response()->json(['message' => 'Nếu email hợp lệ, hướng dẫn đặt lại mật khẩu sẽ được gửi.']);
     }
 
     public function verifyOtp(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email', 'otp' => 'required|string']);
-        $rec = PasswordResetOtp::where('email', $data['email'])->whereNull('used_at')->latest()->first();
-        if (! $rec || $rec->expires_at->isPast()) {
-            return response()->json(['message' => 'OTP không hợp lệ hoặc đã hết hạn.'], 422);
-        }
-        if ($rec->attempts >= $rec->max_attempts) {
-            return response()->json(['message' => 'Bạn đã nhập sai quá số lần cho phép.'], 429);
-        }
-        if (! Hash::check($data['otp'], $rec->otp_hash)) {
-            $rec->increment('attempts');
+        $data = AccountValidation::validate($request, ['email' => 'required|email', 'otp' => 'required|digits:6']);
 
-            return response()->json(['message' => 'OTP không đúng.'], 422);
-        }
-        $resetToken = Str::random(64);
-        $rec->update(['otp_hash' => Hash::make($resetToken), 'expires_at' => now()->addMinutes(15), 'attempts' => 0]);
+        return DB::transaction(function () use ($data) {
+            $record = $this->challenge($data['email']);
+            if (! $record || $record->verified_at || $record->expires_at->lte(now())) {
+                return $this->invalidReset();
+            }
+            if ($record->attempts >= $record->max_attempts) {
+                return response()->json(['message' => 'Đã vượt số lần thử. Hãy yêu cầu mã mới.'], 429);
+            }
+            if (! Hash::check($data['otp'], $record->otp_hash)) {
+                $record->increment('attempts');
 
-        return response()->json(['data' => ['reset_token' => $resetToken, 'message' => 'OTP hợp lệ.']]);
+                return $this->invalidReset();
+            }
+            $token = Str::random(64);
+            $record->update(['verified_at' => now(), 'reset_token_hash' => Hash::make($token), 'expires_at' => now()->addMinutes(15)]);
+
+            return response()->json(['data' => ['reset_token' => $token, 'message' => 'OTP hợp lệ.']]);
+        });
     }
 
     public function resetPassword(Request $request)
     {
-        $data = $request->validate(['email' => 'required|email', 'reset_token' => 'required|string', 'password' => 'required|string|min:8|confirmed']);
-        $rec = PasswordResetOtp::where('email', $data['email'])->whereNull('used_at')->latest()->first();
-        if (! $rec || $rec->expires_at->isPast() || ! Hash::check($data['reset_token'], $rec->otp_hash)) {
-            return response()->json(['message' => 'Phiên đặt lại mật khẩu không hợp lệ.'], 422);
-        }
-        $user = User::where('email', $data['email'])->first();
-        if (! $user) {
-            return response()->json(['message' => 'Không tìm thấy tài khoản.'], 404);
-        }
-        $user->update(['password' => Hash::make($data['password'])]);
-        $rec->update(['used_at' => now()]);
-        $user->tokens()->delete();
+        $data = AccountValidation::validate($request, ['email' => 'required|email', 'reset_token' => 'required|string|size:64', 'password' => ['required', 'string', 'max:128', new StrongPassword, 'confirmed'], 'password_confirmation' => 'required|string|max:128']);
 
-        return response()->json(['message' => 'Đổi mật khẩu thành công.']);
-    }
-
-    public function socialRedirect(string $provider)
-    {
-        abort_unless(in_array($provider, ['google', 'facebook']), 404);
-        $driver = Socialite::driver($provider)->stateless();
-        if ($provider === 'google') {
-            $driver = $driver->with(['prompt' => 'select_account']);
-        }
-
-        return $driver->redirect();
-    }
-
-    public function socialCallback(string $provider)
-    {
-        abort_unless(in_array($provider, ['google', 'facebook']), 404);
-        try {
-            $social = Socialite::driver($provider)->stateless()->user();
-        } catch (\Throwable $e) {
-            return redirect(config('app.frontend_url').'/login?error=social_failed');
-        }
-        $email = $social->getEmail();
-        $account = SocialAccount::where('provider', $provider)->where('provider_user_id', $social->getId())->first();
-        $user = $account?->user;
-        if (! $user && $email) {
-            $user = User::where('email', $email)->first();
-        }
-        if (! $user) {
-            $user = User::create([
-                'name' => $social->getName() ?: ($social->getNickname() ?: 'User'),
-                'email' => $email ?: ($provider.'_'.$social->getId().'@example.local'),
-                'password' => null, 'status' => 'active', 'email_verified_at' => now(),
-                'avatar' => $social->getAvatar(),
-            ]);
-            $roleId = Role::where('name', 'CUSTOMER')->value('id');
-            if ($roleId) {
-                $user->roles()->sync([$roleId]);
+        return DB::transaction(function () use ($data) {
+            $record = $this->challenge($data['email']);
+            if (! $record || ! $record->verified_at || $record->expires_at->lte(now()) || ! Hash::check($data['reset_token'], $record->reset_token_hash ?? '')) {
+                return $this->invalidReset();
             }
-            CustomerProfile::firstOrCreate(['user_id' => $user->id]);
-            Wishlist::firstOrCreate(['user_id' => $user->id]);
-        }
-        if ($user->status !== 'active') {
-            return redirect(config('app.frontend_url').'/login?error=locked');
-        }
-        SocialAccount::updateOrCreate(
-            ['provider' => $provider, 'provider_user_id' => $social->getId()],
-            ['user_id' => $user->id, 'provider_email' => $email]
-        );
-        $token = $user->createToken('api')->plainTextToken;
+            $user = User::lockForUpdate()->find($record->user_id);
+            if (! $user || $user->status !== 'active') {
+                return $this->invalidReset();
+            }
+            $user->update(['password' => $data['password']]);
+            $user->tokens()->delete();
+            PasswordResetOtp::where('user_id', $user->id)->whereNull('used_at')->update(['used_at' => now(), 'reset_token_hash' => null]);
 
-        return redirect(config('app.frontend_url').'/auth/callback?token='.$token);
+            return response()->json(['message' => 'Đổi mật khẩu thành công. Hãy đăng nhập lại.']);
+        });
     }
 
-    private function userPayload(User $user): array
+    private function challenge(string $email): ?PasswordResetOtp
     {
-        $user->loadMissing('roles:id,name,display_name');
+        User::whereRaw('LOWER(email) = ?', [strtolower($email)])->lockForUpdate()->first();
 
-        return [
-            'id' => $user->id, 'name' => $user->name, 'email' => $user->email, 'username' => $user->username,
-            'phone' => $user->phone, 'avatar' => $user->avatar, 'status' => $user->status,
-            'roles' => $user->roles->pluck('name')->values(),
-        ];
+        return PasswordResetOtp::whereRaw('LOWER(email) = ?', [strtolower($email)])->whereNull('used_at')->latest('id')->lockForUpdate()->first();
+    }
+
+    private function invalidReset()
+    {
+        return response()->json(['message' => 'Mã xác thực hoặc phiên đặt lại không hợp lệ, đã dùng hoặc hết hạn.'], 422);
     }
 }

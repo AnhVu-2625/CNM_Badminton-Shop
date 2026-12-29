@@ -1,222 +1,195 @@
-import { useEffect, useState } from "react";
-import { api } from "../../../services/api";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
-function Stat({
-  label,
-  value,
-  accent,
-}: {
-  label: string;
-  value: any;
-  accent?: string;
-}) {
-  return (
-    <div className="card" style={{ padding: 18 }}>
-      <div style={{ color: "#627d98", fontSize: 13, fontWeight: 700 }}>
-        {label}
-      </div>
+import { toProblem } from "../../cart-checkout/services/cartApi";
+import "../../orders/orders.css";
+import { queueLink } from "../../orders/services/orderLogic";
+import moneyIcon from "../assets/dash-money.svg";
+import pendingIcon from "../assets/dash-pending.svg";
+import plusIcon from "../assets/dash-plus.svg";
+import queueIcon from "../assets/dash-queue.svg";
+import searchIcon from "../assets/dash-search.svg";
+import warningIcon from "../assets/dash-warning.svg";
+import { ActivityFeed } from "../components/ActivityFeed";
+import { DeliveryStation } from "../components/DeliveryStation";
+import { LowStock } from "../components/LowStock";
+import { OrderQueue } from "../components/OrderQueue";
+import { ApprovalList, TopProducts } from "../components/ReportParts";
+import { SalesChart } from "../components/SalesChart";
+import "../reports.css";
+import "../dashboard.css";
+import { fetchDashboard, type AdminStats, type StaffStats } from "../services/reportApi";
+import { change, shortMoney, signedPercent } from "../services/reportLogic";
 
-      <div
-        style={{
-          fontSize: 28,
-          fontWeight: 800,
-          color: accent || "#102A43",
-          marginTop: 6,
-        }}
-      >
-        {value}
-      </div>
+const REFRESH = 60_000;
+
+export function AdminDashboard() {
+  const [stats, setStats] = useState<AdminStats | StaffStats | null>(null);
+  const [version, setVersion] = useState(0);
+  const [problem, setProblem] = useState("");
+  const load = useCallback(() => {
+    fetchDashboard()
+      .then((next) => { setStats(next); setProblem(""); })
+      .catch((e) => setProblem(toProblem(e).message));
+    setVersion((n) => n + 1);
+  }, []);
+  useEffect(() => {
+    load();
+    const timer = setInterval(() => { if (!document.hidden) load(); }, REFRESH);
+    // Orders arrive while the tab is in the background: refresh when the reader comes back.
+    window.addEventListener("focus", load);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener("focus", load);
+    };
+  }, [load]);
+
+  const orders = stats?.orders;
+  return (
+    <div className="rp-page rp-hub rp-ops">
+      <header className="rp-top-bar">
+        <div>
+          <h1>Điều hành cửa hàng</h1>
+          {orders && <span className="rp-live">{orders.delivery.moving} đơn đang giao</span>}
+        </div>
+        <div>
+          {orders && <OrderSearch />}
+          {stats?.can_sell && <Link className="rp-download" to="/admin/counter"><img src={plusIcon} alt="" />Tạo đơn tại quầy</Link>}
+        </div>
+      </header>
+      {problem && <p className="rp-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>}
+      {!stats && !problem && <p role="status">Đang tải số liệu…</p>}
+      {stats && (
+        <>
+          <Cards stats={stats} />
+          <Attention stats={stats} />
+          {orders && (
+            <div className="rp-row is-wide-first">
+              <OrderQueue version={version} onChanged={load} />
+              <DeliveryStation delivery={orders.delivery} />
+            </div>
+          )}
+          <div className="rp-row is-even">
+            {stats.low_stock && <LowStock stock={stats.low_stock} />}
+            {(orders || stats.low_stock) && <ActivityFeed entries={stats.activity} />}
+          </div>
+          {stats.role === "admin" ? <Month stats={stats} /> : <OwnRequests stats={stats} />}
+        </>
+      )}
     </div>
   );
 }
 
-export function AdminDashboard() {
-  const [d, setD] = useState<any>(null);
-
-  useEffect(() => {
-    api
-      .get("/admin/dashboard/stats")
-      .then((r) => setD(r.data.data))
-      .catch(() => {});
-  }, []);
-
-  if (!d)
-    return (
-      <div className="card" style={{ padding: 20 }}>
-        Đang tải dashboard...
-      </div>
-    );
-
-  const max = Math.max(
-    1,
-    ...(d.revenueByDay || []).map((x: any) => Number(x.revenue)),
-  );
-
+function OrderSearch() {
+  const navigate = useNavigate();
+  const [text, setText] = useState("");
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) navigate(`/admin/orders?${new URLSearchParams({ q: text.trim() })}`);
+  };
   return (
-    <div>
-      <h1 style={{ margin: "0 0 16px", color: "#102A43" }}>Dashboard</h1>
+    <form className="rp-search" role="search" onSubmit={submit}>
+      <img src={searchIcon} alt="" />
+      <input type="search" aria-label="Tìm mã đơn, tên khách hoặc số điện thoại" placeholder="Tìm mã đơn, tên khách..." value={text} onChange={(e) => setText(e.target.value)} />
+    </form>
+  );
+}
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(180px,1fr))",
-          gap: 14,
-        }}
-      >
-        <Stat label="Doanh thu" value={money(d.revenue)} accent="#087E8B" />
+function Card({ label, icon, value, to, children }: { label: string; icon: string; value: string; to: string; children?: ReactNode }) {
+  return (
+    <Link className="rp-stat" to={to}>
+      <p>{label}<img src={icon} alt="" /></p>
+      <p><strong>{value}</strong>{children}</p>
+    </Link>
+  );
+}
 
-        <Stat label="Tổng đơn hàng" value={d.totalOrders} />
-
-        <Stat label="Đơn chờ xử lý" value={d.pendingOrders} accent="#d97706" />
-
-        <Stat label="Sản phẩm" value={d.totalProducts} />
-
-        <Stat label="Sắp hết hàng" value={d.lowStock} accent="#c0392b" />
-
-        <Stat label="Khách hàng" value={d.totalCustomers} />
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))",
-          gap: 16,
-          marginTop: 16,
-        }}
-      >
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 12 }}>
-            Doanh thu theo ngày
-          </div>
-
-          <div
-            style={{ display: "flex", alignItems: "end", gap: 8, height: 180 }}
-          >
-            {(d.revenueByDay || []).slice(-10).map((x: any) => (
-              <div key={x.day} style={{ flex: 1, textAlign: "center" }}>
-                <div
-                  style={{
-                    height: Math.max(6, (Number(x.revenue) / max) * 140),
-                    background: "linear-gradient(180deg,#0aa2b1,#087E8B)",
-                    borderRadius: 8,
-                  }}
-                ></div>
-
-                <div style={{ fontSize: 10, color: "#627d98", marginTop: 6 }}>
-                  {String(x.day).slice(5)}
-                </div>
-              </div>
-            ))}
-
-            {(!d.revenueByDay || d.revenueByDay.length === 0) && (
-              <div style={{ color: "#627d98" }}>Chưa có dữ liệu.</div>
-            )}
-          </div>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 12 }}>
-            Sản phẩm bán chạy
-          </div>
-
-          {(d.topProducts || []).map((p: any) => (
-            <div
-              key={p.product_name}
-              style={{
-                display: "flex",
-                justifyContent: "space-between",
-                padding: "10px 0",
-                borderBottom: "1px solid #eef2f6",
-              }}
-            >
-              <span>{p.product_name}</span>
-              <b>{p.qty}</b>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(320px,1fr))",
-          gap: 16,
-          marginTop: 16,
-        }}
-      >
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 10 }}>
-            Đơn hàng gần đây
-          </div>
-
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Mã</th>
-                <th>Khách</th>
-                <th>Tổng</th>
-                <th>TT</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(d.recentOrders || []).map((o: any) => (
-                <tr key={o.id}>
-                  <td>{o.code}</td>
-                  <td>{o.customer_name}</td>
-                  <td>{money(o.total)}</td>
-                  <td>
-                    <span
-                      className="badge"
-                      style={{ background: "#eef6ff", color: "#2b6cb0" }}
-                    >
-                      {o.status}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="card" style={{ padding: 18 }}>
-          <div style={{ fontWeight: 800, color: "#102A43", marginBottom: 10 }}>
-            Yêu cầu sản phẩm chờ duyệt
-          </div>
-
-          {(d.pendingApprovals || []).map((a: any) => (
-            <div
-              key={a.id}
-              style={{
-                padding: "10px 0",
-                borderBottom: "1px solid #eef2f6",
-                display: "flex",
-                justifyContent: "space-between",
-                gap: 10,
-              }}
-            >
-              <div>
-                <div style={{ fontWeight: 600 }}>
-                  {a.product?.name || a.proposed_data?.name || "Sản phẩm mới"}
-                </div>
-                <div style={{ fontSize: 12, color: "#627d98" }}>
-                  {a.type} · {a.submitter?.name}
-                </div>
-              </div>
-
-              <span
-                className="badge"
-                style={{ background: "#fff7e6", color: "#b7791f" }}
-              >
-                {a.status}
-              </span>
-            </div>
-          ))}
-
-          {(!d.pendingApprovals || d.pendingApprovals.length === 0) && (
-            <div style={{ color: "#627d98" }}>Không có yêu cầu chờ duyệt.</div>
-          )}
-        </div>
-      </div>
+function Cards({ stats }: { stats: AdminStats | StaffStats }) {
+  const { orders, low_stock } = stats;
+  const growth = stats.role === "admin" ? change(stats.today.revenue, stats.yesterday.revenue) : null;
+  return (
+    <div className="rp-stats">
+      {orders && (
+        <>
+          <Card label="Đơn chờ duyệt" icon={pendingIcon} value={`${orders.new} đơn`} to={queueLink("to_confirm")}>
+            {orders.awaiting_transfer > 0 && <mark className="is-amber">{orders.awaiting_transfer} chờ tiền</mark>}
+          </Card>
+          <Card label="Đơn chờ gửi hàng" icon={queueIcon} value={`${orders.delivery.waiting} đơn`} to="/admin/orders?status=confirmed">
+            <mark className="is-sky">{orders.delivery.moving} đang giao</mark>
+          </Card>
+        </>
+      )}
+      {stats.role === "admin" ? (
+        <Card label="Doanh thu hôm nay" icon={moneyIcon} value={stats.today.revenue ? shortMoney(stats.today.revenue) : "0₫"} to="/admin/reports">
+          {growth !== null && <mark className={growth < 0 ? "is-red" : "is-green"} title={`Cả ngày hôm qua: ${money(stats.yesterday.revenue)}`}>{signedPercent(growth)}</mark>}
+        </Card>
+      ) : (
+        stats.orders && <Card label="Việc của tôi" icon={pendingIcon} value={`${stats.orders.mine} đơn`} to={queueLink("my_work")} />
+      )}
+      {low_stock && (
+        <Card label="Cảnh báo tồn kho" icon={warningIcon} value={`${low_stock.count} mã`} to="/admin/inventory">
+          {low_stock.count > 0 && <mark className="is-red">Cần nhập gấp</mark>}
+        </Card>
+      )}
     </div>
+  );
+}
+
+/** Work the cards do not show. Only what is waiting right now appears. */
+function Attention({ stats }: { stats: AdminStats | StaffStats }) {
+  const items = [
+    ...(stats.orders ? [
+      { label: "chuyển khoản chờ xác nhận tiền", count: stats.orders.awaiting_transfer, to: queueLink("awaiting_transfer") },
+      { label: "yêu cầu hủy đơn", count: stats.orders.cancel_requests, to: queueLink("cancel_requests"), urgent: true },
+    ] : []),
+    ...(stats.role === "admin" ? [
+      { label: "đơn hủy cần hoàn tiền", count: stats.orders.needs_refund, to: queueLink("needs_refund"), urgent: true },
+      { label: "đơn chưa ai phụ trách", count: stats.orders.unassigned, to: queueLink("unassigned") },
+      { label: "yêu cầu sản phẩm chờ duyệt", count: stats.approvals.pending, to: "/admin/approvals" },
+    ] : []),
+  ].filter((item) => item.count > 0);
+  if (!items.length) return null;
+  return (
+    <nav className="rp-attention" aria-label="Việc cần chú ý">
+      {items.map((item) => <Link key={item.to} className={item.urgent ? "is-urgent" : undefined} to={item.to}><b>{item.count}</b> {item.label}</Link>)}
+    </nav>
+  );
+}
+
+function Month({ stats: { month, top_products } }: { stats: AdminStats }) {
+  return (
+    <div className="rp-row is-wide-first">
+      <section className="rp-card">
+        <header>
+          <div>
+            <h2>Doanh thu tháng này</h2>
+            <p>{month.revenue.orders} đơn hoàn thành, {month.orders} đơn đặt mới.</p>
+          </div>
+          <Link className="rp-ghost is-filled" to="/admin/reports">Xem báo cáo</Link>
+        </header>
+        <p className="rp-month">{money(month.revenue.total)}</p>
+        <SalesChart series={month.series} />
+      </section>
+      <section className="rp-card">
+        <header><h2>Bán chạy tháng này</h2></header>
+        <TopProducts products={top_products} />
+      </section>
+    </div>
+  );
+}
+
+function OwnRequests({ stats: { orders, low_stock, approvals } }: { stats: StaffStats }) {
+  if (!approvals) return orders || low_stock ? null : <p className="rp-empty">Tài khoản của bạn chưa được cấp quyền làm việc nào. Liên hệ Admin để được phân quyền.</p>;
+  return (
+    <section className="rp-card rp-own">
+      <header>
+        <div>
+          <h2>Kết quả duyệt của tôi</h2>
+          <p>{approvals.pending} chờ duyệt, {approvals.approved} đã duyệt, {approvals.rejected} bị từ chối</p>
+        </div>
+        <Link className="rp-ghost is-filled" to="/admin/approvals">Xem tất cả</Link>
+      </header>
+      <ApprovalList own requests={approvals.list} empty="Bạn chưa gửi yêu cầu sản phẩm nào." />
+    </section>
   );
 }

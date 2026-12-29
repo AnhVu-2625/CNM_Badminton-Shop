@@ -1,21 +1,39 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../services/api";
 import { demoMode } from "../../../services/demo";
+import { beginOAuthState } from "../services/oauthState";
+import { authError } from "../services/errors";
+import { formValidationError, clearFormValidationError } from "../services/validation";
 import { demoHome } from "../demo/session";
+import { AuthScene } from "../components/AuthScene";
 
 import { useAuth } from "../../../shared/auth/AuthProvider";
 export function Login() {
-  const { login } = useAuth();
+  const { login, user } = useAuth();
   const nav = useNavigate();
 
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
-  const [err, setErr] = useState("");
+  const [err, setErr] = useState(
+    new URLSearchParams(window.location.search).has("error")
+      ? "Không thể đăng nhập mạng xã hội. Kiểm tra cấu hình hoặc đăng nhập bằng mật khẩu để liên kết tài khoản."
+      : "",
+  );
+  const [busy, setBusy] = useState(false);
+  const [providers, setProviders] = useState<Record<string, boolean>>({});
+  useEffect(() => {
+    if (!demoMode)
+      api
+        .get("/auth/providers")
+        .then((r) => setProviders(r.data.data))
+        .catch(() => {});
+  }, []);
 
   const submit = async (e: any) => {
     e.preventDefault();
     setErr("");
+    setBusy(true);
     try {
       const r = await api.post("/auth/login", { login: loginId, password });
       login(r.data.data.token, r.data.data.user);
@@ -24,11 +42,15 @@ export function Login() {
         demoMode
           ? demoHome(r.data.data.user)
           : roles.includes("ADMIN") || roles.includes("EMPLOYEE")
-            ? "/admin"
-            : "/",
+            ? roles.includes("ADMIN")
+              ? "/admin/users"
+              : "/employee/customers"
+            : "/account",
       );
     } catch (e: any) {
-      setErr(e?.response?.data?.message || "Đăng nhập thất bại");
+      setErr(authError(e, "Đăng nhập thất bại"));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -41,16 +63,22 @@ export function Login() {
     }
     window.location.href =
       (import.meta.env.VITE_API_URL || "http://localhost:8000/api/v1") +
-      `/auth/${p}/redirect`;
+      `/auth/${p}/redirect?client_state=${encodeURIComponent(beginOAuthState(sessionStorage))}`;
   };
 
   return (
-    <div
-      className="container-page"
-      style={{ padding: "40px 20px", maxWidth: 520 }}
-    >
-      <div className="card" style={{ padding: 28 }}>
-        <h1 style={{ marginTop: 0, color: "#102A43" }}>Đăng nhập</h1>
+    <AuthScene mode="login">
+      <div className="tv1-auth-card tv1-auth-login">
+        <span className="tv1-auth-form-eyebrow">CHÀO MỪNG BẠN TRỞ LẠI</span>
+        <h1>Đăng nhập</h1>
+        {new URLSearchParams(window.location.search).has(
+          "password_changed",
+        ) && <p role="status">Đã đổi mật khẩu. Vui lòng đăng nhập lại.</p>}
+        {user && (
+          <p>
+            <Link to="/account">Mở hồ sơ của tôi</Link>
+          </p>
+        )}
 
         {demoMode && (
           <div
@@ -69,7 +97,7 @@ export function Login() {
 
         <p style={{ color: "#627d98" }}>Quản lý shop hoặc mua sắm nhanh hơn.</p>
 
-        <form onSubmit={submit}>
+        <form onSubmit={submit} onInvalidCapture={(event) => setErr(formValidationError(event))} onInput={clearFormValidationError}>
           <div style={{ marginBottom: 12 }}>
             <label className="label" htmlFor="login-id">
               Email hoặc username
@@ -108,6 +136,7 @@ export function Login() {
             className="btn-primary"
             style={{ width: "100%" }}
             type="submit"
+            disabled={busy}
           >
             Đăng nhập
           </button>
@@ -118,6 +147,12 @@ export function Login() {
             className="btn-outline"
             style={{ flex: 1 }}
             onClick={() => social("google")}
+            disabled={!demoMode && !providers.google}
+            title={
+              providers.google
+                ? "Đăng nhập Google"
+                : "Đăng nhập Google hiện chưa khả dụng"
+            }
           >
             Google
           </button>
@@ -126,6 +161,12 @@ export function Login() {
             className="btn-outline"
             style={{ flex: 1 }}
             onClick={() => social("facebook")}
+            disabled={!demoMode && !providers.facebook}
+            title={
+              providers.facebook
+                ? "Đăng nhập Facebook"
+                : "Đăng nhập Facebook hiện chưa khả dụng"
+            }
           >
             Facebook
           </button>
@@ -142,19 +183,22 @@ export function Login() {
           </Link>
         </div>
 
-        <div
-          style={{
-            marginTop: 14,
-            fontSize: 12,
-            color: "#7b8794",
-            background: "#f8fafc",
-            padding: 10,
-            borderRadius: 8,
-          }}
-        >
-          Tài khoản mẫu: admin / staff / customer. Mật khẩu chung: Password@123
-        </div>
+        {demoMode && (
+          <div
+            style={{
+              marginTop: 14,
+              fontSize: 12,
+              color: "#7b8794",
+              background: "#f8fafc",
+              padding: 10,
+              borderRadius: 8,
+            }}
+          >
+            Tài khoản mẫu: admin / staff / customer. Mật khẩu chung:
+            Password@123
+          </div>
+        )}
       </div>
-    </div>
+    </AuthScene>
   );
 }

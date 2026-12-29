@@ -8,6 +8,10 @@ README giữ phạm vi và phân công ổn định; **chỉ cập nhật tiến
 
 Phạm vi và tải ước lượng chính thức xem [bảng phân công README](README.md#phân-công-cho-5-thành-viên). Rà lại tải hằng tuần theo [quy trình nhóm](docs/TEAM-WORKFLOW.md#cân-tải-và-trách-nhiệm-bàn-giao).
 
+## Rà soát tích hợp 29/12/2026
+
+Bản ghép năm thành viên đã có trên `main` tại `aa6e26b`. Rà soát sau merge: **280/280 test backend, 3.969 assertions; 63/63 test frontend; build đạt; 11/11 bước trình duyệt đạt**. Đã bổ sung luồng M03, giữ dữ liệu khi sửa sản phẩm và xử lý đơn Stripe bỏ dở. [Kết quả, phạm vi và ảnh](docs/verification/flow-review-2026-12-29/README.md). M01/M10/M11 giữ nguyên so với `my` tại `2d73978`. Các ô nghiệm thu dịch vụ thật/PDF chưa được xác nhận vẫn để trống.
+
 ## Viết ở đâu?
 
 | Loại việc | Vị trí trong module được giao |
@@ -39,13 +43,14 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** AuthController.php; Models/User.php, SocialAccount.php; các trang Login.tsx, Register.tsx, ForgotPassword.tsx, AuthCallback.tsx.
 - **Phối hợp:** Mỹ (TV1)/M10: trạng thái khóa và quyền; Mỹ (TV1)/M11: OTP/email; cả nhóm: payload user/token và lỗi 401/403.
 
-- [ ] BE: hoàn thiện đăng ký, đăng nhập username/password, đăng xuất và thu hồi token; validation, băm mật khẩu, giới hạn thử sai.
-- [ ] BE: Google/Facebook OAuth, xử lý callback và liên kết tài khoản; OTP/quên mật khẩu qua dịch vụ M11; hồ sơ và địa chỉ của chính user.
-- [ ] FE: nối API thật cho các trang xác thực; thêm màn hồ sơ/địa chỉ trong pages/; hiển thị lỗi và trạng thái chờ.
-- [ ] Kiểm thử: sai mật khẩu, tài khoản khóa, OTP sai/hết hạn/dùng lại, callback thất bại, sửa địa chỉ người khác bị từ chối.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: đăng ký bắt buộc OTP email (chưa tạo user/token trước mã đúng); đăng nhập username/password, đăng xuất và thu hồi token; validation, băm mật khẩu, giới hạn thử sai.
+- [x] BE: code Google/Facebook OAuth, callback/liên kết tài khoản; OTP/quên mật khẩu qua M11; hồ sơ và địa chỉ riêng. OAuth đã test giả lập.
+- [ ] Dịch vụ ngoài: tạo Google/Meta app và cấu hình, nghiệm thu đăng nhập OAuth thật. Người dùng đã xác nhận Google đăng nhập thật thành công; Facebook vẫn chờ Meta xác minh.
+- [x] FE: nối API thật cho các trang xác thực; thêm màn hồ sơ/địa chỉ trong pages/; hiển thị lỗi và trạng thái chờ.
+- [x] Kiểm thử: sai mật khẩu, tài khoản khóa, OTP sai/hết hạn/dùng lại, callback thất bại, sửa địa chỉ người khác bị từ chối.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** nhánh bàn giao `my` (đã tích hợp vào `main`, giữ nguyên cây module); bộ TV1 **50 tests, 461 assertions** trên PostgreSQL 17; FE **14 tests** và production build đạt. [API/hướng dẫn](docs/features/01-authentication/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/features/01-authentication/docs/VERIFICATION.md).
 
 ### M10 — Quản lý người dùng
 
@@ -57,13 +62,15 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** CustomerController.php; Models/Role.php, Permission.php; pages/PeoplePanel.tsx.
 - **Phối hợp:** Mỹ (TV1)/M01: User thuộc Authentication, thay đổi model này phải được phối hợp; cả nhóm: middleware quyền.
 
-- [ ] BE: CRUD tài khoản theo quyền, tìm kiếm/phân trang, phân vai trò, khóa/mở và kiểm tra quyền server.
-- [ ] BE: khóa hoặc thay quyền phải tác động đến phiên/API; bảo vệ quy tắc tài khoản Admin cuối cùng.
-- [ ] FE: nối API quản lý tài khoản và dialog; phân biệt khách hàng/nhân viên/Admin.
-- [ ] Kiểm thử: tự nâng quyền, truy cập sai vai trò, token tài khoản bị khóa, xóa/khóa Admin cuối cùng.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: CRUD tài khoản theo quyền, tìm kiếm/phân trang, phân vai trò, khóa/mở và kiểm tra quyền server.
+- [x] BE: khóa hoặc thay quyền phải tác động đến phiên/API; bảo vệ quy tắc tài khoản Admin cuối cùng.
+- [x] FE: nối API quản lý tài khoản và dialog; phân biệt khách hàng/nhân viên/Admin.
+- [x] M10 bổ sung: lịch sử mua theo user_id (Admin, chỉ đọc, phân trang, giữ lịch sử xóa mềm); API/UI gán quyền nghiệp vụ nhân viên, migration riêng, thu hồi token và middleware kiểm quyền.
+- [x] Tích hợp nhóm: M06/M07 sử dụng quyền hiệu lực M10 tại lớp xử lý API; đã kiểm thử phân quyền trong bộ tích hợp, không sửa cây module Mỹ.
+- [x] Kiểm thử: tự nâng quyền, truy cập sai vai trò, token tài khoản bị khóa, xóa/khóa Admin cuối cùng.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** [API/quy tắc/file](docs/features/10-user-management/docs/IMPLEMENTATION.md); kiểm thử trình duyệt với API thật: tạo/tìm/khóa user; desktop/mobile. [Ảnh và lệnh test TV1](docs/features/01-authentication/docs/VERIFICATION.md).
 
 ### M11 — Gửi email — Mailtrap
 
@@ -75,13 +82,17 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** Mail/OtpMail.php; Resources/views/; FE hiện có khung module, chỉ tạo UI nếu có nghiệp vụ cần thiết.
 - **Phối hợp:** Mỹ (TV1)/M01: OTP; Huyền (TV3)/M06 và Thu (TV4)/M05: sự kiện đơn/thanh toán; Vũ (TV2)/M14: nhắc cước.
 
-- [ ] BE: template và service gửi OTP/xác nhận đơn/thanh toán theo sự kiện đã chốt; cấu hình Mailtrap trong môi trường local.
-- [ ] BE: gửi sau commit, retry và chống gửi trùng; không ghi OTP/khóa bí mật vào log.
-- [ ] FE: component gửi lại email/trạng thái nếu cần; màn OTP/quên mật khẩu vẫn thuộc M01.
-- [ ] Kiểm thử: mail fake trong test, lỗi gửi không làm mất đơn, retry không nhân đôi; lưu bằng chứng Mailtrap vào docs/.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: template/service OTP, đơn, thanh toán, nhắc cước; M01 đã gọi OTP, hợp đồng bàn giao M05/M06/M14 có trong tài liệu.
+- [x] M11 bổ sung: welcome sau xác minh OTP (đã nối M01); email thay đổi trạng thái đơn có khóa sự kiện chống trùng, template và test riêng; provider tích hợp đã nối sự kiện M06.
+- [ ] Dịch vụ ngoài: preview local đã dùng Gmail SMTP, gửi OTP đăng ký thật thành công và người dùng xác nhận nhận thư (28/12); còn cấu hình/nghiệm thu gửi email trên server.
+- [x] Tích hợp nhóm: đã nối thông báo M06/M05 qua provider chung và M14 qua dịch vụ nhắc cước; luồng liên module đã đạt kiểm thử với Mail fake.
+- [x] BE: gửi sau commit, retry và chống gửi trùng; không ghi OTP/khóa bí mật vào log.
+- [x] FE: component gửi lại email/trạng thái nếu cần; màn OTP/quên mật khẩu vẫn thuộc M01.
+- [x] Kiểm thử: Mail/Queue fake, commit/rollback, retry/dedupe, lỗi SMTP an toàn, OTP hết hạn bị hủy.
+- [ ] Nghiệm thu sau cấu hình: lưu bằng chứng Mailtrap thật và test tích hợp email với đơn/thanh toán của nhóm.
+- [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng:** [service/API/bàn giao](docs/features/11-email/docs/IMPLEMENTATION.md) · [tạo Mailtrap sau](docs/features/11-email/docs/SETUP.md) · [kết quả test và ảnh nhật ký](docs/features/01-authentication/docs/VERIFICATION.md). Gmail local đã có OTP đăng ký sent và người nhận xác nhận; email trên Render chưa nghiệm thu.
 
 ## TV2 — M03, M14
 
@@ -99,13 +110,13 @@ Nhánh gợi ý: `feature/tv2-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** ProductApprovalController.php; pages/ApprovalsPanel.tsx; services/ và components/ của module.
 - **Phối hợp:** Quốc (TV5)/M02: hợp đồng cập nhật sản phẩm; Thu (TV4)/M07: duyệt sản phẩm không tự sinh tồn.
 
-- [ ] BE: nhân viên tạo yêu cầu thêm/sửa/ẩn sản phẩm; lưu nội dung trước/sau, lý do và lịch sử.
-- [ ] BE: Admin duyệt/từ chối trong transaction; chỉ áp dụng yêu cầu đang chờ và áp dụng đúng một lần.
-- [ ] FE: nối API danh sách, gửi yêu cầu, xem khác biệt và dialog duyệt; nhân viên chỉ xem phạm vi được phép.
-- [ ] Kiểm thử: nhân viên tự duyệt bị chặn, duyệt lặp không cập nhật lần nữa, từ chối không đổi catalog và không tăng tồn.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: nhân viên tạo yêu cầu thêm/sửa/ẩn sản phẩm; lưu nội dung trước/sau, lý do và lịch sử.
+- [x] BE: Admin duyệt/từ chối trong transaction; chỉ áp dụng yêu cầu đang chờ và áp dụng đúng một lần.
+- [x] FE: nối API danh sách, gửi yêu cầu, xem khác biệt và dialog duyệt; nhân viên chỉ xem phạm vi được phép.
+- [x] Kiểm thử: nhân viên tự duyệt bị chặn, duyệt lặp không cập nhật lần nữa, từ chối không đổi catalog và không tăng tồn.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành code:** 12 ca M03 trong bộ 280 ca PostgreSQL; trình duyệt tạo/duyệt và chặn từ chối thiếu lý do. [Hợp đồng và quy tắc](docs/features/03-product-approvals/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/verification/flow-review-2026-12-29/README.md). Chưa xuất báo cáo PDF.
 
 ### M14 — Tư vấn và tiện ích cầu lông
 
@@ -143,13 +154,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** CartController.php, CheckoutController.php; pages/ và demo/ của cart-checkout.
 - **Phối hợp:** Mỹ (TV1)/M01: gộp giỏ/địa chỉ; Huyền (TV3)/M06 và Thu (TV4)/M08: đơn/mã; Thu (TV4)/M05/M07: thanh toán/tồn.
 
-- [ ] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
-- [ ] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
-- [ ] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
-- [ ] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
+- [x] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
+- [x] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
+- [x] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 33 test BE, 8 test FE, 27 bước trình duyệt đạt · [Kết quả test và ảnh](docs/features/04-cart-checkout/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/04-cart-checkout/docs/API.md). Stripe chờ M05, email chờ M11.
 
 ### M06 — Đơn hàng
 
@@ -161,13 +172,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** OrderController.php; Models/Order.php, OrderItem.php, Shipment.php; pages/MyOrders.tsx, OrdersPanel.tsx.
 - **Phối hợp:** Thu (TV4)/M05/M07 và Huyền (TV3)/M13: tiền/tồn/báo cáo; Mỹ (TV1)/M11: thông báo; Vũ (TV2)/M14: dòng đơn căng cước.
 
-- [ ] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
-- [ ] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
-- [ ] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
-- [ ] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
+- [x] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
+- [x] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
+- [x] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 25 test BE, 6 test FE, 21 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/06-orders/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/06-orders/docs/API.md). Hoàn tiền chờ M05, email chờ M11, căng cước chờ M14.
 
 ### M13 — Thống kê và báo cáo
 
@@ -179,13 +190,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** DashboardController.php; pages/DashboardPanel.tsx, ReportsPanel.tsx; components/ của reports.
 - **Phối hợp:** Huyền (TV3)/M06 và Thu (TV4)/M05/M07: nguồn dữ liệu và cách tính; Mỹ (TV1)/M10: quyền báo cáo.
 
-- [ ] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
-- [ ] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
-- [ ] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
-- [ ] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
+- [x] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
+- [x] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
+- [x] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 19 test BE, 8 test FE, trình duyệt đủ 4 actor đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/13-reports/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/13-reports/docs/API.md). Hoàn tiền một phần chờ M05, mục menu "Báo cáo" chờ PR tích hợp layout.
 
 ## TV4 — M05, M07, M08
 

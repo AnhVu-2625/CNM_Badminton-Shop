@@ -1,262 +1,130 @@
-import {
-  Boxes,
-  CheckSquare,
-  LayoutDashboard,
-  Menu,
-  MessageSquareQuote,
-  Package,
-  ShoppingCart,
-} from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { api } from "../../services/api";
+import approvalsIcon from "../admin/icons/approvals.svg";
+import logoIcon from "../admin/icons/logo.svg";
+import ordersIcon from "../admin/icons/orders.svg";
+import overviewIcon from "../admin/icons/overview.svg";
+import productsIcon from "../admin/icons/products.svg";
+import reportsIcon from "../admin/icons/reports.svg";
+import stockIcon from "../admin/icons/stock.svg";
+import storefrontIcon from "../admin/icons/storefront.svg";
+import { useAuth } from "../auth/AuthProvider";
 import "../styles/admin.css";
 
-import { useAuth } from "../auth/AuthProvider";
+const ITEMS = [
+  { to: "/admin/reviews", label: "Đánh giá", icon: approvalsIcon, adminOnly: true },
+  { to: "/employee/customers", label: "Khách hàng", icon: overviewIcon, employeeOnly: true },
+  { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon },
+  { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon },
+  { to: "/admin/users", label: "Tài khoản", icon: overviewIcon, adminOnly: true },
+  { to: "/admin/emails", label: "Email", icon: overviewIcon, adminOnly: true },
+  { to: "/admin/utilities", label: "Tiện ích cầu lông", icon: productsIcon, adminOnly: true },
+  { to: "/admin", label: "Tổng quan", icon: overviewIcon },
+  { to: "/admin/orders", label: "Đơn hàng", icon: ordersIcon },
+  { to: "/admin/products", label: "Sản phẩm", icon: productsIcon },
+  { to: "/admin/approvals", label: "Duyệt sản phẩm", icon: approvalsIcon },
+  { to: "/admin/inventory", label: "Tồn kho", icon: stockIcon },
+  { to: "/admin/reports", label: "Thống kê", icon: reportsIcon, adminOnly: true },
+];
+
+/** Work waiting for the user. An employee without a permission simply gets no badge. */
+function useWaiting(path: string) {
+  const [waiting, setWaiting] = useState<Record<string, number>>({});
+  useEffect(() => {
+    let current = true;
+    const read = (item: string, url: string, name: string) =>
+      api.get<{ summary?: Record<string, number> }>(`${url}?per_page=1`)
+        .then(({ data }) => { if (current) setWaiting((now) => ({ ...now, [item]: data.summary?.[name] ?? 0 })); })
+        .catch(() => undefined);
+    void read("/admin/orders", "/admin/orders", "to_confirm");
+    void read("/admin/approvals", "/admin/product-approvals", "pending");
+    return () => { current = false; };
+  }, [path]);
+  return waiting;
+}
+
 export function AdminLayout({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
-  const [open, setOpen] = useState(true);
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const location = useLocation();
+  const { pathname } = useLocation();
+  const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
-  const showLabels = open || mobileOpen;
+  const waiting = useWaiting(pathname);
+  const isAdmin = !!user?.roles.includes("ADMIN");
+  const items = ITEMS.filter((item) => (isAdmin || !item.adminOnly) && (!item.employeeOnly || !isAdmin));
+
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1000px)");
-    const resize = () => {
-      if (!media.matches) setMobileOpen(false);
-    };
+    const resize = () => { if (!media.matches) setOpen(false); };
     media.addEventListener("change", resize);
     return () => media.removeEventListener("change", resize);
   }, []);
+  useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
-    setMobileOpen(false);
-  }, [location.pathname]);
-  useEffect(() => {
-    if (!mobileOpen) return;
+    if (!open) return;
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const focusFrame = requestAnimationFrame(() => {
-      sidebar.current?.querySelector<HTMLButtonElement>("button")?.focus();
-    });
-    const escape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false);
-    };
+    const button = menuButton.current;
+    const focusFrame = requestAnimationFrame(() => sidebar.current?.querySelector<HTMLButtonElement>("button")?.focus());
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
     document.addEventListener("keydown", escape);
     return () => {
       cancelAnimationFrame(focusFrame);
       document.removeEventListener("keydown", escape);
       document.body.style.overflow = previousOverflow;
-      menuButton.current?.focus();
+      button?.focus();
     };
-  }, [mobileOpen]);
+  }, [open]);
 
-  const isAdmin = user?.roles.includes("ADMIN");
-
-  const items = [
-    { to: "/admin", label: "Dashboard", icon: <LayoutDashboard size={18} /> },
-
-    { to: "/admin/products", label: "Sản phẩm", icon: <Package size={18} /> },
-
-    {
-      to: "/admin/approvals",
-      label: "Duyệt sản phẩm",
-      icon: <CheckSquare size={18} />,
-    },
-
-    {
-      to: "/admin/orders",
-      label: "Đơn hàng",
-      icon: <ShoppingCart size={18} />,
-    },
-
-    { to: "/admin/inventory", label: "Tồn kho", icon: <Boxes size={18} /> },
-
-    ...(isAdmin
-      ? [
-          {
-            to: "/admin/reviews",
-            label: "Đánh giá",
-            icon: <MessageSquareQuote size={18} />,
-          },
-        ]
-      : []),
-  ];
+  /** The open drawer covers the page, so Tab stays inside it. */
+  const keepFocus = (event: React.KeyboardEvent) => {
+    if (event.key !== "Tab" || !open) return;
+    const stops = sidebar.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled])");
+    if (!stops?.length) return;
+    const first = stops[0], last = stops[stops.length - 1];
+    if (event.shiftKey ? document.activeElement === first : document.activeElement === last) {
+      event.preventDefault();
+      (event.shiftKey ? last : first).focus();
+    }
+  };
+  const here = (to: string) => (to === "/admin" ? pathname === to : pathname.startsWith(to));
 
   return (
-    <div
-      className="app-admin"
-      style={{ display: "flex", minHeight: "100vh", background: "#F5F7FA" }}
-    >
-      {mobileOpen && (
-        <button
-          type="button"
-          className="admin-backdrop"
-          aria-label="Đóng menu quản trị"
-          onClick={() => setMobileOpen(false)}
-        />
-      )}
-      <aside
-        id="admin-navigation"
-        ref={sidebar}
-        className={`app-admin-sidebar${mobileOpen ? " is-open" : ""}`}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") setMobileOpen(false);
-          if (event.key === "Tab" && mobileOpen) {
-            const items = sidebar.current?.querySelectorAll<HTMLElement>(
-              "a[href], button:not([disabled])",
-            );
-            if (!items?.length) return;
-            const first = items[0],
-              last = items[items.length - 1];
-            if (event.shiftKey && document.activeElement === first) {
-              event.preventDefault();
-              last.focus();
-            }
-            if (!event.shiftKey && document.activeElement === last) {
-              event.preventDefault();
-              first.focus();
-            }
-          }
-        }}
-        style={{
-          width: open ? 250 : 78,
-          background: "#102A43",
-          color: "white",
-          padding: "18px 14px",
-          transition: ".2s",
-        }}
-      >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            marginBottom: 20,
-          }}
-        >
-          {showLabels && (
-            <div style={{ fontWeight: 800, fontSize: 20 }}>
-              Badminton<span style={{ color: "#B7E34B" }}>Shop</span>
-            </div>
-          )}
-
-          <button
-            className="btn-outline"
-            style={{
-              padding: 8,
-              background: "transparent",
-              color: "white",
-              borderColor: "rgba(255,255,255,.2)",
-            }}
-            aria-label={
-              mobileOpen ? "Đóng menu quản trị" : "Thu gọn hoặc mở rộng menu"
-            }
-            onClick={() => {
-              if (window.matchMedia("(max-width: 1000px)").matches)
-                setMobileOpen(false);
-              else setOpen((o) => !o);
-            }}
-          >
-            <Menu size={16} />
-          </button>
+    <div className="app-admin">
+      {open && <button type="button" className="admin-backdrop" aria-label="Đóng menu quản trị" onClick={() => setOpen(false)} />}
+      <aside id="admin-navigation" ref={sidebar} className={`app-admin-sidebar${open ? " is-open" : ""}`} onKeyDown={keepFocus}>
+        <div className="admin-brand">
+          <span className="admin-logo"><img src={logoIcon} alt="" /></span>
+          <strong>Badminton<b>Shop</b></strong>
+          <span className="admin-badge">ADMIN</span>
+          <button type="button" aria-label="Đóng menu quản trị" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>
-
-        <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-          {items.map((it) => (
-            <Link
-              key={it.to}
-              to={it.to}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: 12,
-                padding: "11px 12px",
-                borderRadius: 10,
-                color: "#d9e7f2",
-                background:
-                  location.pathname === it.to
-                    ? "rgba(8,126,139,.35)"
-                    : "transparent",
-              }}
-            >
-              {it.icon}
-              {showLabels && <span>{it.label}</span>}
+        <nav aria-label="Quản trị">
+          {items.map((item) => (
+            <Link key={item.to} to={item.to} aria-current={here(item.to) ? "page" : undefined}>
+              <img src={item.icon} alt="" />
+              {item.label}
+              {waiting[item.to] > 0 && <span aria-label={`${waiting[item.to]} đang chờ`}>{waiting[item.to]}</span>}
             </Link>
           ))}
-        </div>
-
-        <div
-          style={{
-            marginTop: 24,
-            borderTop: "1px solid rgba(255,255,255,.12)",
-            paddingTop: 14,
-            fontSize: 13,
-            color: "#c6d7e5",
-          }}
-        >
-          {showLabels && (
-            <div style={{ marginBottom: 10 }}>
-              {user?.name}
-              <div style={{ opacity: 0.7 }}>
-                {isAdmin ? "Admin" : "Nhân viên"}
-              </div>
-            </div>
-          )}
-
-          <Link to="/" style={{ display: "block", marginBottom: 10 }}>
-            ← Về cửa hàng
-          </Link>
-
-          <button
-            onClick={logout}
-            className="btn-outline"
-            style={{
-              padding: "8px 10px",
-              background: "transparent",
-              color: "white",
-              borderColor: "rgba(255,255,255,.2)",
-            }}
-          >
-            Đăng xuất
-          </button>
+        </nav>
+        <div className="admin-account">
+          <p><strong>{user?.name}</strong><span>{isAdmin ? "Quản trị viên" : "Nhân viên"}</span></p>
+          <Link to="/"><img src={storefrontIcon} alt="" />Xem trang cửa hàng</Link>
+          <button type="button" onClick={logout}>Đăng xuất</button>
         </div>
       </aside>
 
-      <div className="app-admin-main" style={{ flex: 1, minWidth: 0 }}>
-        <div
-          className="app-admin-topbar"
-          style={{
-            background: "white",
-            borderBottom: "1px solid #e7ebef",
-            padding: "16px 22px",
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <button
-            ref={menuButton}
-            type="button"
-            className="admin-mobile-toggle btn-outline"
-            aria-label="Mở menu quản trị"
-            aria-controls="admin-navigation"
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen(true)}
-          >
+      <div className="app-admin-main">
+        <div className="app-admin-topbar">
+          <button ref={menuButton} type="button" aria-label="Mở menu quản trị" aria-controls="admin-navigation" aria-expanded={open} onClick={() => setOpen(true)}>
             <Menu size={20} />
           </button>
-          <div style={{ fontWeight: 700, color: "#102A43" }}>
-            Khu vực quản trị
-          </div>
-
-          <div style={{ fontSize: 14, color: "#627d98" }}>
-            {new Date().toLocaleDateString("vi-VN")}
-          </div>
+          <strong>Badminton<b>Shop</b></strong>
         </div>
-
-        <main className="app-admin-content" style={{ padding: 22 }}>
-          {children}
-        </main>
+        <main className="app-admin-content">{children}</main>
       </div>
     </div>
   );

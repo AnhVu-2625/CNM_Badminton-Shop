@@ -5,6 +5,7 @@ use App\Modules\Catalog\Http\Controllers\AdminCategoryController;
 use App\Modules\Catalog\Http\Controllers\AdminProductController;
 use App\Modules\Catalog\Http\Controllers\AdminProductImageController;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
+use App\Modules\UserManagement\Http\Middleware\EnsurePermission;
 use Illuminate\Support\Facades\Route;
 
 Route::get('categories', [CatalogController::class, 'categories']);
@@ -19,10 +20,10 @@ Route::get('shop-info', [CatalogController::class, 'shopInfo']);
 
 Route::middleware(['auth:sanctum', 'role:ADMIN,EMPLOYEE'])->prefix('admin')->group(function () {
     Route::get('products', [AdminProductController::class, 'index']);
-    Route::post('products', [AdminProductController::class, 'store']);
+    Route::post('products', [AdminProductController::class, 'store'])->middleware(EnsurePermission::class.':manage_products');
     Route::get('products/{id}', [AdminProductController::class, 'show']);
-    Route::match(['put', 'patch'], 'products/{id}', [AdminProductController::class, 'update']);
-    Route::delete('products/{id}', [AdminProductController::class, 'destroy']);
+    Route::match(['put', 'patch'], 'products/{id}', [AdminProductController::class, 'update'])->middleware(EnsurePermission::class.':manage_products');
+    Route::delete('products/{id}', [AdminProductController::class, 'destroy'])->middleware(EnsurePermission::class.':manage_products');
 });
 
 // Quản lý danh mục, thương hiệu và ảnh sản phẩm chỉ dành cho Admin.

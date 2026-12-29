@@ -74,7 +74,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   name: "",
   sku: "",
   category_id: 1,
-  brand_id: 1,
+  brand_id: 0,
   base_price: "0",
   status: "active",
   is_featured: false,
@@ -138,7 +138,6 @@ export function AdminProducts() {
       setForm((prev) => ({
         ...prev,
         category_id: prev.id ? prev.category_id : cList[0]?.id ?? prev.category_id,
-        brand_id: prev.id ? prev.brand_id : bList[0]?.id ?? prev.brand_id,
       }));
     } catch {
       // Keep defaults if offline.
@@ -213,7 +212,7 @@ export function AdminProducts() {
       name: p.name,
       sku: p.sku,
       category_id: p.category?.id ?? categories[0]?.id ?? 1,
-      brand_id: p.brand?.id ?? brands[0]?.id ?? 1,
+      brand_id: p.brand?.id ?? 0,
       base_price: String(p.base_price),
       status: p.status || "active",
       is_featured: Boolean(p.is_featured),
@@ -278,15 +277,14 @@ export function AdminProducts() {
         color: v.color.trim() || null,
         size: v.size.trim() || null,
         grip_size: v.grip_size.trim() || null,
-        quantity: Math.max(0, Number(v.quantity) || 0),
+        ...(isAdmin ? { quantity: Math.max(0, Number(v.quantity) || 0) } : {}),
         is_active: v.is_active,
       }));
-
       const payload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
         category_id: Number(form.category_id),
-        brand_id: Number(form.brand_id),
+        brand_id: form.brand_id || null,
         base_price: price,
         status: form.status,
         is_featured: form.is_featured,
@@ -305,7 +303,7 @@ export function AdminProducts() {
       setForm({
         ...EMPTY_PRODUCT_FORM,
         category_id: categories[0]?.id ?? 1,
-        brand_id: brands[0]?.id ?? 1,
+        brand_id: 0,
       });
       await loadProducts();
     } catch (e) {
@@ -667,6 +665,7 @@ export function AdminProducts() {
                   setForm({ ...form, brand_id: Number(e.target.value) })
                 }
               >
+                <option value={0}>Chưa chọn thương hiệu</option>
                 {brands.length > 0 ? (
                   brands.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -776,7 +775,8 @@ export function AdminProducts() {
                         className="input"
                         type="number"
                         min={0}
-                        placeholder="Tồn kho"
+                        placeholder={isAdmin ? "Tồn kho" : "Kho sau duyệt"}
+                        disabled={!isAdmin}
                         value={v.quantity}
                         onChange={(e) =>
                           updateVariantRow(idx, { quantity: e.target.value })

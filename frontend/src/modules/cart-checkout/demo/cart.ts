@@ -1,55 +1,74 @@
 import { demoSession } from "../../authentication/demo/session";
 import { catalog } from "../../catalog/demo/catalog";
+import type { CartData, CartLineData } from "../services/cartApi";
+import { MAX_PER_LINE, totals } from "../services/cartLogic";
+
 export type Line = { id: number; variant_id: number; quantity: number };
+const guestKey = "badminton-demo-cart";
 export function cartKey() {
-  return demoSession()
-    ? "badminton-demo-cart-user-" + demoSession()!.user.id
-    : "badminton-demo-cart";
+  const session = demoSession();
+  return session ? `${guestKey}-user-${session.user.id}` : guestKey;
 }
-export function readCart(): Line[] {
+export function readCart(key = cartKey()): Line[] {
   try {
-    return JSON.parse(localStorage.getItem(cartKey()) || "[]");
+    return JSON.parse(localStorage.getItem(key) || "[]");
   } catch {
     return [];
   }
 }
-export function cartPayload() {
+export function saveCart(lines: Line[], key = cartKey()) {
+  localStorage.setItem(key, JSON.stringify(lines));
+}
+export function nextId(rows: { id: number }[]) {
+  return Math.max(0, ...rows.map((row) => row.id)) + 1;
+}
+
+/** Same shape as the Laravel cart. Demo stock is kept per product, so its variants share it. */
+export function demoCart(discount: (subtotal: number) => number = () => 0): CartData {
+  const lines = readCart();
+  const products = catalog();
+  const productOf = (line: Line) => products.find((p) => p.variants.some((v) => v.id === line.variant_id));
+  const items = lines.flatMap((line): CartLineData[] => {
+    const product = productOf(line);
+    const variant = product?.variants.find((v) => v.id === line.variant_id);
+    if (!product || !variant) return [];
+    const inOtherLines = lines
+      .filter((other) => other.id !== line.id && productOf(other)?.id === product.id)
+      .reduce((sum, other) => sum + other.quantity, 0);
+    const available = Math.max(0, (variant.inventory?.quantity || 0) - inOtherLines);
+    const issue = available === 0 ? "out_of_stock" : line.quantity > available ? "insufficient_stock" : null;
+    return [{
+      ...line,
+      unit_price: variant.price,
+      line_total: variant.price * line.quantity,
+      previous_price: null,
+      max_quantity: Math.min(available, MAX_PER_LINE),
+      issue,
+      issue_message: issue && (available ? `Chỉ còn ${available} sản phẩm trong kho.` : "Sản phẩm đã hết hàng."),
+      variant: { ...variant, product },
+    }];
+  });
+  const subtotal = items.filter((i) => i.issue !== "out_of_stock").reduce((sum, i) => sum + i.line_total, 0);
   return {
-    data: {
-      id: 1,
-      items: readCart().flatMap((line) => {
-        const product = catalog().find((p) =>
-          p.variants.some((v) => v.id === line.variant_id),
-        );
-        const variant = product?.variants.find((v) => v.id === line.variant_id);
-        return product && variant
-          ? [
-              {
-                ...line,
-                unit_price: variant.price,
-                variant: { ...variant, product },
-              },
-            ]
-          : [];
-      }),
+    id: 1,
+    items,
+    summary: {
+      ...totals(subtotal, discount(subtotal)),
+      item_count: items.reduce((sum, i) => sum + i.quantity, 0),
+      has_issues: items.some((i) => i.issue !== null),
     },
-    cart_token: "demo-cart",
   };
 }
+
+/** Called by the demo login after the session has been created. */
 export function mergeGuestCart() {
-  const session = demoSession();
-  if (!session) return;
-  const guest: Line[] = JSON.parse(
-    localStorage.getItem("badminton-demo-cart") || "[]",
-  );
-  if (!guest.length) return;
+  if (!demoSession()) return;
   const lines = readCart();
-  for (const item of guest) {
+  for (const item of readCart(guestKey)) {
     const existing = lines.find((l) => l.variant_id === item.variant_id);
-    if (existing) existing.quantity += item.quantity;
-    else
-      lines.push({ ...item, id: Math.max(0, ...lines.map((l) => l.id)) + 1 });
+    if (existing) existing.quantity = Math.min(MAX_PER_LINE, existing.quantity + item.quantity);
+    else lines.push({ ...item, id: nextId(lines) });
   }
-  localStorage.setItem(cartKey(), JSON.stringify(lines));
-  localStorage.removeItem("badminton-demo-cart");
+  saveCart(lines);
+  localStorage.removeItem(guestKey);
 }

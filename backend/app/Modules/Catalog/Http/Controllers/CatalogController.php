@@ -53,7 +53,7 @@ class CatalogController extends Controller
             'category:id,name,slug',
             'brand:id,name,slug',
             'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
-            'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
+            'images' => fn ($images) => $images->reorder()->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
         ])->where('status', 'active');
 
         if (($s = trim((string) ($filters['q'] ?? ''))) !== '') {
@@ -99,7 +99,7 @@ class CatalogController extends Controller
             'category',
             'brand',
             'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
-            'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
+            'images' => fn ($images) => $images->reorder()->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
             'reviews' => fn ($reviews) => $reviews->where('status', 'approved')
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
@@ -123,7 +123,7 @@ class CatalogController extends Controller
             ->with([
                 'category:id,name,slug',
                 'brand:id,name,slug',
-                'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
+                'images' => fn ($images) => $images->reorder()->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
                 'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
             ])
             ->where('status', 'active')

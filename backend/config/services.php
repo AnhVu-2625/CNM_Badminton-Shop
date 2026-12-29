@@ -47,19 +47,18 @@ return [
         'redirect' => env('FACEBOOK_REDIRECT_URI'),
     ],
 
-    'stripe' => [
-        'key' => env('STRIPE_KEY'),
-        'secret' => env('STRIPE_SECRET'),
-        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
-    ],
-
     'chatbot' => [
-        'api_key' => env('CHATBOT_API_KEY'),
+        'api_key' => env('CHATBOT_API_KEY', ''),
         'base_url' => env('CHATBOT_BASE_URL', 'https://api.openai.com/v1'),
         'model' => env('CHATBOT_MODEL', 'gpt-4o-mini'),
         'timeout' => (int) env('CHATBOT_TIMEOUT', 12),
         'provider' => env('CHATBOT_PROVIDER', 'openai'),
     ],
 
-];
+    'stripe' => [
+        'key' => env('STRIPE_KEY'),
+        'secret' => env('STRIPE_SECRET'),
+        'webhook_secret' => env('STRIPE_WEBHOOK_SECRET'),
+    ],
 
+];

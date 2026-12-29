@@ -3,7 +3,8 @@ import "../../../shared/styles/management.css";
 import { statusLabels } from "../../../shared/demo/index";
 import { useManagement } from "../../../shared/management/context";
 export function OrdersPanel() {
-  const { admin, searchBox, orderTable, filteredOrders } = useManagement();
+  const { admin, searchBox, orderTable, filteredOrders, orders, setSelected, setModal } = useManagement();
+  const requests = orders.filter((o) => o.cancelRequest);
   return (
     <section className="mg-card">
       {!admin && (
@@ -12,6 +13,20 @@ export function OrdersPanel() {
           bạn.
         </div>
       )}
+      {requests.map((order) => (
+        <div className="mg-info" key={order.id}>
+          Khách yêu cầu hủy đơn {order.code}.
+          <button
+            className="mg-text-button"
+            onClick={() => {
+              setSelected(order.id);
+              setModal("order");
+            }}
+          >
+            Xem yêu cầu
+          </button>
+        </div>
+      ))}
       {searchBox(
         "Tìm mã đơn, khách hàng, số điện thoại",
         Object.entries(statusLabels).filter(([key]) =>

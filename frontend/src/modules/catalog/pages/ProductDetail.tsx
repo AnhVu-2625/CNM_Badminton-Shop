@@ -16,6 +16,9 @@ import {
   formatSpecLabel,
 } from "../services/catalogApi";
 
+import { ProductTools } from "../../badminton-utilities/components/ProductTools";
+import type { Selection } from "../../badminton-utilities/services/shared";
+
 export function ProductDetail() {
   const { slug = "" } = useParams();
   const [p, setP] = useState<Product | null>(null);
@@ -31,6 +34,7 @@ export function ProductDetail() {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [failedImages, setFailedImages] = useState<Record<string, boolean>>({});
   const [qty, setQty] = useState(1);
+  const [stringing, setStringing] = useState<Selection>();
   const [adding, setAdding] = useState(false);
   const [msg, setMsg] = useState("");
   const [cartErr, setCartErr] = useState("");
@@ -44,6 +48,7 @@ export function ProductDetail() {
     try {
       const res = await fetchProductDetail(slug);
       setP(res.product);
+      setStringing(undefined);
       setRatingSummary(res.ratingSummary);
       setRelated(res.related);
       setVariantId(res.product?.variants?.[0]?.id ?? null);
@@ -95,7 +100,7 @@ export function ProductDetail() {
     setMsg("");
     setCartErr("");
     try {
-      await api.post("/cart/items", { variant_id: variantId, quantity: qty });
+      await api.post("/cart/items", { variant_id: variantId, quantity: qty, stringing });
       const r = await api.get("/cart");
       if (r.data?.cart_token) {
         localStorage.setItem("cart_token", r.data.cart_token);
@@ -351,6 +356,7 @@ export function ProductDetail() {
             </span>
           </div>
 
+          {variantId && <ProductTools product={p} variantId={variantId} qty={qty} selection={stringing} onChange={setStringing} />}
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
             <button
               type="button"

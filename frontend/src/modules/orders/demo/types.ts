@@ -14,6 +14,7 @@ export type DemoOrder = {
   subtotal?: number;
   shippingFee?: number;
   discount?: number;
+  coupon?: string;
   address?: unknown;
   items?: {
     product_id: number;
@@ -23,4 +24,6 @@ export type DemoOrder = {
     unit_price: number;
   }[];
   stockReturned?: boolean;
+  /** The customer's reason while a cancel request waits for an answer. */
+  cancelRequest?: string;
 };
