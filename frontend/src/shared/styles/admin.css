@@ -1,20 +1,145 @@
-/* Responsive shell for the live API management pages. */
+/* Shell of the live management pages: navy sidebar, white page headers. */
 .app-admin {
+  display: flex;
   width: 100%;
   min-height: 100dvh;
+  background: #f7fafa;
 }
-.app-admin-sidebar {
-  flex-shrink: 0;
+.app-admin-main {
+  flex: 1;
 }
 .app-admin-main,
 .app-admin-content,
 .app-admin-content > * {
   min-width: 0;
 }
-.app-admin-topbar {
-  gap: 12px;
+.app-admin-content {
+  padding: 24px 32px;
 }
-.admin-mobile-toggle,
+.app-admin-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  gap: 24px;
+  width: 256px;
+  height: 100dvh;
+  padding: 24px;
+  overflow-y: auto;
+  background: #0e2738;
+  border-right: 1px solid #0b6e764d;
+  color: #fff;
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.app-admin-sidebar a {
+  color: inherit;
+  text-decoration: none;
+}
+.app-admin-sidebar :is(a, button):focus-visible {
+  outline: 2px solid #a3e635;
+  outline-offset: 2px;
+}
+.admin-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.admin-brand strong {
+  font-size: 15px;
+}
+.admin-brand strong b,
+.app-admin-topbar strong b {
+  font-weight: inherit;
+  color: #a3e635;
+}
+.admin-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: #0b6e76;
+}
+.admin-badge {
+  padding: 1px 5px;
+  border-radius: 10px;
+  background: #091b28;
+  color: #a3e635;
+  font: 600 10px/18px "Source Code Pro", ui-monospace, Consolas, monospace;
+}
+.admin-brand button {
+  display: none;
+  margin-left: auto;
+}
+.app-admin-sidebar nav {
+  display: grid;
+  gap: 4px;
+}
+.app-admin-sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 8px 16px;
+  border-radius: 10px;
+  color: #ffffffcc;
+}
+.app-admin-sidebar nav a:hover {
+  background: #0b6e764d;
+}
+.app-admin-sidebar nav a[aria-current] {
+  background: #0b6e76;
+  color: #fff;
+}
+.app-admin-sidebar nav a span {
+  min-width: 24px;
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 20px;
+  background: #a3e635;
+  color: #091b28;
+  font-size: 12px;
+  text-align: center;
+}
+.admin-account {
+  display: grid;
+  gap: 10px;
+  margin: auto -24px 0;
+  padding: 20px 24px 0;
+  border-top: 1px solid #0b6e764d;
+}
+.admin-account p {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: #091b28;
+}
+.admin-account p span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  opacity: 0.8;
+}
+.admin-account a,
+.admin-account button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  color: #ffffffcc;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.app-admin-topbar,
 .admin-backdrop {
   display: none;
 }
@@ -23,43 +148,38 @@
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
-.app-admin-content .card,
-.app-admin-content .input {
-  min-width: 0;
-}
-.app-admin-content .table {
-  min-width: 640px;
-}
-.app-admin-content [style*="minmax(320px"] {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, 320px), 1fr)
-  ) !important;
-}
-.app-admin-content [style*="minmax(180px"] {
-  grid-template-columns: repeat(
-    auto-fit,
-    minmax(min(100%, 180px), 1fr)
-  ) !important;
-}
-.app-admin-content .card:has(> .table) {
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-}
 @media (max-width: 1000px) {
   .app-admin-sidebar {
     position: fixed;
     inset: 0 auto 0 0;
     z-index: 81;
-    width: min(290px, calc(100vw - 40px)) !important;
-    height: 100dvh;
-    overflow-y: auto;
+    width: min(290px, calc(100vw - 40px));
     transform: translateX(-100%);
     visibility: hidden;
+    transition: transform 0.2s, visibility 0.2s;
   }
   .app-admin-sidebar.is-open {
     transform: translateX(0);
     visibility: visible;
+  }
+  .app-admin-sidebar nav a,
+  .admin-account :is(a, button) {
+    min-height: 44px;
+  }
+  .admin-badge {
+    display: none;
+  }
+  .admin-brand button,
+  .app-admin-topbar button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 0;
+    border-radius: 10px;
+    background: #0b6e76;
+    color: #fff;
+    cursor: pointer;
   }
   .admin-backdrop {
     display: block;
@@ -67,50 +187,31 @@
     inset: 0;
     z-index: 80;
     border: 0;
-    background: #102a4380;
-  }
-  .admin-mobile-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
-    padding: 8px;
+    background: #0e273880;
   }
   .app-admin-topbar {
     position: sticky;
     top: 0;
     z-index: 30;
-    padding: 12px 16px !important;
-  }
-  .app-admin-topbar > div:last-child {
-    margin-left: auto;
-    white-space: nowrap;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 12px;
+    background: #0e2738;
+    color: #fff;
   }
   .app-admin-content {
-    padding: 20px 16px !important;
+    padding: 20px 16px;
   }
 }
 @media (max-width: 480px) {
-  .app-admin-topbar {
-    gap: 8px;
-  }
-  .app-admin-topbar > div {
-    font-size: 13px !important;
-  }
   .app-admin-content {
-    padding: 18px 12px !important;
-  }
-  .app-admin-content .card {
-    padding: 14px !important;
+    padding: 18px 12px;
   }
   .app-admin-content input,
   .app-admin-content select,
   .app-admin-content textarea {
     font-size: 16px;
-  }
-  .app-admin-content [style*="display: flex"] {
-    flex-wrap: wrap;
   }
 }
 @media (prefers-reduced-motion: reduce) {

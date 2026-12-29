@@ -1,0 +1,26 @@
+.pa-layout { display: grid; grid-template-columns: minmax(340px, 434fr) minmax(0, 510fr); align-items: start; gap: 16px; }
+.pa-queue button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 76px; padding: 10px 16px; border: 0; border-bottom: 1px solid #e5ecec; border-left: 3px solid transparent; background: none; color: inherit; font-size: 13px; text-align: left; }
+.pa-queue button:hover { background: #f3f7f7; }
+.pa-queue button[aria-pressed="true"] { background: #e8f5f2; border-left-color: #66aaa1; }
+.pa-queue button > span:nth-of-type(2) { flex: 1; min-width: 0; }
+.pa-queue button > span:nth-of-type(3) { text-align: right; }
+.pa-queue small, .pa-product small, .pa-history small { display: block; }
+.pa-detail > header { border-bottom: 1px solid #e5ecec; }
+.pa-detail > header p:first-child { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.pa-content { display: grid; gap: 14px; padding: 18px 20px; }
+.pa-detail h3 { font-size: 15px; font-weight: 700; }
+.pa-product { display: flex; align-items: center; gap: 12px; padding: 12px; border: 1px solid #e5ecec; border-radius: 11px; background: #f3f7f7; }
+.pa-product .ak-thumb { width: 64px; height: 64px; }
+.pa-product strong { font-size: 15px; }
+.pa-product b { color: #00545b; }
+.pa-changes > div { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid #e5ecec; }
+.pa-changes dt { flex: none; max-width: 40%; font-weight: 600; }
+.pa-changes dd { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; min-width: 0; overflow-wrap: anywhere; text-align: right; color: #4a5c61; }
+.pa-changes dd strong { font-weight: 600; color: #00545b; }
+.pa-hint { display: flex; align-items: flex-start; gap: 10px; }
+.pa-content .pa-hint { padding: 12px; border-radius: 11px; background: #eaf5f7; color: #00545b; }
+.pa-history { display: grid; gap: 8px; }
+.pa-reason { display: grid; gap: 6px; font-weight: 600; }
+.pa-reason textarea { padding: 10px 12px; border: 1px solid #d7e1e2; border-radius: 9px; font-size: 13px; }
+.pa-detail > footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 14px 20px; border-top: 1px solid #e5ecec; }
+@media (max-width: 1200px) { .pa-layout { grid-template-columns: minmax(0, 1fr); } }
