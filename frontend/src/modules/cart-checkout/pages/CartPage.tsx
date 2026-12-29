@@ -1,3 +1,4 @@
+import { ServiceLine } from "../../badminton-utilities/components/OrderTools";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../services/api";
@@ -65,6 +66,7 @@ export function CartPage() {
                   </div>
                   <div style={{ fontSize: 12, color: "#627d98" }}>
                     {i.variant?.name || i.variant?.sku}
+                    <ServiceLine value={i.stringing} />
                   </div>
                 </td>
                 <td>{money(i.unit_price)}</td>

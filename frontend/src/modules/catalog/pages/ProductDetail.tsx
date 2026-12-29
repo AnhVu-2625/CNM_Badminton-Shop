@@ -1,40 +1,57 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { ProductTools } from "../../badminton-utilities/components/ProductTools";
+import { problem, type Selection } from "../../badminton-utilities/services/shared";
+import { demoMode } from "../../../services/demo";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { ProductIllustration } from "../components/ProductIllustration";
 import { api } from "../../../services/api";
 import type { Product } from "../../../types/index";
 
 import { money } from "../../../shared/ui/format";
 export function ProductDetail() {
+  const [params]=useSearchParams();
+  const requested=Number(params.get("variant"));
   const { slug = "" } = useParams();
   const [p, setP] = useState<Product | null>(null);
   const [variantId, setVariantId] = useState<number | null>(null);
+  const [selection, setSelection] = useState<Selection>();
+  const [adding, setAdding] = useState(false);
   const [qty, setQty] = useState(1);
   const [msg, setMsg] = useState("");
 
   useEffect(() => {
-    api.get(`/products/${slug}`).then((r) => {
+    const controller = new AbortController();
+    api.get(`/products/${slug}`, { signal: controller.signal }).then((r) => {
+      if (controller.signal.aborted) return;
+      setSelection(undefined);
+      setMsg("");
       setP(r.data.data);
-      setVariantId(r.data.data.variants?.[0]?.id || null);
+      setVariantId(r.data.data.variants?.find((item:{id:number})=>item.id===requested)?.id || r.data.data.variants?.[0]?.id || null);
+    }).catch((error) => {
+      if (!controller.signal.aborted) setMsg(problem(error));
     });
-  }, [slug]);
+    return () => controller.abort();
+  }, [slug, requested]);
 
   const add = async () => {
     if (!variantId) return;
-    await api.post("/cart/items", { variant_id: variantId, quantity: qty });
-
-    const r = await api.get("/cart");
-    if (r.data.cart_token)
-      localStorage.setItem("cart_token", r.data.cart_token);
-
-    window.dispatchEvent(new Event("shop-cart-change"));
-    setMsg("Đã thêm vào giỏ hàng.");
+    setAdding(true);
+    try {
+      const r = await api.post("/cart/items", { variant_id: variantId, quantity: qty, stringing: selection });
+      if (r.data.cart_token && !localStorage.getItem("token")) localStorage.setItem("cart_token", r.data.cart_token);
+      window.dispatchEvent(new Event("shop-cart-change"));
+      setMsg("Đã thêm vào giỏ hàng.");
+    } catch (error) {
+      setMsg(problem(error));
+    } finally {
+      setAdding(false);
+    }
   };
 
-  if (!p)
+  if (!p || p.slug !== slug && String(p.id) !== slug)
     return (
       <div className="container-page" style={{ padding: 28 }}>
-        Đang tải...
+        {msg || "Đang tải..."}
       </div>
     );
 
@@ -131,8 +148,12 @@ export function ProductDetail() {
             </span>
           </div>
 
-          <div style={{ display: "flex", gap: 12 }}>
-            <button className="btn-primary" onClick={add}>
+          {!demoMode && variantId && (
+            <ProductTools key={p.id} product={p} variantId={variantId} qty={qty}
+              selection={selection} onChange={setSelection} />
+          )}
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12 }}>
+            <button className="btn-primary" disabled={adding} onClick={add}>
               Thêm vào giỏ hàng
             </button>
 

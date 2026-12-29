@@ -1,3 +1,4 @@
+import { OrderTools } from "../../badminton-utilities/components/OrderTools";
 import { useEffect, useState } from "react";
 import { api } from "../../../services/api";
 import type { Order } from "../../../types/index";
@@ -17,7 +18,12 @@ export function AdminOrders() {
   }, []);
 
   const update = async (id: number, status: string) => {
-    await api.patch(`/admin/orders/${id}/status`, { status });
+    try {
+      await api.patch(`/admin/orders/${id}/status`, { status });
+    } catch {
+      setMsg("Không thể cập nhật. Đơn căng cước chỉ được hủy trước xác nhận.");
+      return;
+    }
     setMsg("Đã cập nhật trạng thái.");
     load();
   };
@@ -50,7 +56,7 @@ export function AdminOrders() {
           <tbody>
             {items.map((o) => (
               <tr key={o.id}>
-                <td>{o.code}</td>
+                <td>{o.code}<OrderTools order={o} /></td>
                 <td>{o.customer_name}</td>
                 <td>{o.customer_phone}</td>
                 <td>{money(o.total)}</td>
@@ -81,7 +87,9 @@ export function AdminOrders() {
                       "completed",
                       "cancelled",
                       "returned",
-                    ].map((s) => (
+                    ].filter(s => !o.items?.some(i => i.stringing) || s === o.status ||
+                      (o.status === "pending" || !["pending", "cancelled"].includes(s)) &&
+                      !["cancelled","returned"].includes(o.status)).map((s) => (
                       <option key={s} value={s}>
                         {s}
                       </option>

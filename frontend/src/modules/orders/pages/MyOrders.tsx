@@ -1,3 +1,4 @@
+import { OrderTools } from "../../badminton-utilities/components/OrderTools";
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { api } from "../../../services/api";
@@ -9,8 +10,9 @@ export function MyOrders() {
   const { user } = useAuth();
   const [items, setItems] = useState<Order[]>([]);
 
+  const load = () => api.get("/my/orders").then((r) => setItems(r.data.data || []));
   useEffect(() => {
-    if (user) api.get("/my/orders").then((r) => setItems(r.data.data || []));
+    if (user) void load();
   }, [user]);
 
   if (!user) return <Navigate to="/login" replace />;
@@ -40,7 +42,7 @@ export function MyOrders() {
           <tbody>
             {items.map((o) => (
               <tr key={o.id}>
-                <td>{o.code}</td>
+                <td>{o.code}<OrderTools order={o} customer={user.roles.includes("CUSTOMER")} reload={load} /></td>
                 <td>{new Date(o.created_at).toLocaleString("vi-VN")}</td>
                 <td>{money(o.total)}</td>
                 <td>{o.payment_status}</td>
