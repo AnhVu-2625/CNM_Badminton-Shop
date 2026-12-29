@@ -126,7 +126,7 @@ export function CartPage() {
   const undo = () =>
     change(async () => {
       let next = cart!;
-      for (const line of removed) next = await addToCart(line.variant_id, line.quantity);
+      for (const line of removed) next = await addToCart(line.variant_id, line.quantity, line.stringing);
       return next;
     }, []);
 
@@ -228,7 +228,7 @@ export function CartPage() {
               onQuantity={(quantity) => changeQuantity(line.id, quantity)}
               onRemove={() => remove(line)}
             >
-              {line.variant.product.category?.slug === "vot-cau-long" && (
+              {!line.stringing && line.variant.product.category?.slug === "vot-cau-long" && (
                 <StringPicker strings={stringOptions(products, line.variant.product)} inCart={inCart} onAdd={addSuggestion} />
               )}
             </CartLine>

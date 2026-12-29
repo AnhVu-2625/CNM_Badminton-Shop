@@ -141,7 +141,7 @@ class CartTestCasesTest extends TestCase
         $this->variant->update(['price' => 333333.40]);
         $customer = $this->customerWithCart(1);
         $this->as($customer)->getJson('/api/v1/cart')->assertJsonPath('data.items.0.unit_price', 333333);
-        Coupon::first()->promotion->update(['min_order_amount' => 0]);
+        Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->update(['min_order_amount' => 0]);
         // 10% of 333.333 is 33.333,3: the customer sees and pays whole dong.
         $this->as($customer)->getJson('/api/v1/checkout?coupon_code=BADMINTON10')
             ->assertJsonPath('data.cart.summary.discount', 33333)->assertJsonPath('data.cart.summary.total', 330000);
@@ -153,7 +153,7 @@ class CartTestCasesTest extends TestCase
     public function test_coupon_minimum_is_inclusive(): void
     {
         $customer = $this->customerWithCart(1); // subtotal 560.000₫
-        $promotion = Coupon::first()->promotion;
+        $promotion = Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion;
         foreach ([500000, 560000] as $minimum) {
             $promotion->update(['min_order_amount' => $minimum]);
             $this->as($customer)->getJson('/api/v1/checkout?coupon_code=BADMINTON10')
@@ -169,7 +169,7 @@ class CartTestCasesTest extends TestCase
     public function test_fixed_amount_coupon_and_a_discount_never_exceeds_the_goods(): void
     {
         $customer = $this->customerWithCart(1);
-        $promotion = Coupon::first()->promotion;
+        $promotion = Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion;
         $promotion->update(['type' => 'fixed', 'value' => 50000]);
         $this->as($customer)->getJson('/api/v1/checkout?coupon_code=BADMINTON10')
             ->assertJsonPath('data.cart.summary.discount', 50000)->assertJsonPath('data.cart.summary.total', 540000);
@@ -202,6 +202,8 @@ class CartTestCasesTest extends TestCase
     /** CART-102, 103, 104, 106, 147, 148 */
     public function test_coupon_input_is_trimmed_case_blind_and_never_run_as_code(): void
     {
+        $couponCount = Coupon::count();
+        $promotionCount = Promotion::count();
         $customer = $this->customerWithCart(1);
         foreach ([' badminton10 ', 'BaDmInToN10'] as $typed) {
             $this->as($customer)->getJson('/api/v1/checkout?'.http_build_query(['coupon_code' => $typed]))
@@ -216,8 +218,8 @@ class CartTestCasesTest extends TestCase
             $this->assertSame('Mã giảm giá không tồn tại.', $preview->json('data.coupon.message'));
             $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => $hostile]))->assertStatus(422);
         }
-        $this->assertSame([1, 0], [Coupon::count(), Coupon::first()->used_count]);
-        $this->assertSame(1, Promotion::count());
+        $this->assertSame([$couponCount, 0], [Coupon::count(), Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count]);
+        $this->assertSame($promotionCount, Promotion::count());
 
         // An empty cart takes no coupon and places no order.
         $empty = $this->customer();

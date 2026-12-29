@@ -3,6 +3,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { ProductIllustration } from "../../catalog/components/ProductIllustration";
+import { ServiceLine } from "../../badminton-utilities/components/OrderTools";
 import type { CartLineData } from "../services/cartApi";
 import { parseQuantity } from "../services/cartLogic";
 
@@ -41,6 +42,7 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove, children
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         )}
         <span>Phân loại: {[line.variant.name, line.variant.color].filter(Boolean).join(" • ") || line.variant.sku}</span>
+        <ServiceLine value={line.stringing} />
         {line.previous_price !== null && (
           <em className="cc-note">
             Giá đã {line.unit_price > line.previous_price ? "tăng" : "giảm"} từ lúc bạn thêm vào giỏ.

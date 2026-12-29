@@ -3,6 +3,7 @@
 namespace App\Modules\Chatbot\Services;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\BadmintonUtilities\Services\Advisor;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
@@ -40,6 +41,11 @@ class ChatbotService
                 'products' => $context['products'],
                 'orders' => $context['orders'],
             ];
+        }
+
+        if ($this->aiConfig()['api_key'] === '' && str_contains($lower, 'vợt') && preg_match('/nâng cao|tấn công|phòng thủ|tay mạnh|tay yếu/u', $lower)) {
+            return ['reply' => app(Advisor::class)->chat($lower),
+                'mode' => 'rule-based', 'products' => $context['products'], 'orders' => []];
         }
 
         $aiConfigured = $this->aiConfig()['api_key'] !== '';
@@ -502,9 +508,9 @@ class ChatbotService
             'orders_of_current_user' => $context['orders'],
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
 
-        return "Bạn là Badminton Assistant. CHỈ trả lời dựa trên DỮ LIỆU JSON bên dưới. "
-            ."Không bịa giá, tồn kho, khuyến mãi hay đơn hàng. Nếu dữ liệu không có sản phẩm/đơn phù hợp, hãy nói chưa tìm thấy và đề nghị người dùng đổi bộ lọc. "
-            ."Không tiết lộ đơn của người khác; chỉ đơn trong orders_of_current_user thuộc người đang đăng nhập. "
+        return 'Bạn là Badminton Assistant. CHỈ trả lời dựa trên DỮ LIỆU JSON bên dưới. '
+            .'Không bịa giá, tồn kho, khuyến mãi hay đơn hàng. Nếu dữ liệu không có sản phẩm/đơn phù hợp, hãy nói chưa tìm thấy và đề nghị người dùng đổi bộ lọc. '
+            .'Không tiết lộ đơn của người khác; chỉ đơn trong orders_of_current_user thuộc người đang đăng nhập. '
             ."Khi gợi ý sản phẩm, nêu tên, giá, tình trạng tồn và link dạng /products/slug từ dữ liệu. Trả lời tiếng Việt ngắn gọn.\nDỮ LIỆU: ".$data;
     }
 

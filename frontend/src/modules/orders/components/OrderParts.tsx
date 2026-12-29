@@ -50,7 +50,7 @@ export function OrderLines({ lines, linked = false }: { lines: OrderLine[]; link
               <strong>{line.product_name}</strong>
             )}
             <small>{[line.variant_name, !linked && line.sku].filter(Boolean).join(", ")}</small>
-            <small>{money(Number(line.unit_price))} × {line.quantity}</small>
+            <small>{line.stringing && `${line.stringing.name} ? ${line.stringing.kg} kg ? `}{money(Number(line.unit_price))} × {line.quantity}</small>
           </div>
           <strong className="od-num">{money(Number(line.line_total))}</strong>
         </li>

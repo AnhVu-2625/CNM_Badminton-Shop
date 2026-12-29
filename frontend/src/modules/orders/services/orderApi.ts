@@ -3,7 +3,10 @@ import type { Product } from "../../../types/index";
 import type { BankTransferInfo } from "../../cart-checkout/services/cartApi";
 import { toQuery, type OrderStatus } from "./orderLogic";
 
+import type { Service } from "../../badminton-utilities/services/shared";
+
 export type OrderLine = {
+  stringing?: Service;
   id: number;
   product_id: number | null;
   variant_id: number | null;
@@ -17,6 +20,8 @@ export type OrderLine = {
 };
 export type TimelineEntry = { action: string; at: string; note: string | null; actor?: string | null };
 export type OrderBase = {
+  can_remind?: boolean;
+  string_reminder?: { sessions: number; enabled: boolean; due_at?: string; sent_at?: string } | null;
   id: number;
   code: string;
   status: OrderStatus;

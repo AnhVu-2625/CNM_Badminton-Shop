@@ -14,6 +14,11 @@ import { useAuth } from "../auth/AuthProvider";
 import "../styles/admin.css";
 
 const ITEMS = [
+  { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon },
+  { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon },
+  { to: "/admin/users", label: "Tài khoản", icon: overviewIcon, adminOnly: true },
+  { to: "/admin/emails", label: "Email", icon: overviewIcon, adminOnly: true },
+  { to: "/admin/utilities", label: "Tiện ích cầu lông", icon: productsIcon, adminOnly: true },
   { to: "/admin", label: "Tổng quan", icon: overviewIcon },
   { to: "/admin/orders", label: "Đơn hàng", icon: ordersIcon },
   { to: "/admin/products", label: "Sản phẩm", icon: productsIcon },

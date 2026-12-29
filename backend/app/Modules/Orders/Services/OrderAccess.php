@@ -22,7 +22,7 @@ class OrderAccess
     public function requireStaff(User $user): void
     {
         $this->requireActive($user);
-        if (! $user->hasRole('ADMIN') && ! $this->staff()->whereKey($user->id)->exists()) {
+        if (! $user->hasRole('ADMIN') && ! $user->hasPermission(self::PERMISSION)) {
             throw new OrderException('PERMISSION_DENIED', 'Bạn chưa được cấp quyền xử lý đơn hàng.', 403);
         }
     }
@@ -51,7 +51,9 @@ class OrderAccess
     /** Employees who can be given an order. */
     public function staff(): Builder
     {
-        return User::where('status', 'active')->whereHas('roles', fn ($role) => $role->where('name', 'EMPLOYEE')
-            ->whereHas('permissions', fn ($permission) => $permission->where('name', self::PERMISSION)));
+        $ids = User::where('status', 'active')->whereHas('roles', fn ($role) => $role->where('name', 'EMPLOYEE'))
+            ->get()->filter(fn (User $user) => $user->hasPermission(self::PERMISSION))->pluck('id');
+
+        return User::whereIn('id', $ids);
     }
 }

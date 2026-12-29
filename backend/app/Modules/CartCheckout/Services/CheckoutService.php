@@ -10,7 +10,10 @@ use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\CartCheckout\Models\CheckoutAttempt;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\StockTransaction;
+use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Promotions\Models\CouponUsage;
+use App\Modules\Promotions\Services\CouponCalculator;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -35,7 +38,7 @@ class CheckoutService
                 return 0;
             }
             try {
-                $result = $this->coupons->evaluate($couponCode, $subtotal, $user);
+                $result = $this->coupons->evaluate($couponCode, $subtotal, $user, items: $this->carts->payload($this->carts->forCustomer($user))['items']);
                 $coupon = ['code' => $result['code'], 'valid' => true, 'message' => 'Đã áp dụng mã giảm giá.'];
 
                 return $result['discount'];
@@ -74,16 +77,20 @@ class CheckoutService
             $lines = $this->sellableLines($cart, $stock);
             $subtotal = $lines->sum('line_total');
             $coupon = filled($data['coupon_code'] ?? null)
-                ? $this->coupons->evaluate($data['coupon_code'], $subtotal, $user, lock: true) : null;
+                ? $this->coupons->evaluate($data['coupon_code'], $subtotal, $user, lock: true, items: $lines->all()) : null;
             $totals = $this->pricing->totals($subtotal, $coupon['discount'] ?? 0);
             $this->rejectStaleTotal($data['expected_total'] ?? null, $totals['total']);
 
             $order = $this->createOrder($user, $data, $totals, $coupon['code'] ?? null, $lines);
-            foreach ($lines as $line) {
-                $this->takeStock($stock[$line['variant_id']], $line['quantity'], $order, $user);
+            $inventory = app(InventoryService::class);
+            if ($order->payment_method === 'stripe') {
+                $inventory->reserveForOrder($order, $user->id);
+            } else {
+                $inventory->deductForOrder($order, $user->id);
             }
             if ($coupon) {
-                $this->coupons->consume($coupon['coupon']);
+                app(CouponCalculator::class)
+                    ->reserveForOrder($coupon['code'], $order, $subtotal, $user->id, $lines->all());
             }
             if ($idempotencyKey) {
                 CheckoutAttempt::create(['user_id' => $user->id, 'idempotency_key' => $idempotencyKey, 'order_id' => $order->id]);
@@ -109,26 +116,22 @@ class CheckoutService
     {
         DB::transaction(function () use ($order, $actor) {
             Order::whereKey($order->id)->lockForUpdate()->first();
-            $taken = StockTransaction::where('reference_id', $order->id)->whereIn('reference_type', ['order', 'order_cancel'])
-                ->groupBy('variant_id')->selectRaw('variant_id, -sum(quantity) as quantity')->pluck('quantity', 'variant_id')
-                ->filter(fn ($quantity) => $quantity > 0);
-            if ($taken->isEmpty()) {
-                return;
+            $released = app(InventoryService::class)->releaseForOrder($order, $actor?->id);
+            $calculator = app(CouponCalculator::class);
+            $hasUsage = CouponUsage::where('order_id', $order->id)->exists();
+            if ($hasUsage) {
+                $calculator->releaseForOrder($order);
+            } elseif ($released) {
+                $this->coupons->release($order->coupon_code); // Legacy orders predate coupon_usages.
             }
-
-            foreach (Inventory::whereIn('variant_id', $taken->keys())->orderBy('id')->lockForUpdate()->get() as $inventory) {
-                $quantity = (int) $taken[$inventory->variant_id];
-                $inventory->increment('quantity', $quantity);
-                $this->record($inventory, 'return', $quantity, 'order_cancel', $order, $actor);
-            }
-            $this->coupons->release($order->coupon_code);
         }, 3);
     }
 
     /** Always locks in id order, so two carts sharing products cannot deadlock. */
     private function lockStock(?Cart $cart): Collection
     {
-        $variantIds = $cart?->items()->pluck('variant_id') ?? collect();
+        $items = $cart?->items()->get() ?? collect();
+        $variantIds = $items->pluck('variant_id')->merge($items->pluck('stringing.variant_id')->filter())->unique();
         if ($variantIds->isEmpty()) {
             throw new CartException('CART_EMPTY', 'Giỏ hàng trống.');
         }
@@ -212,6 +215,7 @@ class CheckoutService
             'quantity' => $line['quantity'],
             'unit_price' => $line['unit_price'],
             'line_total' => $line['line_total'],
+            'stringing' => $line['stringing'] ?? null,
         ])->all());
 
         return $order;

@@ -15,6 +15,7 @@ use App\Modules\Orders\Models\OrderItem;
 use App\Modules\UserManagement\Database\Seeders\RolePermissionSeeder;
 use App\Modules\UserManagement\Models\Permission;
 use App\Modules\UserManagement\Models\Role;
+use App\Modules\UserManagement\Models\UserPermissionSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
 use Laravel\Sanctum\Sanctum;
@@ -58,6 +59,7 @@ class InventoryModuleTest extends TestCase
         $invRole = Role::create(['name' => 'INVENTORY_STAFF', 'display_name' => 'Nhân viên kho']);
         $invRole->permissions()->sync([Permission::where('name', 'manage_inventory')->value('id')]);
         $this->employeeWithPerm->roles()->sync([$empRole->id, $invRole->id]);
+        UserPermissionSetting::create(['user_id' => $this->employeeWithPerm->id, 'permissions' => ['manage_inventory']]);
 
         $cat = Category::create(['name' => 'Vợt', 'slug' => 'vot', 'is_active' => true]);
         $brand = Brand::create(['name' => 'Yonex', 'slug' => 'yonex', 'is_active' => true]);

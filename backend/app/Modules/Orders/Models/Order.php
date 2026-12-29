@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Models;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\BadmintonUtilities\Models\StringReminder;
 use App\Modules\Orders\Exceptions\OrderException;
 use App\Modules\Payments\Models\Payment;
 use Illuminate\Database\Eloquent\Model;
@@ -70,6 +71,11 @@ class Order extends Model
     {
         return $this->payment_method === 'bank_transfer' && $this->payment_status === 'pending' && $this->status === 'pending'
             ? ($this->placed_at ?? $this->created_at)->copy()->addHours(self::TRANSFER_HOURS) : null;
+    }
+
+    public function stringReminder()
+    {
+        return $this->hasOne(StringReminder::class);
     }
 
     public function user()

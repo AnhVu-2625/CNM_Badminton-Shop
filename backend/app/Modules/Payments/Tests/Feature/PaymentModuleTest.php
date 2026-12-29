@@ -20,6 +20,7 @@ use App\Modules\Promotions\Services\CouponCalculator;
 use App\Modules\UserManagement\Database\Seeders\RolePermissionSeeder;
 use App\Modules\UserManagement\Models\Permission;
 use App\Modules\UserManagement\Models\Role;
+use App\Modules\UserManagement\Models\UserPermissionSetting;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
@@ -61,6 +62,7 @@ class PaymentModuleTest extends TestCase
         $orderStaffRole->permissions()->sync([Permission::where('name', 'manage_orders')->value('id')]);
         $this->employeeNoOrderPerm = User::factory()->create(['status' => 'active']);
         $this->employee->roles()->sync([$empRole->id, $orderStaffRole->id]);
+        UserPermissionSetting::create(['user_id' => $this->employee->id, 'permissions' => ['manage_orders']]);
         $this->employeeNoOrderPerm->roles()->sync([$empRole->id]);
 
         $cat = Category::create(['name' => 'Vợt', 'slug' => 'vot', 'is_active' => true]);

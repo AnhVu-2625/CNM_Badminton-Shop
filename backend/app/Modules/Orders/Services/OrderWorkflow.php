@@ -39,6 +39,7 @@ class OrderWorkflow
         }
 
         return array_values(array_filter(self::NEXT[$order->status] ?? [], fn ($next) => match (true) {
+            $next === 'cancelled' && $order->items->contains(fn ($item) => $item->stringing !== null) && ($order->status !== 'pending' || $order->confirmed_at) => false,
             $next === 'confirmed' => ! $order->isAwaitingPayment(),
             // The parcel is already out: a failed delivery is a special case for the admin.
             $next === 'cancelled' && $order->status === 'shipping' => $staff->hasRole('ADMIN'),
@@ -50,6 +51,7 @@ class OrderWorkflow
     public function customerCancel(Order $order): ?string
     {
         return match (true) {
+            $order->items->contains(fn ($item) => $item->stringing !== null) && ($order->status !== 'pending' || $order->confirmed_at) => null,
             $order->cancel_requested_at !== null => 'requested',
             $order->status === 'pending' && $order->payment_status !== 'paid' => 'now',
             in_array($order->status, ['pending', 'confirmed', 'processing']) => 'request',
@@ -242,6 +244,9 @@ class OrderWorkflow
 
     private function cancel(Order $order, ?User $actor, ?string $reason): void
     {
+        if ($order->items->contains(fn ($item) => $item->stringing !== null) && ($order->status !== 'pending' || $order->confirmed_at)) {
+            throw new OrderException('STRINGING_CONFIRMED', 'Đơn căng cước chỉ được hủy trước xác nhận.');
+        }
         $this->checkout->release($order, $actor);
         $order->fill(['cancelled_at' => now(), 'cancel_requested_at' => null, 'cancel_reason' => $reason]);
     }

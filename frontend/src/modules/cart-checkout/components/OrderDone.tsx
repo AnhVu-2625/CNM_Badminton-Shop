@@ -5,6 +5,7 @@ import { money } from "../../../shared/ui/format";
 import { ProductIllustration } from "../../catalog/components/ProductIllustration";
 import { addressText, dateTime } from "../../orders/services/orderLogic";
 import type { CartLineData, PlacedOrder } from "../services/cartApi";
+import { ServiceLine } from "../../badminton-utilities/components/OrderTools";
 import { paymentWording } from "../services/cartLogic";
 import { BankTransferGuide } from "./BankTransferGuide";
 import { Steps } from "./Steps";
@@ -46,6 +47,7 @@ export function OrderDone({ order, buyer, lines }: Props) {
       <div className="cc-layout cc-done">
         <div className="cc-sections">
           {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
+          {order.payment_method === "stripe" && <Link className="shop-button" to={`/payment/result?order_id=${order.id}`}>Tiếp tục thanh toán qua Stripe</Link>}
           <section>
             <div className="cc-section-head">
               <h2>Tiến trình xử lý tiếp theo</h2>
@@ -67,11 +69,12 @@ export function OrderDone({ order, buyer, lines }: Props) {
               {order.items.map((item) => {
                 const product = lines.find((line) => line.variant_id === item.variant_id)?.variant.product;
                 return (
-                  <li key={item.variant_id}>
+                  <li key={item.id}>
                     <div className="cc-thumb">{product && <ProductIllustration product={product} />}</div>
                     <span>
                       <strong>{item.product_name} × {item.quantity}</strong>
                       <small>{item.variant_name}</small>
+                      <ServiceLine value={item.stringing} />
                     </span>
                     <b>{money(Number(item.line_total))}</b>
                   </li>

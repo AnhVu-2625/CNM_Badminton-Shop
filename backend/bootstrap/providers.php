@@ -1,8 +1,11 @@
 <?php
 
 use App\Providers\AppServiceProvider;
+use App\Providers\ModuleServiceProvider;
+use App\Providers\TeamIntegrationServiceProvider;
 
 return [
     AppServiceProvider::class,
-    \App\Providers\ModuleServiceProvider::class,
+    ModuleServiceProvider::class,
+    TeamIntegrationServiceProvider::class,
 ];

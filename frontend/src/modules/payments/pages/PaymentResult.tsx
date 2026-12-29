@@ -184,7 +184,7 @@ export function PaymentResult() {
                   >
                     {retrying
                       ? "Đang chuyển Stripe..."
-                      : "Thanh toán lại qua Stripe"}
+                      : (redirectHint ? "Thanh toán lại qua Stripe" : "Thanh toán qua Stripe")}
                   </button>
                 )}
               <Link to="/my-orders" className="btn-outline">

@@ -8,6 +8,8 @@ import { OrderLines, OrderTotals, StatusTag, StatusTrack, Timeline } from "../co
 import { cancelMyOrder, fetchMyOrder, type CustomerOrder } from "../services/orderApi";
 import { addressText, buyAgainProblem, dateTime, PAYMENT_METHOD, PAYMENT_STATUS } from "../services/orderLogic";
 
+import { OrderTools } from "../../badminton-utilities/components/OrderTools";
+
 /** The order next to the list. `onChanged` lets the list show the new status after a cancellation. */
 export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => void }) {
   const nav = useNavigate();
@@ -63,7 +65,7 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
     const failed: { name: string; reason: string }[] = [];
     for (const line of order.items) {
       try {
-        if (line.variant_id) await addToCart(line.variant_id, line.quantity);
+        if (line.variant_id) await addToCart(line.variant_id, line.quantity, line.stringing);
         else failed.push({ name: line.product_name, reason: "Sản phẩm đã ngừng bán." });
       } catch (e) {
         failed.push({ name: line.product_name, reason: toProblem(e).message });
@@ -97,6 +99,7 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
         )}
         {order.payment_status === "refunded" && <p className="od-ok">Shop đã hoàn {money(Number(order.total))} cho bạn.</p>}
         {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
+        {order.payment_method === "stripe" && order.payment_status === "pending" && order.status === "pending" && <Link className="shop-button" to={`/payment/result?order_id=${order.id}`}>Thanh toán qua Stripe</Link>}
         <section className="od-progress">
           <header>
             <h3>Tiến trình đơn hàng</h3>
@@ -113,6 +116,7 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
         <section>
           <h3>Sản phẩm trong đơn</h3>
           <OrderLines lines={order.items} linked />
+          <OrderTools key={order.id} order={order} customer reload={() => { void load(); onChanged(); }} />
         </section>
         <div className="od-facts">
           <section>

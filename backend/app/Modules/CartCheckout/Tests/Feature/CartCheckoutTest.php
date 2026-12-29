@@ -246,7 +246,7 @@ class CartCheckoutTest extends TestCase
             ->assertStatus(409)->assertJsonPath('details.0.available', 2);
         $this->assertSame(2, $this->stock());
         $this->assertSame(1, Order::count());
-        $this->assertSame(0, Coupon::first()->used_count);
+        $this->assertSame(0, Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count);
         $this->as($customer)->getJson('/api/v1/cart')->assertJsonPath('data.items.0.quantity', 3);
     }
 
@@ -272,32 +272,32 @@ class CartCheckoutTest extends TestCase
             ->assertJsonPath('data.cart.summary.discount', 56000)->assertJsonPath('data.cart.summary.total', 534000);
         $id = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'badminton10', 'expected_total' => 534000]))
             ->assertCreated()->assertJsonPath('data.coupon_code', 'BADMINTON10')->json('data.id');
-        $this->assertSame([1, 1, 39], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+        $this->assertSame([1, 1, 39], [Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count, Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->used_count, $this->stock()]);
 
         $this->as($this->customer())->postJson("/api/v1/my/orders/$id/cancel")->assertNotFound();
         $this->as($customer)->postJson("/api/v1/my/orders/$id/cancel")->assertOk();
         $this->as($customer)->postJson("/api/v1/my/orders/$id/cancel")->assertStatus(422);
-        $this->assertSame([0, 0, 40], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+        $this->assertSame([0, 0, 40], [Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count, Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->used_count, $this->stock()]);
     }
 
     public function test_releasing_an_order_twice_returns_stock_and_coupon_use_once(): void
     {
-        Coupon::first()->update(['used_count' => 5]); // Uses that belong to other customers' orders.
-        Coupon::first()->promotion->update(['used_count' => 5]);
+        Coupon::where('code', 'BADMINTON10')->firstOrFail()->update(['used_count' => 5]); // Uses that belong to other customers' orders.
+        Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->update(['used_count' => 5]);
         $id = $this->as($this->customerWithCart(1))->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))
             ->assertCreated()->json('data.id');
-        $this->assertSame([6, 6, 39], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+        $this->assertSame([6, 6, 39], [Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count, Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->used_count, $this->stock()]);
 
         // M05 calls this directly when a payment expires, and its webhook can arrive more than once.
         foreach (range(1, 3) as $ignored) {
             app(CheckoutService::class)->release(Order::find($id), null);
         }
-        $this->assertSame([5, 5, 40], [Coupon::first()->used_count, Coupon::first()->promotion->used_count, $this->stock()]);
+        $this->assertSame([5, 5, 40], [Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count, Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->used_count, $this->stock()]);
     }
 
     public function test_each_account_uses_a_coupon_once_unless_the_order_was_cancelled(): void
     {
-        Coupon::first()->promotion->conditions()->delete(); // An ordinary code, open to returning customers.
+        Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->conditions()->delete(); // An ordinary code, open to returning customers.
         $customer = $this->customerWithCart(1);
         $first = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertCreated()->json('data.id');
 
@@ -307,7 +307,7 @@ class CartCheckoutTest extends TestCase
         $refused = $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => ' badminton10 ']))
             ->assertStatus(422)->assertJsonPath('code', 'COUPON_INVALID');
         $this->assertStringContainsString('đã dùng mã này', $refused->json('message'));
-        $this->assertSame(1, Coupon::first()->used_count);
+        $this->assertSame(1, Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count);
 
         // Another account still can, and so can this one after cancelling.
         $this->as($this->customerWithCart(1))->postJson('/api/v1/checkout', $this->form(['coupon_code' => 'BADMINTON10']))->assertCreated();
@@ -317,7 +317,7 @@ class CartCheckoutTest extends TestCase
 
     public function test_new_customer_coupon_is_refused_once_the_account_has_an_order(): void
     {
-        $this->assertTrue(Coupon::first()->promotion->conditions()->where('condition_type', CouponService::NEW_CUSTOMER)->exists());
+        $this->assertTrue(Coupon::where('code', 'BADMINTON10')->firstOrFail()->promotion->conditions()->where('condition_type', CouponService::NEW_CUSTOMER)->exists());
         $customer = $this->customerWithCart(1);
         $id = $this->as($customer)->postJson('/api/v1/checkout', $this->form())->assertCreated()->json('data.id'); // no coupon
         $this->as($customer)->postJson('/api/v1/cart/items', ['variant_id' => $this->variant->id])->assertCreated();
@@ -359,7 +359,7 @@ class CartCheckoutTest extends TestCase
     public function test_unusable_coupon_explains_why_and_creates_no_order(string $how, string $message): void
     {
         $customer = $this->customerWithCart(1);
-        $coupon = Coupon::first();
+        $coupon = Coupon::where('code', 'BADMINTON10')->firstOrFail();
         match ($how) {
             'unknown' => $coupon->update(['code' => 'OTHER']),
             'paused' => $coupon->update(['is_active' => false]),

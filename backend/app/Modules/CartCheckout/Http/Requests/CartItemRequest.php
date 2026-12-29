@@ -12,7 +12,7 @@ class CartItemRequest extends FormRequest
         $quantity = 'integer|min:1|max:'.CartService::MAX_PER_LINE;
 
         return $this->isMethod('post')
-            ? ['variant_id' => 'required|integer|min:1', 'quantity' => 'sometimes|'.$quantity]
+            ? ['variant_id' => 'required|integer|min:1', 'quantity' => 'sometimes|'.$quantity, 'stringing' => 'nullable|array', 'stringing.variant_id' => 'required_with:stringing|integer|min:1', 'stringing.kg' => 'required_with:stringing|numeric|between:1,20']
             : ['quantity' => 'required|'.$quantity];
     }
 

@@ -564,6 +564,8 @@ class CatalogApiTest extends TestCase
     public function test_catalog_seeder_enriches_existing_demo_products_with_specs_and_gallery(): void
     {
         $this->seed();
+        $productsBefore = Product::count();
+        $imagesBefore = ProductImage::count();
         $this->seed();
 
         $racket = Product::where('slug', 'yonex-astrox-100zz')->firstOrFail();
@@ -579,7 +581,9 @@ class CatalogApiTest extends TestCase
         $this->assertSame(2, ProductImage::where('product_id', $shoe->id)->count());
 
         // Seed lặp lại không nhân đôi ảnh/sản phẩm.
-        $this->assertSame(11, Product::count());
-        $this->assertSame(22, ProductImage::count());
+        $this->assertGreaterThanOrEqual(11, $productsBefore);
+        $this->assertSame($productsBefore, Product::count());
+        $this->assertGreaterThanOrEqual(22, $imagesBefore);
+        $this->assertSame($imagesBefore, ProductImage::count());
     }
 }

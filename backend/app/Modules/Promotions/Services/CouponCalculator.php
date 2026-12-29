@@ -36,7 +36,7 @@ class CouponCalculator
      *   promotion: ?Promotion
      * }
      */
-    public function evaluate(?string $code, float $subtotal, ?int $userId = null, array $items = [], bool $lock = false): array
+    public function evaluate(?string $code, float $subtotal, ?int $userId = null, array $items = [], bool $lock = false, ?int $excludeOrderId = null): array
     {
         $normalized = strtoupper(trim((string) $code));
         $subtotal = max(0.0, round($subtotal, 0));
@@ -107,7 +107,7 @@ class CouponCalculator
             }
         }
 
-        $conditionError = $this->checkConditions($promo, $userId, $items);
+        $conditionError = $this->checkConditions($promo, $userId, $items, $excludeOrderId);
         if ($conditionError !== null) {
             return $this->fail($subtotal, $conditionError, $normalized, $coupon, $promo);
         }
@@ -137,12 +137,13 @@ class CouponCalculator
      * Reserve coupon usage atomically for a newly created order inside a DB transaction.
      *
      * @param  array<int, array{variant_id?: int, product_id?: int, quantity?: int}>  $items
+     *
      * @throws ValidationException
      */
     public function reserveForOrder(string $code, Order $order, float $subtotal, ?int $userId = null, array $items = []): CouponUsage
     {
         return DB::transaction(function () use ($code, $order, $subtotal, $userId, $items) {
-            $evaluation = $this->evaluate($code, $subtotal, $userId ?? $order->user_id, $items, true);
+            $evaluation = $this->evaluate($code, $subtotal, $userId ?? $order->user_id, $items, true, $order->id);
             if (! $evaluation['valid'] || ! $evaluation['coupon'] || ! $evaluation['promotion']) {
                 throw ValidationException::withMessages([
                     'coupon_code' => [$evaluation['reason'] ?? 'Mã giảm giá không hợp lệ.'],
@@ -221,7 +222,7 @@ class CouponCalculator
         });
     }
 
-    private function checkConditions(Promotion $promo, ?int $userId, array $items): ?string
+    private function checkConditions(Promotion $promo, ?int $userId, array $items, ?int $excludeOrderId = null): ?string
     {
         $conditions = $promo->conditions;
         if ($conditions->isEmpty()) {
@@ -246,6 +247,7 @@ class CouponCalculator
                     if ($enabled && $userId !== null) {
                         $hasPrior = Order::where('user_id', $userId)
                             ->where('status', '!=', 'cancelled')
+                            ->when($excludeOrderId, fn ($query) => $query->where('id', '!=', $excludeOrderId))
                             ->exists();
                         if ($hasPrior) {
                             return 'Mã này chỉ áp dụng cho đơn hàng đầu tiên.';

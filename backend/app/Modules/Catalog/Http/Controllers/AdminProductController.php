@@ -19,15 +19,13 @@ use Illuminate\Validation\ValidationException;
 
 class AdminProductController extends Controller
 {
-    public function __construct(private readonly ProductImageService $images)
-    {
-    }
+    public function __construct(private readonly ProductImageService $images) {}
 
     public function index(Request $request)
     {
         $q = Product::with(['category', 'brand', 'variants.inventory', 'images'])->orderByDesc('id');
         if ($s = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('sku', 'like', "%$s%"));
+            $q->where(fn ($w) => $w->whereRaw('lower(name) like ?', ['%'.mb_strtolower($s).'%'])->orWhereRaw('lower(sku) like ?', ['%'.mb_strtolower($s).'%']));
         }
         if ($status = $request->query('status')) {
             $q->where('status', $status);
@@ -190,6 +188,7 @@ class AdminProductController extends Controller
                 $key = mb_strtolower($sku);
                 if (isset($seen[$key])) {
                     $validator->errors()->add("variants.{$i}.sku", 'SKU biến thể bị trùng trong danh sách.');
+
                     continue;
                 }
                 $seen[$key] = true;
@@ -199,6 +198,7 @@ class AdminProductController extends Controller
                     $vid = (int) $v['id'];
                     if (! $isUpdate || ! $productId || ! ProductVariant::withTrashed()->where('product_id', $productId)->whereKey($vid)->exists()) {
                         $validator->errors()->add("variants.{$i}.id", 'Biến thể không thuộc sản phẩm này.');
+
                         continue;
                     }
                     $query->whereKeyNot($vid);

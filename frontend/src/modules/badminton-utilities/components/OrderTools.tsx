@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../../../services/api";
 import { money } from "../../../shared/ui/format";
-import type { Order } from "../../../types";
+
 import { problem, type Service } from "../services/shared";
 export function ServiceLine({ value }: { value?: Service }) {
   return value ? (
@@ -18,7 +18,7 @@ interface Reminder {
   due_at?: string;
   sent_at?: string;
 }
-type Row = Order & { can_remind?: boolean; string_reminder?: Reminder };
+type Row = { id: number; status: string; items?: { id: number; quantity: number; product_name: string; sku: string; stringing?: Service }[]; can_remind?: boolean; string_reminder?: Reminder | null };
 export function OrderTools({
   order,
   customer = false,

@@ -1,0 +1,33 @@
+{
+  "branch": "integration/team-2026-12-29",
+  "ownership_manifest": "config/module-ownership.json",
+  "owner_snapshot_commit": "cb4f47e",
+  "sources": {
+    "TV1": {
+      "branch": "my",
+      "commit": "2d739783c929d71f2b15102abd880826bbe9c2b0"
+    },
+    "TV2": {
+      "branch": "AnhVu_M03-M14",
+      "commit": "342d2a0fb5ec195b1abebf6e7d3b58493532e170"
+    },
+    "TV3": {
+      "branch": "feature/tv3-modules",
+      "commit": "c1757bd89d52bd8cddef7f6b2aae4c74a4a0b51f"
+    },
+    "TV4": {
+      "branch": "feature/tv4-modules",
+      "commit": "f9f181ad800efe80a6dee3fd4e035c25d69bca6d"
+    },
+    "TV5": {
+      "branch": "feature/tv5-modules",
+      "commit": "cdfe3095ab31575776ce39ed76083f2440a15a22"
+    }
+  },
+  "immutable_modules": [
+    "authentication",
+    "user-management",
+    "email"
+  ],
+  "policy": "Use each owner snapshot as the baseline; isolate and document cross-module compatibility edits."
+}

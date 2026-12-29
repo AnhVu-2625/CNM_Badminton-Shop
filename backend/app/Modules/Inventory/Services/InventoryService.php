@@ -7,12 +7,28 @@ use App\Modules\Inventory\Models\Stocktaking;
 use App\Modules\Inventory\Models\StocktakingItem;
 use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
+    private function materials(Order $order): Collection
+    {
+        $materials = collect();
+        foreach ($order->items()->whereNotNull('variant_id')->get() as $item) {
+            $materials->push(['variant_id' => $item->variant_id, 'sku' => $item->sku, 'quantity' => $item->quantity]);
+            if ($item->stringing) {
+                $materials->push(['variant_id' => $item->stringing['variant_id'], 'sku' => $item->stringing['sku'], 'quantity' => $item->quantity]);
+            }
+        }
+
+        return $materials->groupBy('variant_id')->map(fn ($rows, $variantId) => (object) [
+            'variant_id' => $variantId, 'sku' => $rows->first()['sku'], 'quantity' => $rows->sum('quantity'),
+        ])->sortKeys()->values();
+    }
+
     /**
      * Manual import / export / adjustment on a variant's inventory with before/after audit trail.
      */
@@ -107,7 +123,7 @@ class InventoryService
                 return false;
             }
 
-            $items = $order->items()->whereNotNull('variant_id')->orderBy('variant_id')->get();
+            $items = $this->materials($order);
             foreach ($items as $item) {
                 $qty = (int) $item->quantity;
                 if ($qty <= 0) {
@@ -165,7 +181,7 @@ class InventoryService
                 return false;
             }
 
-            $items = $order->items()->whereNotNull('variant_id')->orderBy('variant_id')->get();
+            $items = $this->materials($order);
             foreach ($items as $item) {
                 $qty = (int) $item->quantity;
                 if ($qty <= 0) {
@@ -233,7 +249,7 @@ class InventoryService
                 return $this->deductForOrder($order, $actorId);
             }
 
-            $items = $order->items()->whereNotNull('variant_id')->orderBy('variant_id')->get();
+            $items = $this->materials($order);
             foreach ($items as $item) {
                 $qty = (int) $item->quantity;
                 if ($qty <= 0) {
@@ -314,7 +330,7 @@ class InventoryService
                 return false;
             }
 
-            $items = $order->items()->whereNotNull('variant_id')->orderBy('variant_id')->get();
+            $items = $this->materials($order);
             foreach ($items as $item) {
                 $qty = (int) $item->quantity;
                 if ($qty <= 0) {

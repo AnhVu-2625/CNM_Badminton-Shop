@@ -32,7 +32,7 @@ class CartController extends Controller
     public function addItem(CartItemRequest $request): JsonResponse
     {
         [$cart, $token, $merged] = $this->resolveForWrite($request, create: true);
-        $this->carts->add($cart, $request->integer('variant_id'), $request->integer('quantity', 1));
+        $this->carts->add($cart, $request->integer('variant_id'), $request->integer('quantity', 1), $request->validated('stringing'));
 
         return $this->respond($cart, $token, $merged, 'Đã thêm vào giỏ hàng.', 201);
     }

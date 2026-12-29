@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('payments/stripe/webhook', [StripeController::class, 'webhook']);
 
 Route::middleware(['auth:sanctum', 'role:CUSTOMER'])->group(function () {
-    Route::post('payments/orders/{orderId}/stripe-session', [StripeController::class, 'createSession']);
+    Route::post('payments/orders/{orderId}/stripe-session', [StripeController::class, 'createSession'])->name('payments.stripe.session');
 });
 
 Route::middleware('auth:sanctum')->group(function () {

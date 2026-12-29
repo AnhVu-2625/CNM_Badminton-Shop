@@ -171,11 +171,11 @@ class OrderWorkflowTest extends TestCase
     public function test_customer_cancels_a_pending_order_at_once_and_stock_returns_once(): void
     {
         $id = $this->order(3, 'BADMINTON10');
-        $this->assertSame([37, 1], [$this->stock(), Coupon::first()->used_count]);
+        $this->assertSame([37, 1], [$this->stock(), Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count]);
         $this->cancel($this->customer, $id)->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('message', 'Đã hủy đơn hàng.');
         $this->cancel($this->customer, $id)->assertStatus(422);
         $this->move($this->admin, $id, 'cancelled', ['note' => 'x'])->assertStatus(409);
-        $this->assertSame([40, 0], [$this->stock(), Coupon::first()->used_count]);
+        $this->assertSame([40, 0], [$this->stock(), Coupon::where('code', 'BADMINTON10')->firstOrFail()->used_count]);
     }
 
     public function test_confirmed_order_needs_a_request_that_staff_can_approve(): void

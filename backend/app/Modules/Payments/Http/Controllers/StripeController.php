@@ -111,7 +111,7 @@ class StripeController extends Controller
     {
         $user = $request->user();
         if (! $user->hasRole('ADMIN')) {
-            $hasPerm = $user->roles()->whereHas('permissions', fn ($q) => $q->where('name', 'manage_orders'))->exists();
+            $hasPerm = $user->hasPermission('manage_orders');
             if (! $hasPerm) {
                 return response()->json(['message' => 'Bạn chưa được cấp quyền xác nhận thu tiền đơn hàng.'], 403);
             }

@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Services;
 
 use App\Modules\Authentication\Models\User;
+use App\Modules\BadmintonUtilities\Services\Stringing;
 use App\Modules\CartCheckout\Services\BankTransfer;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderHistory;
@@ -64,8 +65,10 @@ class OrderPresenter
         return [
             ...$order->only(self::COMMON),
             'awaiting_payment' => $order->isAwaitingPayment(),
+            'string_reminder' => $order->stringReminder,
+            'can_remind' => Stringing::eligible($order),
             'items' => $order->items->map(fn (OrderItem $item) => [
-                ...$item->only(['id', 'product_id', 'variant_id', 'product_name', 'variant_name', 'sku', 'quantity', 'unit_price', 'line_total']),
+                ...$item->only(['id', 'product_id', 'variant_id', 'product_name', 'variant_name', 'sku', 'quantity', 'unit_price', 'line_total', 'stringing']),
                 'product' => $item->relationLoaded('product')
                     ? $item->product?->only(['id', 'name', 'slug', 'thumbnail', 'specs', 'status', 'category']) : null,
             ]),

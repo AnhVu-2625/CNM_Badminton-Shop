@@ -22,7 +22,7 @@ class CouponService
     public function __construct(private CouponCalculator $calculator, private PricingService $pricing) {}
 
     /** @return array{code: string, discount: int, coupon: Coupon} */
-    public function evaluate(string $code, int $subtotal, User $user, bool $lock = false): array
+    public function evaluate(string $code, int $subtotal, User $user, bool $lock = false, array $items = []): array
     {
         $coupon = Coupon::whereRaw('upper(code) = ?', [mb_strtoupper(trim($code))])
             ->when($lock, fn ($query) => $query->lockForUpdate())->first();
@@ -43,7 +43,7 @@ class CouponService
                 .number_format((float) $promotion->min_order_amount, 0, ',', '.').'₫.',
             default => null,
         };
-        $discount = $refusal ? 0 : $this->pricing->vnd($this->calculator->discountFor($coupon->code, $subtotal));
+        $discount = $refusal ? 0 : $this->pricing->vnd($this->calculator->discountFor($coupon->code, $subtotal, $user->id, $items));
         if (! $refusal && $discount <= 0) {
             $refusal = 'Mã giảm giá không áp dụng được cho đơn này.';
         }

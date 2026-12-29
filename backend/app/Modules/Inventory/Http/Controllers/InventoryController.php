@@ -145,9 +145,7 @@ class InventoryController extends Controller
             return;
         }
 
-        $hasPerm = $user->roles()
-            ->whereHas('permissions', fn ($q) => $q->where('name', 'manage_inventory'))
-            ->exists();
+        $hasPerm = $user->hasPermission('manage_inventory');
 
         if (! $hasPerm) {
             abort(403, 'Bạn chưa được cấp quyền thao tác nhập/xuất/điều chỉnh kho.');

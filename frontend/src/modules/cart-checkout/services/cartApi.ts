@@ -3,7 +3,10 @@ import { api } from "../../../services/api";
 import type { CartItem } from "../../../types/index";
 
 export type LineIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
+import type { Selection, Service } from "../../badminton-utilities/services/shared";
+
 export type CartLineData = CartItem & {
+  stringing?: Service;
   line_total: number;
   previous_price: number | null;
   max_quantity: number;
@@ -54,7 +57,7 @@ export type PlacedOrder = {
   total: string;
   coupon_code: string | null;
   placed_at: string;
-  items: { variant_id: number; product_name: string; variant_name: string | null; quantity: number; line_total: string }[];
+  items: { id: number; stringing?: Service; variant_id: number; product_name: string; variant_name: string | null; quantity: number; line_total: string }[];
   bank_transfer?: BankTransferInfo | null;
 };
 export type CheckoutPreview = {
@@ -74,8 +77,8 @@ async function cartRequest(method: "get" | "post" | "patch" | "delete", url: str
 }
 
 export const fetchCart = () => cartRequest("get", "/cart");
-export const addToCart = (variant_id: number, quantity: number) =>
-  cartRequest("post", "/cart/items", { variant_id, quantity });
+export const addToCart = (variant_id: number, quantity: number, stringing?: Selection) =>
+  cartRequest("post", "/cart/items", { variant_id, quantity, stringing });
 export const setQuantity = (id: number, quantity: number) =>
   cartRequest("patch", `/cart/items/${id}`, { quantity });
 /** Makes sure the cart holds at least this many, so buying right after "add to cart" does not double the quantity. */
