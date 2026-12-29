@@ -3,6 +3,7 @@
 namespace App\Modules\Orders\Services;
 
 use App\Modules\Orders\Models\Order;
+use App\Modules\Payments\Services\ExpirePendingPayments;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -20,6 +21,8 @@ class UnpaidOrders
             if (! Cache::add('orders:expire-unpaid', true, 60)) {
                 return;
             }
+            app(ExpirePendingPayments::class)->run();
+
             Order::where('status', 'pending')->where('payment_method', 'bank_transfer')->where('payment_status', 'pending')
                 ->where('placed_at', '<=', now()->subHours(Order::TRANSFER_HOURS))->orderBy('id')->limit(50)->pluck('id')
                 ->each(fn (int $id) => $this->workflow->expire($id));

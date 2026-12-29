@@ -62,8 +62,17 @@ class PaymentService
         return DB::transaction(function () use ($order, $actor, $currency, $frontendUrl, $minorAmount) {
             $lockedOrder = Order::whereKey($order->id)->lockForUpdate()->firstOrFail();
 
-            if ($lockedOrder->payment_status === 'paid') {
+            if (in_array($lockedOrder->status, ['cancelled', 'completed', 'returned'], true) || in_array($lockedOrder->payment_status, ['paid', 'refunded'], true)) {
                 throw ValidationException::withMessages(['order' => ['Đơn hàng đã được thanh toán.']]);
+            }
+
+            $existing = Payment::where('order_id', $lockedOrder->id)->where('provider', 'stripe')->latest('id')->lockForUpdate()->first();
+            if ($existing) {
+                $url = $existing->payload['checkout_url'] ?? $existing->payload['url'] ?? null;
+                if ($existing->status === 'pending' && $existing->expires_at?->isFuture() && filled($url)) {
+                    return ['payment' => $existing, 'checkout_url' => $url, 'session_id' => $existing->provider_session_id];
+                }
+                throw ValidationException::withMessages(['order' => ['Phiên thanh toán đã hết hạn hoặc không còn khả dụng. Vui lòng tạo đơn mới.']]);
             }
 
             // Reserve inventory while waiting for Stripe webhook (idempotent)
@@ -105,7 +114,7 @@ class PaymentService
                 'currency' => strtoupper($currency),
                 'status' => 'pending',
                 'expires_at' => $expiresAt,
-                'payload' => $session['raw'] ?? null,
+                'payload' => array_merge($session['raw'] ?? [], ['checkout_url' => $session['url']]),
             ]);
 
             $lockedOrder->update(['payment_status' => 'pending']);
@@ -375,7 +384,7 @@ class PaymentService
     private function resolvePaymentFromStripeObject(array $object): ?Payment
     {
         $sessionId = $object['id'] ?? null;
-        $paymentIntentId = $object['payment_intent'] ?? ($object['object'] ?? null) === 'payment_intent' ? ($object['id'] ?? null) : null;
+        $paymentIntentId = $object['payment_intent'] ?? (($object['object'] ?? null) === 'payment_intent' ? ($object['id'] ?? null) : null);
         $orderId = $object['metadata']['order_id'] ?? null;
 
         if (is_string($sessionId) && str_starts_with($sessionId, 'cs_')) {
@@ -484,7 +493,9 @@ class PaymentService
         $order->update($orderUpdates);
 
         // Commit reserved stock (or deduct directly) idempotently
-        $this->inventoryService->commitReservedForOrder($order, $order->user_id);
+        if ($order->status !== 'cancelled') {
+            $this->inventoryService->commitReservedForOrder($order, $order->user_id);
+        }
 
         PaymentEvent::create([
             'payment_id' => $payment->id,
@@ -495,7 +506,7 @@ class PaymentService
             'status' => 'processed',
             'amount' => $payment->amount,
             'currency' => $payment->currency,
-            'note' => 'Thanh toán Stripe thành công qua webhook.',
+            'note' => $order->status === 'cancelled' ? 'Đã nhận tiền cho đơn đã hủy; cần Admin hoàn tiền, không lấy lại tồn kho.' : 'Thanh toán Stripe thành công qua webhook.',
             'payload' => $rawEvent,
             'created_at' => now(),
         ]);
@@ -511,8 +522,8 @@ class PaymentService
         array $object,
         array $rawEvent
     ): array {
-        // Out-of-order guard: never downgrade an already paid/refunded payment
-        if (in_array($payment->status, ['paid', 'refunded'], true)) {
+        // A failure for an older session must not downgrade a successfully paid order.
+        if (in_array($payment->status, ['paid', 'refunded'], true) || in_array($order->payment_status, ['paid', 'refunded'], true)) {
             PaymentEvent::create([
                 'payment_id' => $payment->id,
                 'order_id' => $order->id,

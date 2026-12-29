@@ -1,5 +1,5 @@
 {
-  "branch": "integration/team-2026-12-29",
+  "branch": "main",
   "ownership_manifest": "config/module-ownership.json",
   "owner_snapshot_commit": "cb4f47e",
   "sources": {
@@ -29,5 +29,7 @@
     "user-management",
     "email"
   ],
-  "policy": "Use each owner snapshot as the baseline; isolate and document cross-module compatibility edits."
+  "policy": "Use each owner snapshot as the baseline; isolate and document cross-module compatibility edits.",
+  "merged_commit": "aa6e26bc1559055ed9d8446419f8c74fc92695ee",
+  "verification_report": "docs/verification/flow-review-2026-12-29/README.md"
 }

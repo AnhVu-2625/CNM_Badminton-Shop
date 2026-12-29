@@ -4,14 +4,14 @@ namespace App\Modules\BadmintonUtilities\Tests\Feature;
 
 use App\Modules\Authentication\Models\User;
 use App\Modules\BadmintonUtilities\Services\SendReminders;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class UtilitiesTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     private const ROOT = '/api/v1/';
 
@@ -24,9 +24,7 @@ class UtilitiesTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        if (DB::getDriverName() !== 'pgsql' || ! str_starts_with(DB::getDatabaseName(), 'm14_check_')) {
-            $this->markTestSkipped('Requires seeded m14_check_* PostgreSQL copy.');
-        }
+        $this->seed();
         $this->stringId = DB::table('string_options')->orderBy('id')->value('variant_id');
         $this->racket = DB::table('product_variants')->where('product_id', DB::table('products')->where('sku', 'VOT-YX-100ZZ')->value('id'))->min('id');
     }

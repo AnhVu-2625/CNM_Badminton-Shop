@@ -11,6 +11,7 @@ use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderItem;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
+use App\Modules\UserManagement\Database\Seeders\RolePermissionSeeder;
 use App\Modules\UserManagement\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -21,9 +22,15 @@ class CatalogApiTest extends TestCase
 
     private array $roles = [];
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(RolePermissionSeeder::class);
+    }
+
     private function role(string $name): Role
     {
-        return $this->roles[$name] ??= Role::create(['name' => $name, 'display_name' => $name]);
+        return $this->roles[$name] ??= Role::firstOrCreate(['name' => $name], ['display_name' => $name]);
     }
 
     private function user(string $role = 'CUSTOMER'): User

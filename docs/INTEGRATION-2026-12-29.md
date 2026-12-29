@@ -1,6 +1,6 @@
 # Bản tích hợp nhóm ngày 29/12/2026
 
-Nhánh kết quả: `integration/team-2026-12-29`.
+Nhánh kết quả: `main`. Bản tích hợp đã được đưa lên `main` tại `aa6e26b`; nhánh tích hợp tạm đã xóa theo yêu cầu. Các bổ sung sau rà soát được mô tả trong [báo cáo kiểm thử luồng](verification/flow-review-2026-12-29/README.md).
 
 ## Nguồn code và nguyên tắc
 
@@ -40,10 +40,10 @@ Chỉ dùng database PostgreSQL mới có tiền tố `m14_check_integration_` v
 
 - Frontend production build: đạt (`npm --prefix frontend run build`); còn cảnh báo bundle chính lớn hơn 500 kB.
 - Frontend unit tests: 63/63 đạt.
-- M14 trên database PostgreSQL có seed: 8/8 đạt, 128 assertions.
-- Đã chạy đủ 256 ca backend (các module còn lại và kiểm thử chung). Lượt này có 255 ca đạt, phát hiện một lỗi ưu tiên AI ở điểm nối M12/M14.
-- Sau khi sửa lỗi đó, chạy lại **toàn bộ M12: 11/11 đạt, 169 assertions**. Các phần backend khác không thay đổi sau lượt đầy đủ.
-- Đã chạy lại M14 sau sửa điểm nối chatbot: kết quả ghi ở dòng M14 phía trên. Như vậy 264 ca backend khác nhau đã được kiểm chứng; không còn lỗi kiểm thử được phát hiện chưa xử lý.
+- Backend: một lượt đầy đủ **280/280 tests, 3.969 assertions** trên PostgreSQL 17, bao gồm M14 tự seed, 12 ca duyệt sản phẩm và 4 ca mua hàng xuyên module.
+- Trình duyệt Chrome: **11/11 bước đạt**; đăng nhập, duyệt/từ chối, sửa sản phẩm nhiều phiên bản và giao diện mobile. Xem ảnh và kết quả tại báo cáo kiểm thử luồng.
+- M03 bổ sung giao dịch khóa yêu cầu, kiểm tra dữ liệu trước/sau, lịch sử, phạm vi nhân viên, hủy và chống duyệt lặp; dùng chung hợp đồng dữ liệu với M02. Duyệt không tự nhập kho.
+- M05 bổ sung tái sử dụng phiên Stripe còn hạn, trả kho/lượt mã cho đơn bỏ dở và xử lý tiền đến muộn sau khi đơn hết hạn. M02 sửa giữ ID, giá, tồn của phiên bản khác và thương hiệu trống khi chỉnh sửa.
 
 Để đối chiếu phần Mỹ:
 
@@ -57,5 +57,5 @@ Kết quả phải rỗng. Để xem riêng phần tích hợp so với bản g�
 
 - Facebook còn phụ thuộc việc xác minh tài khoản Meta và cấu hình ứng dụng hợp lệ.
 - Gửi email thật/Google/Stripe/AI trên môi trường triển khai cần cấu hình của môi trường đó; kết quả kiểm thử nội bộ không chứng minh dịch vụ thật đã được cấu hình trên Render.
-- M03 đang giữ đúng bản của Vũ; việc merge không thay thế phần phát triển và kiểm thử riêng còn thiếu của module này.
-- Bản merge được push lên nhánh tích hợp riêng, chưa cập nhật `main` hoặc triển khai Render.
+- M03 được hoàn thiện tiếp trên bản gốc của Vũ; các thay đổi và hợp đồng được ghi trong [tài liệu M03](features/03-product-approvals/docs/IMPLEMENTATION.md).
+- Cập nhật code trên `main` không đồng nghĩa Render đã chạy phiên bản mới; cần nghiệm thu riêng môi trường triển khai.

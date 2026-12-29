@@ -1,0 +1,16 @@
+{
+  "checks": [
+    "Login renders as a standalone page",
+    "Admin signs in through the browser form",
+    "Approval dialog presents before and after data",
+    "Rejecting without a reason displays a validation message",
+    "Approving from the browser creates the product with zero stock",
+    "Editing in the browser preserves existing variant IDs and other stock",
+    "Editing a product without a brand keeps its brand unset",
+    "Editing only a product name preserves both variant prices",
+    "Registration fits a mobile viewport",
+    "Product and stringing controls fit a mobile viewport",
+    "No unhandled JavaScript exceptions or HTTP 5xx responses"
+  ],
+  "faults": []
+}

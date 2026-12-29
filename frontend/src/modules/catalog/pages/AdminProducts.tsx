@@ -32,6 +32,7 @@ import {
 type AdminTab = "products" | "categories" | "brands";
 
 interface ProductFormState {
+  variant_id: number | null;
   id: number | null;
   name: string;
   sku: string;
@@ -43,21 +44,24 @@ interface ProductFormState {
   short_description: string;
   variant_sku: string;
   variant_name: string;
+  variant_price: string;
   variant_qty: string;
 }
 
 const EMPTY_PRODUCT_FORM: ProductFormState = {
+  variant_id: null,
   id: null,
   name: "",
   sku: "",
   category_id: 1,
-  brand_id: 1,
+  brand_id: 0,
   base_price: "0",
   status: "active",
   is_featured: false,
   short_description: "",
   variant_sku: "",
   variant_name: "Mặc định",
+  variant_price: "",
   variant_qty: "10",
 };
 
@@ -113,7 +117,6 @@ export function AdminProducts() {
       setForm((prev) => ({
         ...prev,
         category_id: prev.id ? prev.category_id : cList[0]?.id ?? prev.category_id,
-        brand_id: prev.id ? prev.brand_id : bList[0]?.id ?? prev.brand_id,
       }));
     } catch {
       // Keep defaults if offline.
@@ -174,14 +177,16 @@ export function AdminProducts() {
       name: p.name,
       sku: p.sku,
       category_id: p.category?.id ?? categories[0]?.id ?? 1,
-      brand_id: p.brand?.id ?? brands[0]?.id ?? 1,
+      brand_id: p.brand?.id ?? 0,
       base_price: String(p.base_price),
       status: p.status || "active",
       is_featured: Boolean(p.is_featured),
       short_description: p.short_description || "",
       variant_sku: firstVar?.sku || `${p.sku}-STD`,
       variant_name: firstVar?.name || "Mặc định",
-      variant_qty: String(firstVar?.inventory?.quantity ?? 10),
+      variant_price: String(firstVar?.price ?? p.base_price),
+      variant_id: firstVar?.id ?? null,
+      variant_qty: String(firstVar?.inventory?.quantity ?? 0),
     });
     setMsg("");
     setErr("");
@@ -195,23 +200,27 @@ export function AdminProducts() {
     try {
       const price = Number(form.base_price);
       const variantSku = (form.variant_sku || `${form.sku}-STD`).trim();
+      const editedVariant = {
+        id: form.variant_id ?? undefined,
+        sku: variantSku,
+        name: form.variant_name.trim() || "Mặc định",
+        price: form.variant_price.trim() === "" ? price : Number(form.variant_price),
+        ...(isAdmin ? { quantity: Math.max(0, Number(form.variant_qty) || 0) } : {}),
+      };
+      const existingVariants = items.find((item) => item.id === form.id)?.variants ?? [];
+      const variants = form.id && form.variant_id
+        ? existingVariants.map((variant) => variant.id === form.variant_id ? { ...variant, ...editedVariant } : { ...variant, name: variant.name ?? "" })
+        : [editedVariant];
       const payload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
         category_id: Number(form.category_id),
-        brand_id: Number(form.brand_id),
+        brand_id: form.brand_id || null,
         base_price: price,
         status: form.status,
         is_featured: form.is_featured,
         short_description: form.short_description.trim(),
-        variants: [
-          {
-            sku: variantSku,
-            name: form.variant_name.trim() || "Mặc định",
-            price,
-            quantity: Math.max(0, Number(form.variant_qty) || 0),
-          },
-        ],
+        variants,
       };
 
       const res = form.id
@@ -225,7 +234,7 @@ export function AdminProducts() {
       setForm({
         ...EMPTY_PRODUCT_FORM,
         category_id: categories[0]?.id ?? 1,
-        brand_id: brands[0]?.id ?? 1,
+        brand_id: 0,
       });
       await loadProducts();
     } catch (e) {
@@ -573,6 +582,7 @@ export function AdminProducts() {
                   setForm({ ...form, brand_id: Number(e.target.value) })
                 }
               >
+                <option value={0}>Chưa chọn thương hiệu</option>
                 {brands.length > 0 ? (
                   brands.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -615,7 +625,17 @@ export function AdminProducts() {
                 className="input"
                 type="number"
                 min={0}
-                placeholder="Tồn đầu"
+                aria-label="Giá phiên bản"
+                placeholder="Giá phiên bản (mặc định bằng giá bán)"
+                value={form.variant_price}
+                onChange={(e) => setForm({ ...form, variant_price: e.target.value })}
+              />
+              <input
+                className="input"
+                type="number"
+                min={0}
+                placeholder={isAdmin ? "Tồn kho" : "Nhập kho sau khi được duyệt"}
+                disabled={!isAdmin}
                 value={form.variant_qty}
                 onChange={(e) =>
                   setForm({ ...form, variant_qty: e.target.value })

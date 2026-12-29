@@ -8,6 +8,10 @@ README giữ phạm vi và phân công ổn định; **chỉ cập nhật tiến
 
 Phạm vi và tải ước lượng chính thức xem [bảng phân công README](README.md#phân-công-cho-5-thành-viên). Rà lại tải hằng tuần theo [quy trình nhóm](docs/TEAM-WORKFLOW.md#cân-tải-và-trách-nhiệm-bàn-giao).
 
+## Rà soát tích hợp 29/12/2026
+
+Bản ghép năm thành viên đã có trên `main` tại `aa6e26b`. Rà soát sau merge: **280/280 test backend, 3.969 assertions; 63/63 test frontend; build đạt; 11/11 bước trình duyệt đạt**. Đã bổ sung luồng M03, giữ dữ liệu khi sửa sản phẩm và xử lý đơn Stripe bỏ dở. [Kết quả, phạm vi và ảnh](docs/verification/flow-review-2026-12-29/README.md). M01/M10/M11 giữ nguyên so với `my` tại `2d73978`. Các ô nghiệm thu dịch vụ thật/PDF chưa được xác nhận vẫn để trống.
+
 ## Viết ở đâu?
 
 | Loại việc | Vị trí trong module được giao |
@@ -46,7 +50,7 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - [x] Kiểm thử: sai mật khẩu, tài khoản khóa, OTP sai/hết hạn/dùng lại, callback thất bại, sửa địa chỉ người khác bị từ chối.
 - [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
-**Bằng chứng:** nhánh bàn giao `my` (chờ tích hợp nhóm, chưa merge); bộ TV1 **50 tests, 461 assertions** trên PostgreSQL 17; FE **14 tests** và production build đạt. [API/hướng dẫn](docs/features/01-authentication/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/features/01-authentication/docs/VERIFICATION.md).
+**Bằng chứng:** nhánh bàn giao `my` (đã tích hợp vào `main`, giữ nguyên cây module); bộ TV1 **50 tests, 461 assertions** trên PostgreSQL 17; FE **14 tests** và production build đạt. [API/hướng dẫn](docs/features/01-authentication/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/features/01-authentication/docs/VERIFICATION.md).
 
 ### M10 — Quản lý người dùng
 
@@ -62,7 +66,7 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - [x] BE: khóa hoặc thay quyền phải tác động đến phiên/API; bảo vệ quy tắc tài khoản Admin cuối cùng.
 - [x] FE: nối API quản lý tài khoản và dialog; phân biệt khách hàng/nhân viên/Admin.
 - [x] M10 bổ sung: lịch sử mua theo user_id (Admin, chỉ đọc, phân trang, giữ lịch sử xóa mềm); API/UI gán quyền nghiệp vụ nhân viên, migration riêng, thu hồi token và middleware kiểm quyền.
-- [ ] Tích hợp nhóm: chủ M06/M07 gắn middleware quyền chi tiết của M10 vào API đơn/kho; không sửa module của thành viên khác.
+- [x] Tích hợp nhóm: M06/M07 sử dụng quyền hiệu lực M10 tại lớp xử lý API; đã kiểm thử phân quyền trong bộ tích hợp, không sửa cây module Mỹ.
 - [x] Kiểm thử: tự nâng quyền, truy cập sai vai trò, token tài khoản bị khóa, xóa/khóa Admin cuối cùng.
 - [x] Bàn giao code: hợp đồng API/schema, ảnh UI và hướng dẫn cấu hình trong docs của module. Nghiệm thu dịch vụ ngoài còn chờ như ghi trên.
 
@@ -79,9 +83,9 @@ Nhánh gợi ý: `feature/tv1-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Phối hợp:** Mỹ (TV1)/M01: OTP; Huyền (TV3)/M06 và Thu (TV4)/M05: sự kiện đơn/thanh toán; Vũ (TV2)/M14: nhắc cước.
 
 - [x] BE: template/service OTP, đơn, thanh toán, nhắc cước; M01 đã gọi OTP, hợp đồng bàn giao M05/M06/M14 có trong tài liệu.
-- [x] M11 bổ sung: welcome sau xác minh OTP (đã nối M01); email thay đổi trạng thái đơn có khóa sự kiện chống trùng, template và test riêng (chờ M06 gọi).
+- [x] M11 bổ sung: welcome sau xác minh OTP (đã nối M01); email thay đổi trạng thái đơn có khóa sự kiện chống trùng, template và test riêng; provider tích hợp đã nối sự kiện M06.
 - [ ] Dịch vụ ngoài: preview local đã dùng Gmail SMTP, gửi OTP đăng ký thật thành công và người dùng xác nhận nhận thư (28/12); còn cấu hình/nghiệm thu gửi email trên server.
-- [ ] Tích hợp nhóm: Huyền/Thu/Vũ nối lời gọi email vào sự kiện M06/M05/M14; Mỹ không sửa code các module này.
+- [x] Tích hợp nhóm: đã nối thông báo M06/M05 qua provider chung và M14 qua dịch vụ nhắc cước; luồng liên module đã đạt kiểm thử với Mail fake.
 - [x] BE: gửi sau commit, retry và chống gửi trùng; không ghi OTP/khóa bí mật vào log.
 - [x] FE: component gửi lại email/trạng thái nếu cần; màn OTP/quên mật khẩu vẫn thuộc M01.
 - [x] Kiểm thử: Mail/Queue fake, commit/rollback, retry/dedupe, lỗi SMTP an toàn, OTP hết hạn bị hủy.
@@ -106,13 +110,13 @@ Nhánh gợi ý: `feature/tv2-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** ProductApprovalController.php; pages/ApprovalsPanel.tsx; services/ và components/ của module.
 - **Phối hợp:** Quốc (TV5)/M02: hợp đồng cập nhật sản phẩm; Thu (TV4)/M07: duyệt sản phẩm không tự sinh tồn.
 
-- [ ] BE: nhân viên tạo yêu cầu thêm/sửa/ẩn sản phẩm; lưu nội dung trước/sau, lý do và lịch sử.
-- [ ] BE: Admin duyệt/từ chối trong transaction; chỉ áp dụng yêu cầu đang chờ và áp dụng đúng một lần.
-- [ ] FE: nối API danh sách, gửi yêu cầu, xem khác biệt và dialog duyệt; nhân viên chỉ xem phạm vi được phép.
-- [ ] Kiểm thử: nhân viên tự duyệt bị chặn, duyệt lặp không cập nhật lần nữa, từ chối không đổi catalog và không tăng tồn.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: nhân viên tạo yêu cầu thêm/sửa/ẩn sản phẩm; lưu nội dung trước/sau, lý do và lịch sử.
+- [x] BE: Admin duyệt/từ chối trong transaction; chỉ áp dụng yêu cầu đang chờ và áp dụng đúng một lần.
+- [x] FE: nối API danh sách, gửi yêu cầu, xem khác biệt và dialog duyệt; nhân viên chỉ xem phạm vi được phép.
+- [x] Kiểm thử: nhân viên tự duyệt bị chặn, duyệt lặp không cập nhật lần nữa, từ chối không đổi catalog và không tăng tồn.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành code:** 12 ca M03 trong bộ 280 ca PostgreSQL; trình duyệt tạo/duyệt và chặn từ chối thiếu lý do. [Hợp đồng và quy tắc](docs/features/03-product-approvals/docs/IMPLEMENTATION.md) · [Kết quả và ảnh](docs/verification/flow-review-2026-12-29/README.md). Chưa xuất báo cáo PDF.
 
 ### M14 — Tư vấn và tiện ích cầu lông
 

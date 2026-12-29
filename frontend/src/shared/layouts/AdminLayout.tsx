@@ -14,6 +14,8 @@ import { useAuth } from "../auth/AuthProvider";
 import "../styles/admin.css";
 
 const ITEMS = [
+  { to: "/admin/reviews", label: "Đánh giá", icon: approvalsIcon, adminOnly: true },
+  { to: "/employee/customers", label: "Khách hàng", icon: overviewIcon, employeeOnly: true },
   { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon },
   { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon },
   { to: "/admin/users", label: "Tài khoản", icon: overviewIcon, adminOnly: true },
@@ -51,7 +53,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const sidebar = useRef<HTMLElement>(null);
   const waiting = useWaiting(pathname);
   const isAdmin = !!user?.roles.includes("ADMIN");
-  const items = ITEMS.filter((item) => isAdmin || !item.adminOnly);
+  const items = ITEMS.filter((item) => (isAdmin || !item.adminOnly) && (!item.employeeOnly || !isAdmin));
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1000px)");
