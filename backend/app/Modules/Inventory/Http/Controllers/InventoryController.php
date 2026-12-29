@@ -3,101 +3,154 @@
 namespace App\Modules\Inventory\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Authentication\Models\User;
 use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Models\Stocktaking;
 use App\Modules\Inventory\Models\StockTransaction;
-use App\Modules\Inventory\Services\StockReceipt;
-use Illuminate\Database\Eloquent\Builder;
-use Illuminate\Http\JsonResponse;
+use App\Modules\Inventory\Services\InventoryService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class InventoryController extends Controller
 {
-    /** What can still be sold; the same definition as checkout (M04) and the reports (M13). */
-    private const SELLABLE = '(inventories.quantity - inventories.reserved_quantity)';
-
-    public function inventory(Request $request): JsonResponse
+    public function inventory(Request $request)
     {
-        $request->validate([
-            'q' => 'nullable|string|max:100', 'category' => 'nullable|string|max:255', 'state' => 'nullable|in:low,ok,out',
-            'sort' => 'nullable|in:low,name,updated', 'per_page' => 'nullable|integer|min:1|max:50',
+        $q = Inventory::with(['variant.product:id,name,sku'])->orderBy('quantity');
+
+        if ($request->query('low')) {
+            $q->whereColumn('quantity', '<=', 'min_stock');
+        }
+
+        if ($search = trim((string) $request->query('q', ''))) {
+            $lower = '%'.mb_strtolower($search).'%';
+            $q->whereHas('variant', function ($vq) use ($lower) {
+                $vq->whereRaw('LOWER(sku) LIKE ?', [$lower])
+                    ->orWhereRaw('LOWER(name) LIKE ?', [$lower])
+                    ->orWhereHas('product', fn ($pq) => $pq->whereRaw('LOWER(name) LIKE ?', [$lower])->orWhereRaw('LOWER(sku) LIKE ?', [$lower]));
+            });
+        }
+
+        return response()->json($q->paginate(min((int) $request->query('per_page', 20), 100)));
+    }
+
+    public function transactions(Request $request)
+    {
+        $q = StockTransaction::with([
+            'variant.product:id,name,sku',
+            'performer:id,name,username',
+        ])->orderByDesc('id');
+
+        if ($variantId = $request->query('variant_id')) {
+            $q->where('variant_id', (int) $variantId);
+        }
+
+        if ($type = $request->query('type')) {
+            $q->where('type', $type);
+        }
+
+        return response()->json($q->paginate(min((int) $request->query('per_page', 20), 100)));
+    }
+
+    public function mutate(Request $request, InventoryService $service)
+    {
+        $this->ensureInventoryPermission($request);
+
+        $data = $request->validate([
+            'variant_id' => 'required|integer|exists:product_variants,id',
+            'type' => 'required|in:import,export,adjust',
+            'quantity' => 'required|integer|not_in:0',
+            'note' => 'required|string|max:500',
         ]);
-        $matching = $this->tracked()
-            ->when($request->query('q'), fn ($query, $s) => $query->whereHas('variant', fn ($variant) => $variant->where(fn ($w) => $w
-                ->whereLike('sku', "%$s%")->orWhereLike('name', "%$s%")->orWhereHas('product', fn ($p) => $p->whereLike('name', "%$s%")))))
-            ->when($request->query('category'), fn ($query, $slug) => $query->whereHas('variant.product.category', fn ($c) => $c->where('slug', $slug)));
-        // "low" is the older name of the same filter.
-        $state = $request->query('state') ?: ($request->query('low') ? 'low' : null);
-        $list = $this->inState(clone $matching, $state)->with(['variant.product:id,name,sku,slug,status,thumbnail,category_id', 'variant.product.category:id,name,slug']);
-        match ($request->query('sort')) {
-            'updated' => $list->orderByDesc('inventories.updated_at'),
-            'name' => $list->join('product_variants', 'product_variants.id', '=', 'inventories.variant_id')
-                ->join('products', 'products.id', '=', 'product_variants.product_id')->select('inventories.*')->orderBy('products.name'),
-            default => $list->orderByRaw(self::SELLABLE),
-        };
+
+        $tx = $service->adjust(
+            (int) $data['variant_id'],
+            $data['type'],
+            (int) $data['quantity'],
+            $request->user()->id,
+            $data['note']
+        );
+
+        DB::table('audit_logs')->insert([
+            'user_id' => $request->user()->id,
+            'action' => 'inventory.'.$data['type'],
+            'auditable_type' => Inventory::class,
+            'auditable_id' => $tx->inventory_id,
+            'old_values' => json_encode(['quantity' => $tx->quantity_before]),
+            'new_values' => json_encode(['quantity' => $tx->quantity_after, 'note' => $data['note']]),
+            'ip' => $request->ip(),
+            'user_agent' => $request->userAgent(),
+            'created_at' => now(),
+        ]);
 
         return response()->json([
-            ...$list->orderBy('inventories.id')->paginate($request->integer('per_page', 20))->toArray(),
-            'counts' => $this->counts($matching),
-            'summary' => $this->counts($this->tracked()),
-            'can_receive' => StockReceipt::allows($request->user()),
-        ]);
+            'data' => $tx->load(['variant.product:id,name,sku', 'inventory', 'performer:id,name,username']),
+            'message' => 'Cập nhật tồn kho thành công.',
+        ], 201);
     }
 
-    /** One variant with its latest movements. */
-    public function show(string $id): JsonResponse
+    public function stocktakings(Request $request)
     {
-        $inventory = Inventory::with(['variant.product:id,name,sku,slug,status,thumbnail,category_id', 'variant.product.category:id,name,slug'])->findOrFail((int) $id);
-        $movements = StockTransaction::where('inventory_id', $inventory->id)->orderByDesc('id')->limit(20)->get();
-        $people = User::withTrashed()->whereIn('id', $movements->pluck('performed_by')->filter())->pluck('name', 'id');
+        $q = Stocktaking::with(['items.variant.product:id,name,sku', 'creator:id,name'])->orderByDesc('id');
 
-        return response()->json(['data' => [
-            ...$inventory->toArray(),
-            'movements' => $movements->map(fn (StockTransaction $move) => [
-                'type' => $move->type, 'quantity' => $move->quantity, 'note' => $move->note,
-                'at' => $move->created_at, 'actor' => $people[$move->performed_by] ?? null,
-            ]),
-        ]]);
+        return response()->json($q->paginate(min((int) $request->query('per_page', 15), 50)));
     }
 
-    public function receive(Request $request, StockReceipt $receipt): JsonResponse
+    public function createStocktaking(Request $request, InventoryService $service)
     {
-        abort_unless(StockReceipt::allows($request->user()), 403, 'Bạn chưa được cấp quyền nhập kho.');
+        $this->ensureInventoryPermission($request);
+
         $data = $request->validate([
-            'items' => 'required|array|min:1|max:50',
-            'items.*.variant_id' => 'required|integer|distinct',
-            'items.*.quantity' => 'required|integer|min:1|max:10000',
             'note' => 'nullable|string|max:500',
-        ], [
-            'items.*.quantity.*' => 'Số lượng nhập phải từ 1 đến 10.000.',
-            'items.*.variant_id.distinct' => 'Mỗi mã chỉ nhập một dòng.',
+            'complete_now' => 'sometimes|boolean',
+            'items' => 'required|array|min:1',
+            'items.*.variant_id' => 'required|integer|exists:product_variants,id|distinct',
+            'items.*.counted_qty' => 'required|integer|min:0',
+            'items.*.note' => 'nullable|string|max:500',
         ]);
-        $total = $receipt->record($request->user(), $data['items'], $data['note'] ?? null);
 
-        return response()->json(['message' => 'Đã nhập '.$total.' sản phẩm vào kho.'], 201);
+        $stocktaking = $service->createStocktaking(
+            $request->user()->id,
+            $data['items'],
+            $data['note'] ?? null,
+            (bool) ($data['complete_now'] ?? false)
+        );
+
+        return response()->json([
+            'data' => $stocktaking,
+            'message' => $stocktaking->status === 'completed'
+                ? 'Đã tạo và hoàn tất phiếu kiểm kê.'
+                : 'Đã tạo phiếu kiểm kê nháp.',
+        ], 201);
     }
 
-    private function tracked(): Builder
+    public function completeStocktaking(Request $request, int $id, InventoryService $service)
     {
-        return Inventory::query()->whereHas('variant', fn ($variant) => $variant->whereHas('product'));
+        $this->ensureInventoryPermission($request);
+
+        $stocktaking = $service->completeStocktaking($id, $request->user()->id);
+
+        return response()->json([
+            'data' => $stocktaking,
+            'message' => 'Đã hoàn tất đối soát kiểm kê kho.',
+        ]);
     }
 
-    /** "low" matches the warning on the dashboard: products the shop stopped selling do not need restocking. */
-    private function inState(Builder $query, ?string $state): Builder
+    private function ensureInventoryPermission(Request $request): void
     {
-        $low = fn ($q) => $q->whereRaw(self::SELLABLE.' <= inventories.min_stock')->whereHas('variant', fn ($variant) => $variant
-            ->where('is_active', true)->whereHas('product', fn ($p) => $p->whereIn('status', ['active', 'out_of_stock'])));
+        $user = $request->user();
+        if (! $user) {
+            abort(401);
+        }
 
-        return match ($state) {
-            'low' => $query->where($low),
-            'ok' => $query->whereNot($low),
-            'out' => $query->whereRaw(self::SELLABLE.' <= 0'),
-            default => $query,
-        };
-    }
+        if ($user->hasRole('ADMIN')) {
+            return;
+        }
 
-    private function counts(Builder $query): array
-    {
-        return ['all' => (clone $query)->count(), ...collect(['low', 'ok', 'out'])->mapWithKeys(fn ($state) => [$state => $this->inState(clone $query, $state)->count()])->all()];
+        $hasPerm = $user->roles()
+            ->whereHas('permissions', fn ($q) => $q->where('name', 'manage_inventory'))
+            ->exists();
+
+        if (! $hasPerm) {
+            abort(403, 'Bạn chưa được cấp quyền thao tác nhập/xuất/điều chỉnh kho.');
+        }
     }
 }
