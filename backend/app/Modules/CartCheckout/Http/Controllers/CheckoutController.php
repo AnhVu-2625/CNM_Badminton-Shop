@@ -5,7 +5,7 @@ namespace App\Modules\CartCheckout\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\Catalog\Models\ProductVariant;
-use App\Modules\Inventory\Models\StockTransaction;
+use App\Modules\BadmintonUtilities\Services\Stringing;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Models\OrderItem;
 use App\Modules\Promotions\Services\CouponCalculator;
@@ -29,17 +29,18 @@ class CheckoutController extends Controller
             'coupon_code' => 'nullable|string',
             'items' => 'nullable|array', // guest can pass items directly
             'items.*.variant_id' => 'required_with:items|integer|exists:product_variants,id',
+            'items.*.stringing' => 'nullable|array',
             'items.*.quantity' => 'required_with:items|integer|min:1',
         ]);
 
-        $user = $request->user();
+        $user = $request->user('sanctum');
         $items = $data['items'] ?? null;
         if (! $items) {
             $cart = $this->resolveCart($request, false);
             if (! $cart || $cart->items->isEmpty()) {
                 return response()->json(['message' => 'Giỏ hàng trống.'], 422);
             }
-            $items = $cart->items->map(fn ($i) => ['variant_id' => $i->variant_id, 'quantity' => $i->quantity])->all();
+            $items = $cart->items->map(fn ($i) => ['variant_id' => $i->variant_id, 'quantity' => $i->quantity, 'stringing' => $i->stringing, 'cart_price' => $i->unit_price])->all();
         }
 
         $order = DB::transaction(function () use ($data, $user, $items, $request) {
@@ -53,10 +54,14 @@ class CheckoutController extends Controller
                 if ($qty > $available) {
                     abort(422, "Sản phẩm {$variant->product->name} không đủ tồn kho.");
                 }
-                $unit = $variant->price;
+                $service = Stringing::quote($variant, $it['stringing'] ?? null, $qty);
+                $unit = $variant->price + ($service['extra'] ?? 0);
+                if ($service && isset($it['cart_price']) && $unit != $it['cart_price']) {
+                    abort(422, 'Giá căng cước đã thay đổi. Vui lòng cập nhật giỏ hàng.');
+                }
                 $line = $unit * $qty;
                 $subtotal += $line;
-                $lines[] = compact('variant', 'qty', 'unit', 'line', 'inv');
+                $lines[] = compact('variant', 'qty', 'unit', 'line', 'service');
             }
             $discount = app(CouponCalculator::class)->discountFor($data['coupon_code'] ?? null, $subtotal);
             $shipping = $subtotal >= 1000000 ? 0 : 30000;
@@ -73,12 +78,14 @@ class CheckoutController extends Controller
                 OrderItem::create([
                     'order_id' => $order->id, 'product_id' => $l['variant']->product_id, 'variant_id' => $l['variant']->id,
                     'product_name' => $l['variant']->product->name, 'variant_name' => $l['variant']->name, 'sku' => $l['variant']->sku,
-                    'quantity' => $l['qty'], 'unit_price' => $l['unit'], 'line_total' => $l['line'],
+                    'quantity' => $l['qty'], 'unit_price' => $l['unit'], 'line_total' => $l['line'], 'stringing' => $l['service'],
                 ]);
                 // decrement now for non-stripe; stripe should be decremented on confirmed webhook in production-hardening phase
                 if ($data['payment_method'] !== 'stripe') {
-                    $l['inv']->decrement('quantity', $l['qty']);
-                    StockTransaction::create(['variant_id' => $l['variant']->id, 'inventory_id' => $l['inv']->id, 'type' => 'sale', 'quantity' => -$l['qty'], 'reference_type' => 'order', 'reference_id' => $order->id, 'performed_by' => $user?->id, 'created_at' => now()]);
+                    Stringing::move($l['variant']->id, -$l['qty'], $order, $user?->id);
+                }
+                if ($l['service']) {
+                    Stringing::move($l['service']['variant_id'], -$l['qty'], $order, $user?->id);
                 }
             }
             $cart = $this->resolveCart($request, false);
@@ -94,7 +101,7 @@ class CheckoutController extends Controller
 
     private function resolveCart(Request $request, bool $create = true): ?Cart
     {
-        $user = $request->user();
+        $user = $request->user('sanctum');
         if ($user) {
             return $create ? Cart::firstOrCreate(['user_id' => $user->id]) : Cart::with('items.variant.product')->where('user_id', $user->id)->first();
         }
