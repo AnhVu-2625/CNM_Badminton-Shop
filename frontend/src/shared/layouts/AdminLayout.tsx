@@ -3,6 +3,7 @@ import {
   CheckSquare,
   LayoutDashboard,
   Menu,
+  MessageSquareQuote,
   Package,
   ShoppingCart,
 } from "lucide-react";
@@ -69,6 +70,16 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     },
 
     { to: "/admin/inventory", label: "Tồn kho", icon: <Boxes size={18} /> },
+
+    ...(isAdmin
+      ? [
+          {
+            to: "/admin/reviews",
+            label: "Đánh giá",
+            icon: <MessageSquareQuote size={18} />,
+          },
+        ]
+      : []),
   ];
 
   return (

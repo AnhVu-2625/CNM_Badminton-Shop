@@ -7,6 +7,7 @@ import {
   ShieldCheck,
   ShoppingBag,
   Sparkles,
+  Star,
   Truck,
   UserRound,
   X,
@@ -182,7 +183,14 @@ export function ModernShell({
                 <ChevronRight size={15} />
               </Link>
             ))}
-            <Link to="/login">Tài khoản</Link>
+            {user ? (
+              <>
+                <Link to="/my-orders">Đơn hàng của tôi</Link>
+                <Link to="/my-reviews">Đánh giá của tôi</Link>
+              </>
+            ) : (
+              <Link to="/login">Tài khoản</Link>
+            )}
           </div>
         )}
       </header>
@@ -197,11 +205,23 @@ export function ModernShell({
       {user && (
         <div className="container-page shop-userbar">
           {user.roles.some((r) => r === "ADMIN" || r === "EMPLOYEE") ? (
-            <Link to={demoMode ? demoHome(user) : "/admin"}>
-              Vào trang quản trị <ArrowUpRight size={13} />
-            </Link>
+            <>
+              <Link to={demoMode ? demoHome(user) : "/admin"}>
+                Vào trang quản trị <ArrowUpRight size={13} />
+              </Link>
+              {user.roles.includes("ADMIN") && (
+                <Link to="/admin/reviews">
+                  <Star size={14} /> Kiểm duyệt đánh giá
+                </Link>
+              )}
+            </>
           ) : (
-            <Link to="/my-orders">Đơn hàng của tôi</Link>
+            <>
+              <Link to="/my-orders">Đơn hàng của tôi</Link>
+              <Link to="/my-reviews">
+                <Star size={14} /> Đánh giá của tôi
+              </Link>
+            </>
           )}
         </div>
       )}
@@ -247,6 +267,7 @@ export function ModernShell({
             <h3>Đồng hành cùng bạn</h3>
             <Link to="/cart">Giỏ hàng của bạn</Link>
             <Link to="/my-orders">Theo dõi đơn hàng</Link>
+            <Link to="/my-reviews">Đánh giá của tôi</Link>
             <Link to="/login">Đăng nhập tài khoản</Link>
             <Link to="/register">Trở thành thành viên</Link>
           </div>
