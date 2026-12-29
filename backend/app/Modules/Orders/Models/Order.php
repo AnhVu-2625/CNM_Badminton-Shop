@@ -15,6 +15,11 @@ class Order extends Model
 
     protected $casts = ['shipping_address' => 'array', 'billing_address' => 'array', 'subtotal' => 'decimal:2', 'discount_amount' => 'decimal:2', 'shipping_fee' => 'decimal:2', 'total' => 'decimal:2', 'placed_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime'];
 
+    public function stringReminder()
+    {
+        return $this->hasOne(\App\Modules\BadmintonUtilities\Models\StringReminder::class);
+    }
+
     public function items()
     {
         return $this->hasMany(OrderItem::class);

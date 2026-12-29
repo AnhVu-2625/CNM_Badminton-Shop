@@ -2,6 +2,7 @@
 
 namespace App\Modules\Orders\Http\Controllers;
 
+use App\Modules\BadmintonUtilities\Services\Stringing;
 use App\Http\Controllers\Controller;
 use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
@@ -12,7 +13,12 @@ class OrderController extends Controller
 {
     public function myOrders(Request $request)
     {
-        $orders = Order::with('items')->where('user_id', $request->user()->id)->orderByDesc('id')->paginate(10);
+        $orders = Order::with(['items', 'stringReminder'])->where('user_id', $request->user()->id)->orderByDesc('id')->paginate(10);
+
+        $rackets = DB::table('racket_specs')->pluck('product_id');
+        foreach ($orders as $order) {
+            $order->can_remind = $order->items->contains(fn ($i) => $i->stringing || $rackets->contains($i->product_id));
+        }
 
         return response()->json($orders);
     }
@@ -31,6 +37,11 @@ class OrderController extends Controller
             return response()->json(['message' => 'Không thể hủy đơn ở trạng thái hiện tại.'], 422);
         }
         DB::transaction(function () use ($order, $request) {
+            $order = Order::with('items.variant.inventory')->lockForUpdate()->findOrFail($order->id);
+            if ($order->items->contains(fn ($item) => $item->stringing !== null)) {
+                Stringing::cancel($order, $request->user()->id);
+                return;
+            }
             foreach ($order->items as $it) {
                 if ($it->variant?->inventory && $order->payment_method !== 'stripe') {
                     $it->variant->inventory->increment('quantity', $it->quantity);
@@ -64,8 +75,25 @@ class OrderController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $data = $request->validate(['status' => 'required|in:pending,confirmed,processing,shipping,completed,cancelled,returned']);
-        $order = Order::findOrFail($id);
-        $order->update(['status' => $data['status'], 'confirmed_at' => $data['status'] === 'confirmed' ? now() : $order->confirmed_at]);
+        $order = DB::transaction(function () use ($request, $id, $data) {
+            $order = Order::with('items')->lockForUpdate()->findOrFail($id);
+            $next = $data['status'];
+            if ($order->items->contains(fn ($item) => $item->stringing !== null)) {
+                if ($next === 'cancelled') {
+                    Stringing::cancel($order, $request->user()->id);
+                    return $order;
+                }
+                abort_if(in_array($order->status, ['cancelled', 'returned']) ||
+                    ($next === 'pending' && $order->status !== 'pending'), 422, 'Không thể mở lại đơn căng cước.');
+            }
+            $order->update(['status' => $next, 'confirmed_at' => $next === 'confirmed' ? now() : $order->confirmed_at]);
+            if ($next === 'completed' && $order->user_id && Stringing::eligible($order)) {
+                $reminder = $order->stringReminder()->firstOrNew();
+                $reminder->completed_at ??= now();
+                $reminder->reschedule();
+            }
+            return $order;
+        });
 
         return response()->json(['data' => $order, 'message' => 'Cập nhật trạng thái thành công.']);
     }
