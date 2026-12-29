@@ -27,6 +27,20 @@ export interface ChatbotReplyPayload {
   mode: ChatbotMode;
   products: ChatbotProduct[];
   orders: ChatbotOrder[];
+  attachments?: ChatAttachment[];
+}
+
+export interface ChatAttachment {
+  name: string;
+  mime: string;
+  size: number;
+  kind: "image" | "video" | "file";
+  url?: string;
+}
+
+export interface ChatHistoryItem {
+  role: "user" | "assistant";
+  content: string;
 }
 
 export interface ChatMessage {
@@ -36,22 +50,28 @@ export interface ChatMessage {
   mode?: ChatbotMode;
   products?: ChatbotProduct[];
   orders?: ChatbotOrder[];
+  attachments?: ChatAttachment[];
   error?: boolean;
   retryText?: string;
   createdAt: string;
 }
 
-const STORAGE_PREFIX = "badminton_chatbot_history_v1:";
+const STORAGE_PREFIX = "badminton_chatbot_history_v2:";
 
-export function chatbotStorageKey(userId: number | null | undefined): string {
-  return `${STORAGE_PREFIX}${userId ? `user_${userId}` : "guest"}`;
+export function chatbotStorageKey(
+  userId: number | null | undefined,
+  roleKey = "guest",
+): string {
+  const safeRole = roleKey.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") || "user";
+  return `${STORAGE_PREFIX}${safeRole}:${userId ? `user_${userId}` : "guest"}`;
 }
 
 export function loadChatHistory(
   userId: number | null | undefined,
+  roleKey = "guest",
 ): ChatMessage[] {
   try {
-    const raw = sessionStorage.getItem(chatbotStorageKey(userId));
+    const raw = localStorage.getItem(chatbotStorageKey(userId, roleKey));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed.slice(-30) : [];
@@ -62,21 +82,33 @@ export function loadChatHistory(
 
 export function saveChatHistory(
   userId: number | null | undefined,
+  roleKey: string,
   messages: ChatMessage[],
 ): void {
   try {
-    sessionStorage.setItem(
-      chatbotStorageKey(userId),
-      JSON.stringify(messages.slice(-30)),
+    const safeMessages = messages.slice(-30).map((message) => ({
+      ...message,
+      text: message.text.slice(0, 4000),
+      attachments: message.attachments?.map(({ url, ...attachment }) => ({
+        ...attachment,
+        ...(url && !/^(blob:|data:)/i.test(url) ? { url } : {}),
+      })),
+    }));
+    localStorage.setItem(
+      chatbotStorageKey(userId, roleKey),
+      JSON.stringify(safeMessages),
     );
   } catch {
     // Ignore storage quota errors in restricted browsers.
   }
 }
 
-export function clearChatHistory(userId: number | null | undefined): void {
+export function clearChatHistory(
+  userId: number | null | undefined,
+  roleKey = "guest",
+): void {
   try {
-    sessionStorage.removeItem(chatbotStorageKey(userId));
+    localStorage.removeItem(chatbotStorageKey(userId, roleKey));
   } catch {
     // Ignore storage access errors.
   }
@@ -106,9 +138,26 @@ export function extractChatbotErrorMessage(err: unknown): string {
 
 export async function sendChatbotMessage(
   message: string,
+  history: ChatHistoryItem[] = [],
+  attachments: File[] = [],
 ): Promise<ChatbotReplyPayload> {
   const trimmed = message.trim();
-  const response = await api.post("/chatbot/message", { message: trimmed });
+  const safeHistory = history.slice(-6).map((item) => ({
+      role: item.role,
+      content: item.content.slice(0, 1000),
+  }));
+  const payload: { message: string; history?: ChatHistoryItem[] } = { message: trimmed };
+  if (safeHistory.length > 0) payload.history = safeHistory;
+
+  const response = attachments.length > 0
+    ? await (() => {
+        const form = new FormData();
+        if (trimmed) form.append("message", trimmed);
+        form.append("history", JSON.stringify(safeHistory));
+        attachments.forEach((file) => form.append("attachments[]", file, file.name));
+        return api.post("/chatbot/message", form);
+      })()
+    : await api.post("/chatbot/message", payload);
   const data = response.data?.data ?? {};
   return {
     reply:
@@ -119,5 +168,23 @@ export async function sendChatbotMessage(
       data.mode === "ai" || data.mode === "fallback" ? data.mode : "rule-based",
     products: Array.isArray(data.products) ? data.products : [],
     orders: Array.isArray(data.orders) ? data.orders : [],
+    attachments: Array.isArray(data.attachments) ? data.attachments : [],
   };
+}
+
+const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const ALLOWED_CHAT_FILE_EXTENSIONS = new Set(["pdf", "txt", "doc", "docx"]);
+
+export function chatAttachmentKind(file: Pick<File, "name" | "type">): ChatAttachment["kind"] | null {
+  if (file.type.startsWith("image/")) return "image";
+  if (file.type.startsWith("video/")) return "video";
+  const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  return ALLOWED_CHAT_FILE_EXTENSIONS.has(extension) ? "file" : null;
+}
+
+export function validateChatAttachment(file: Pick<File, "name" | "type" | "size">): string | null {
+  if (!chatAttachmentKind(file)) return "Chỉ nhận ảnh, video, PDF, TXT, DOC hoặc DOCX.";
+  if (file.size <= 0) return "Tệp đính kèm đang rỗng.";
+  if (file.size > MAX_CHAT_ATTACHMENT_BYTES) return "Mỗi tệp đính kèm tối đa 10 MB.";
+  return null;
 }

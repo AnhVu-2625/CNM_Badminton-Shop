@@ -5,17 +5,14 @@
 - **Xác thực:** endpoint công khai; nếu gửi kèm `Authorization: Bearer <sanctum token>` thì backend xác định user hiện tại để tra cứu đơn của chính họ.
 - **Giới hạn:** `30 request / phút / IP` (middleware `throttle:30,1`). Vượt giới hạn trả `429`.
 - **Khóa AI:** module **chỉ đọc** từ `config('services.chatbot')` (không gọi `env()` lúc runtime nên an toàn với `php artisan config:cache`). Không bao giờ trả khóa ra response.
-  - **Lưu ý tích hợp:** `backend/config/services.php` và `.env.example` là file shared nên module không tự sửa. Nếu thiếu khóa `services.chatbot`, chatbot vẫn hoạt động ở `mode=rule-based` (không gọi AI). Thêm khối sau vào `config/services.php` trong PR tích hợp:
-    ```php
-    'chatbot' => [
-        'api_key' => env('CHATBOT_API_KEY'),
-        'base_url' => env('CHATBOT_BASE_URL', 'https://api.openai.com/v1'),
-        'model' => env('CHATBOT_MODEL', 'gpt-4o-mini'),
-        'timeout' => (int) env('CHATBOT_TIMEOUT', 8),
-        'provider' => env('CHATBOT_PROVIDER', 'openai'),
-    ],
+  - **Cấu hình provider (OpenAI / Gemini OpenAI-compatible):** khối `services.chatbot` đã khai báo trong `backend/config/services.php` (chỉ đọc qua `env('CHATBOT_*')`, tuyệt đối không hardcode khóa trong repo). Nếu chưa đặt `CHATBOT_API_KEY` trong `.env` local, chatbot tự chạy `mode=rule-based`. Ví dụ dùng Gemini local trong `backend/.env` (file gitignored):
+    ```env
+    CHATBOT_PROVIDER=gemini
+    CHATBOT_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+    CHATBOT_MODEL=gemini-3.5-flash-lite
+    CHATBOT_TIMEOUT=12
+    CHATBOT_API_KEY=<your-local-key>
     ```
-    và khai báo `CHATBOT_API_KEY` (tùy chọn `CHATBOT_BASE_URL`, `CHATBOT_MODEL`, `CHATBOT_TIMEOUT`, `CHATBOT_PROVIDER`) trong `.env.example` / `.env`.
 
 ## 1. Gửi tin nhắn chatbot
 
@@ -25,13 +22,18 @@
 
 ```json
 {
-  "message": "Tư vấn vợt Yonex dưới 5 triệu"
+  "message": "Tư vấn vợt Yonex dưới 5 triệu",
+  "history": [
+    { "role": "user", "content": "Mình mới chơi cầu lông" },
+    { "role": "assistant", "content": "Bạn nên chọn vợt cân bằng, nhẹ tay 4U." }
+  ]
 }
 ```
 
 | Trường | Kiểu | Bắt buộc | Ràng buộc |
 | --- | --- | --- | --- |
 | `message` | string | Có | Không rỗng sau khi trim, tối đa 1000 ký tự |
+| `history` | array | Không | Tối đa 10 lượt hội thoại gần nhất (`role`: `user` \| `assistant`, `content` ≤ 1000 ký tự) |
 
 ### Response 200
 
@@ -83,6 +85,7 @@ Vượt 30 request/phút/IP.
 ## Hành vi nghiệp vụ
 
 - **Tư vấn sản phẩm:** nhận diện thương hiệu, danh mục (vợt/giày/cầu/áo/quần/balo/phụ kiện), khoảng giá (`dưới 5 triệu`, `từ 500k đến 2tr`, ...), trình độ chơi (`người mới`, `dễ làm quen`, `trình độ cao`, `tấn công`...), lọc trực tiếp trên DB; **chỉ gợi ý sản phẩm còn hàng**; trả giá/tồn/link thật.
+- **Tri thức chuyên biệt Shop Cầu Lông (`BadmintonKnowledgeBase`):** tự động nạp ngữ cảnh chuyên môn theo chủ đề câu hỏi cho AI (thông số vợt `3U/4U/5U`, `G5`, cân bằng, độ cứng thân, mức căng `kg/lbs`, chọn giày/cầu/cước, gợi ý sản phẩm liên quan thật trong `catalog_overview`, kinh nghiệm mở & vận hành shop cầu lông, và quy trình xử lý sự cố/thắc mắc khách hàng như đứt cước, nhận nhầm mẫu/size, bảo hành khung vợt, đau cổ tay, phân biệt hàng chính hãng). Vẫn có câu trả lời dự phòng hữu ích ở chế độ `rule-based`.
 - **Không ngoài phạm vi dữ liệu:** nếu không tìm thấy sản phẩm khớp/còn hàng, trả lời chưa tìm thấy, đề nghị đổi bộ lọc và liên hệ shop; không tự bịa giá, tồn, khuyến mãi.
 - **Thông tin/chính sách shop:** trả địa chỉ, hotline, email, giờ mở cửa, giao hàng, đổi trả/bảo hành, **hướng dẫn cách đặt hàng** theo cấu hình `shop.info` (mặc định đồng bộ với `GET /api/v1/shop-info`).
 - **Tra cứu đơn:**

@@ -1,5 +1,8 @@
 import {
+  FileText,
+  Image as ImageIcon,
   MessageCircle,
+  Paperclip,
   RotateCcw,
   Send,
   Trash2,
@@ -12,18 +15,27 @@ import { money } from "../../../shared/ui/format";
 import "../chatbot.css";
 import {
   type ChatMessage,
+  type ChatAttachment,
   type ChatbotMode,
+  chatAttachmentKind,
   clearChatHistory,
   extractChatbotErrorMessage,
   loadChatHistory,
   saveChatHistory,
   sendChatbotMessage,
+  validateChatAttachment,
 } from "../services/chatbotApi";
+
+interface PendingChatAttachment {
+  file: File;
+  metadata: ChatAttachment;
+  previewUrl?: string;
+}
 
 const WELCOME_MSG: ChatMessage = {
   id: "welcome",
   from: "bot",
-  text: "Xin chào! Mình là Badminton Assistant. Mình có thể gợi ý vợt, giày theo tầm giá/thương hiệu, báo tồn kho thật, thông tin shop hoặc tra cứu đơn hàng của bạn.",
+  text: "Chào bạn, mình là Badminton Assistant của Badminton Shop. Mình hỗ trợ tư vấn cầu lông, sản phẩm và đơn hàng; bạn có thể gửi ảnh, video hoặc tài liệu để mình xem.",
   createdAt: new Date().toISOString(),
 };
 
@@ -44,28 +56,44 @@ const ORDER_STATUS_LABEL: Record<string, string> = {
 export function ChatWidget() {
   const { user } = useAuth();
   const userId = user?.id ?? null;
+  const roleKey = user?.roles?.length
+    ? [...user.roles].sort().join("+").toLowerCase()
+    : "guest";
 
+  return <ChatWidgetSession key={`${roleKey}:${userId ?? "guest"}`} userId={userId} roleKey={roleKey} />;
+}
+
+function ChatWidgetSession({ userId, roleKey }: { userId: number | null; roleKey: string }) {
   const [open, setOpen] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
+  const [pendingAttachments, setPendingAttachments] = useState<PendingChatAttachment[]>([]);
+  const [attachmentError, setAttachmentError] = useState("");
   const [msgs, setMsgs] = useState<ChatMessage[]>(() => {
-    const saved = loadChatHistory(userId);
+    const saved = loadChatHistory(userId, roleKey);
     return saved.length ? saved : [WELCOME_MSG];
   });
 
   const bodyRef = useRef<HTMLDivElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const objectUrlsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    const saved = loadChatHistory(userId);
+    const saved = loadChatHistory(userId, roleKey);
     setMsgs(saved.length ? saved : [WELCOME_MSG]);
-  }, [userId]);
+  }, [userId, roleKey]);
 
   useEffect(() => {
-    saveChatHistory(userId, msgs);
+    saveChatHistory(userId, roleKey, msgs);
     if (bodyRef.current) {
       bodyRef.current.scrollTop = bodyRef.current.scrollHeight;
     }
-  }, [msgs, userId, open, loading]);
+  }, [msgs, userId, roleKey, open, loading]);
+
+  useEffect(() => () => {
+    objectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    objectUrlsRef.current.clear();
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -79,20 +107,35 @@ export function ChatWidget() {
   const send = async (overrideText?: string) => {
     const raw = overrideText ?? input;
     const text = raw.trim();
-    if (!text || loading) return;
+    const queuedAttachments = pendingAttachments;
+    if ((!text && queuedAttachments.length === 0) || loading) return;
+
+    const history = msgs
+      .filter((m) => m.id !== "welcome" && !m.error && m.text.trim().length > 0)
+      .slice(-6)
+      .map((m) => ({
+        role: (m.from === "user" ? "user" : "assistant") as "user" | "assistant",
+        content: m.text.trim().slice(0, 1000),
+      }));
 
     const userMsg: ChatMessage = {
       id: `u_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       from: "user",
       text,
+      attachments: queuedAttachments.map(({ metadata, previewUrl }) => ({
+        ...metadata,
+        ...(previewUrl ? { url: previewUrl } : {}),
+      })),
       createdAt: new Date().toISOString(),
     };
     setMsgs((prev) => [...prev, userMsg]);
     if (overrideText === undefined) setInput("");
+    setPendingAttachments([]);
+    setAttachmentError("");
     setLoading(true);
 
     try {
-      const result = await sendChatbotMessage(text);
+      const result = await sendChatbotMessage(text, history, queuedAttachments.map(({ file }) => file));
       const botMsg: ChatMessage = {
         id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         from: "bot",
@@ -102,8 +145,20 @@ export function ChatWidget() {
         orders: result.orders,
         createdAt: new Date().toISOString(),
       };
-      setMsgs((prev) => [...prev, botMsg]);
+      setMsgs((prev) => [...prev.map((message) => {
+        if (message.id !== userMsg.id || !result.attachments?.length) return message;
+        return {
+          ...message,
+          attachments: message.attachments?.map((attachment, index) => ({
+            ...attachment,
+            ...(result.attachments?.[index]?.url ? { url: result.attachments[index].url } : {}),
+          })),
+        };
+      }), botMsg]);
     } catch (err) {
+      if (queuedAttachments.length > 0) {
+        setPendingAttachments((current) => current.length === 0 ? queuedAttachments : current);
+      }
       const botErr: ChatMessage = {
         id: `e_${Date.now()}`,
         from: "bot",
@@ -119,21 +174,63 @@ export function ChatWidget() {
   };
 
   const resetChat = () => {
-    clearChatHistory(userId);
+    clearChatHistory(userId, roleKey);
     setMsgs([WELCOME_MSG]);
   };
 
-  const quickPrompts = user
+  const addAttachments = (files: FileList | null) => {
+    if (!files?.length) return;
+    setAttachmentError("");
+    const chosen = Array.from(files);
+    const next: PendingChatAttachment[] = [];
+    for (const file of chosen) {
+      if (pendingAttachments.length + next.length >= 3) {
+        setAttachmentError("Mỗi tin nhắn chỉ đính kèm tối đa 3 tệp.");
+        break;
+      }
+      const validation = validateChatAttachment(file);
+      if (validation) {
+        setAttachmentError(validation);
+        continue;
+      }
+      const kind = chatAttachmentKind(file);
+      if (!kind) continue;
+      const previewUrl = URL.createObjectURL(file);
+      objectUrlsRef.current.add(previewUrl);
+      next.push({
+        file,
+        metadata: { name: file.name, mime: file.type || "application/octet-stream", size: file.size, kind },
+        previewUrl,
+      });
+    }
+    if (next.length > 0) setPendingAttachments((current) => [...current, ...next].slice(0, 3));
+  };
+
+  const removePendingAttachment = (indexToRemove: number) => {
+    setPendingAttachments((current) => {
+      const removed = current[indexToRemove];
+      if (removed?.previewUrl) {
+        URL.revokeObjectURL(removed.previewUrl);
+        objectUrlsRef.current.delete(removed.previewUrl);
+      }
+      return current.filter((_, index) => index !== indexToRemove);
+    });
+    setAttachmentError("");
+  };
+
+  const quickPrompts = userId !== null
     ? [
-        "Vợt Yonex dưới 4 triệu",
-        "Giày cầu lông còn hàng",
+        "Mới chơi cổ tay yếu chọn vợt gì?",
+        "Vợt Yonex dưới 4,5 triệu",
+        "Đứt cước hoặc nhầm size xử lý sao?",
+        "Kinh nghiệm mở shop cầu lông",
         "Kiểm tra đơn của tôi",
-        "Giờ mở cửa và bảo hành",
       ]
     : [
-        "Vợt Yonex dưới 4 triệu",
-        "Giày cầu lông còn hàng",
-        "Giờ mở cửa và bảo hành",
+        "Mới chơi cổ tay yếu chọn vợt gì?",
+        "Vợt Yonex dưới 4,5 triệu",
+        "Đứt cước hoặc nhầm size xử lý sao?",
+        "Kinh nghiệm mở shop cầu lông",
       ];
 
   return (
@@ -196,9 +293,36 @@ export function ChatWidget() {
                 key={m.id}
                 className={`chat-row ${m.from === "user" ? "is-user" : ""}`}
               >
-                <div className={`chat-bubble ${m.error ? "is-error" : ""}`}>
-                  {m.text}
-                </div>
+                {(m.text || (m.attachments?.length ?? 0) > 0) && (
+                  <div className={`chat-bubble ${m.error ? "is-error" : ""}`}>
+                    {m.text && <div className="chat-message-text">{m.text}</div>}
+                    {m.attachments && m.attachments.length > 0 && (
+                      <div className="chat-attachment-list" aria-label="Tệp đã gửi">
+                        {m.attachments.map((attachment, index) => (
+                          <div className="chat-attachment-item" key={`${attachment.name}-${index}`}>
+                            {attachment.kind === "image" && attachment.url ? (
+                              <a href={attachment.url} target="_blank" rel="noreferrer" className="chat-image-preview" aria-label={`Mở ảnh ${attachment.name}`}>
+                                <img src={attachment.url} alt={attachment.name} loading="lazy" />
+                              </a>
+                            ) : attachment.kind === "video" && attachment.url ? (
+                              <video className="chat-video-preview" controls preload="metadata" src={attachment.url} aria-label={attachment.name} />
+                            ) : attachment.url ? (
+                              <a className="chat-file-chip" href={attachment.url} target="_blank" rel="noreferrer">
+                                {attachment.kind === "image" ? <ImageIcon size={16} /> : <FileText size={16} />}
+                                <span>{attachment.name}</span>
+                              </a>
+                            ) : (
+                              <span className="chat-file-chip">
+                                {attachment.kind === "image" ? <ImageIcon size={16} /> : <FileText size={16} />}
+                                <span>{attachment.name}</span>
+                              </span>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {m.from === "bot" && m.mode && (
                   <span className="chat-mode-tag">{MODE_LABEL[m.mode]}</span>
@@ -271,6 +395,26 @@ export function ChatWidget() {
             )}
           </div>
 
+          {(pendingAttachments.length > 0 || attachmentError) && (
+            <div className="chat-composer-attachments" aria-live="polite">
+              {pendingAttachments.map((attachment, index) => (
+                <div className="chat-pending-attachment" key={`${attachment.file.name}-${index}`}>
+                  {attachment.metadata.kind === "image" && attachment.previewUrl ? (
+                    <img src={attachment.previewUrl} alt={`Xem trước ${attachment.file.name}`} />
+                  ) : attachment.metadata.kind === "video" && attachment.previewUrl ? (
+                    <video src={attachment.previewUrl} muted preload="metadata" />
+                  ) : (
+                    <FileText size={16} />
+                  )}
+                  <span title={attachment.file.name}>{attachment.file.name}</span>
+                  <button type="button" aria-label={`Bỏ tệp ${attachment.file.name}`} onClick={() => removePendingAttachment(index)}>
+                    <X size={14} />
+                  </button>
+                </div>
+              ))}
+              {attachmentError && <p className="chat-attachment-error" role="alert">{attachmentError}</p>}
+            </div>
+          )}
           <form
             className="chat-footer"
             onSubmit={(e) => {
@@ -278,6 +422,29 @@ export function ChatWidget() {
               send();
             }}
           >
+            <input
+              ref={fileInputRef}
+              className="chat-file-input"
+              type="file"
+              accept="image/*,video/*,.pdf,.txt,.doc,.docx"
+              multiple
+              disabled={loading || pendingAttachments.length >= 3}
+              onChange={(event) => {
+                addAttachments(event.currentTarget.files);
+                event.currentTarget.value = "";
+              }}
+              aria-label="Chọn ảnh, video hoặc tài liệu"
+            />
+            <button
+              type="button"
+              className="chat-attach-btn"
+              title="Đính kèm ảnh, video hoặc tài liệu (tối đa 3 tệp, 10 MB mỗi tệp)"
+              aria-label="Đính kèm ảnh, video hoặc tài liệu"
+              disabled={loading || pendingAttachments.length >= 3}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              <Paperclip size={17} />
+            </button>
             <input
               className="chat-input"
               value={input}
@@ -290,7 +457,7 @@ export function ChatWidget() {
             <button
               type="submit"
               className="chat-send-btn"
-              disabled={loading || !input.trim()}
+              disabled={loading || (!input.trim() && pendingAttachments.length === 0)}
               aria-label="Gửi tin nhắn"
             >
               <Send size={16} />

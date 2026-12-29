@@ -8,8 +8,8 @@ cd backend && php artisan test app/Modules/Chatbot/Tests
 
 ## Kết quả
 
-- **11 test / 169 assertion — PASS** (`ChatbotTest`).
-- Ghi chú: môi trường test dùng SQLite `:memory:` + `RefreshDatabase`; HTTP provider được giả lập bằng `Http::fake()`, không gọi mạng thật và không cần khóa AI thật.
+- **16 test / 244 assertion — PASS** (`ChatbotTest` — cập nhật ngày 29/12/2026: bổ sung hỗ trợ đính kèm đa phương tiện `attachments[]` gồm ảnh gửi trực tiếp sang Gemini Vision + video/tệp tài liệu ≤ 10MB/tệp, phản hồi ngắn gọn đúng trọng tâm, tra cứu đích danh theo tên/mã sản phẩm không cần từ khóa phụ, loại tồn kho của biến thể `is_active = false`, báo rõ `"tạm hết hàng"` khi hỏi tồn kho đích danh sản phẩm hết hàng, bắt lỗi số thập phân kiểu Việt `"2,5 triệu"` trong grounding guard, hỗ trợ hội thoại nhiều lượt `history` + tự nhận ngữ cảnh sản phẩm câu nối tiếp, ưu tiên danh mục túi/balo/phụ kiện trước vợt và word-boundary `wantsProductAdvice` tránh khớp nhầm `gia` trong `giao`, trả tất định khi lọc ngân sách không có SP khớp kèm mẫu gần nhất từ DB, cho phép ngưỡng chính sách `1.000.000đ` / `"một triệu đồng"` + mã model `90K` + `"100% chính hãng"`, và tích hợp kho tri thức chuyên môn `BadmintonKnowledgeBase`).
+- Ghi chú: môi trường test dùng SQLite `:memory:` + `RefreshDatabase`; HTTP provider được giả lập bằng `Http::fake()`, không gọi mạng thật và không cần khóa AI thật. Ghi chú kỹ thuật: grounding guard chủ động chuyển sang fallback dữ liệu DB tất định khi câu trả lời AI tự khẳng định giá/tồn/trạng thái bằng chữ hoặc số không khớp DB, bảo đảm không bịa số liệu.
 
 ## Phạm vi 4 actor
 
@@ -39,6 +39,6 @@ cd backend && php artisan test app/Modules/Chatbot/Tests
 cd backend && php artisan test app/Modules/Catalog/Tests app/Modules/Reviews/Tests app/Modules/Chatbot/Tests
 ```
 
-Kết quả tại thời điểm bàn giao: **30 test / 549 assertion — PASS** (Catalog 12/270, Reviews 7/110, Chatbot 11/169).
+Kết quả tại thời điểm rà soát cuối (29/12/2026): **TV5: 43 test / 751 assertion — PASS** (Catalog **17/352**, Reviews **10/155**, Chatbot **16/244**) + `UserManagement\Tests\Feature\ModuleSeedTest` (**1/4**) = **tổng suite `Modules`: 44 test / 755 assertion — PASS**. Frontend: `npm run build` PASS, `oxlint` 0 errors, `node --test` **8/8 PASS**. Ghi chú prompt AI: `systemPrompt` nạp tri thức chuyên môn `BadmintonKnowledgeBase` theo chủ đề + `catalog_overview` (không giá/tồn), ép trả lời ngắn gọn đúng trọng tâm (3–4 câu / ≤ 3 gạch đầu dòng, tối đa 380 tokens), hỗ trợ đọc ảnh trực tiếp qua Gemini Vision khi khách đính kèm ảnh, và yêu cầu AI không tự bịa giá/tồn kho/mã đơn hay số ngày giao hàng/thời hạn đổi trả/bảo hành ngoài chính sách; backend tự đính kèm dữ liệu DB chính xác phía dưới, đồng bộ hoàn toàn với grounding guard.
 
-Lưu ý tích hợp: full suite còn 1 fail ở `backend/tests/Feature/ModuleArchitectureTest.php` (file shared, hardcode `assertCount(39)` trong khi tổng route hiện tại 62 và test cũ yêu cầu mọi route admin có `role:ADMIN,EMPLOYEE` trong khi route Admin-only dùng `role:ADMIN`). Module không tự sửa file shared; TV1/Mỹ cập nhật ở PR tích hợp.
+Lưu ý tích hợp: `backend/config/services.php` đã bổ sung block `services.chatbot` (chỉ đọc qua `env('CHATBOT_*')`, không chứa secret — thuộc phạm vi `INTEGRATION`, cần phối hợp `--allow-integration` với TV1/Mỹ). Full suite còn 1 fail ở `backend/tests/Feature/ModuleArchitectureTest.php` (file shared, hardcode `assertCount(39)` trong khi tổng route hiện tại 62 và test cũ yêu cầu mọi route admin có `role:ADMIN,EMPLOYEE` trong khi route Admin-only dùng `role:ADMIN`). Module không tự sửa test shared; TV1/Mỹ cập nhật ở PR tích hợp.
