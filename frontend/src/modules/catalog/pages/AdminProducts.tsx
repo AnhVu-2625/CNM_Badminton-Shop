@@ -1,3 +1,4 @@
+import { EmployeeProducts } from "../../product-approvals/pages/EmployeeProducts";
 import { useEffect, useState } from "react";
 import { api } from "../../../services/api";
 import type { Product } from "../../../types/index";
@@ -6,7 +7,11 @@ import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
 export function AdminProducts() {
   const { user } = useAuth();
-  const isAdmin = user?.roles.includes("ADMIN");
+  if (!user?.roles.includes("ADMIN")) return <EmployeeProducts />;
+  return <AdminCatalog />;
+}
+
+function AdminCatalog() {
 
   const [items, setItems] = useState<Product[]>([]);
   const [form, setForm] = useState<any>({
@@ -82,9 +87,7 @@ export function AdminProducts() {
 
       <div className="card" style={{ padding: 16, marginBottom: 16 }}>
         <div style={{ fontWeight: 800, marginBottom: 10 }}>
-          {isAdmin
-            ? "Thêm sản phẩm (áp dụng ngay)"
-            : "Tạo yêu cầu thêm sản phẩm (chờ Admin duyệt)"}
+          Thêm sản phẩm (áp dụng ngay)
         </div>
 
         <form
@@ -144,7 +147,7 @@ export function AdminProducts() {
           />
 
           <button className="btn-primary" type="submit">
-            {isAdmin ? "Lưu sản phẩm" : "Gửi yêu cầu"}
+            Lưu sản phẩm
           </button>
         </form>
 
