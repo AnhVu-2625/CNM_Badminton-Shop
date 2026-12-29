@@ -1,4 +1,3 @@
-import { Download } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
@@ -6,11 +5,15 @@ import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import { Pager } from "../../orders/components/OrderParts";
 import "../../orders/orders.css";
-import { FILTERS, STATUS_LABELS, toQuery } from "../../orders/services/orderLogic";
+import { toQuery } from "../../orders/services/orderLogic";
+import exportIcon from "../assets/export.svg";
+import { OrderMix } from "../components/OrderMix";
 import { Ranking } from "../components/Ranking";
 import { Panel } from "../components/ReportParts";
+import { RushHours } from "../components/RushHours";
 import { SalesChart } from "../components/SalesChart";
 import { Scoreboard } from "../components/Scoreboard";
+import { WeekCompare } from "../components/WeekCompare";
 import "../reports.css";
 import { downloadCsv, fetchSales, fetchStock, type SalesReport, type StockPage } from "../services/reportApi";
 import { EXPORTS, longDate, presets, rangeProblem, shopToday, type ExportType, type Range } from "../services/reportLogic";
@@ -21,32 +24,50 @@ export function Reports() {
   return user?.roles.includes("ADMIN") ? <ReportPage /> : <Navigate to="/admin" replace />;
 }
 
+/** Shown on the page itself; the other presets are under "Tùy chọn". */
+const MAIN_PRESETS = /^(7 ngày|30 ngày|Quý )/;
+
 function ReportPage() {
   const [params, setParams] = useSearchParams();
   const options = presets(shopToday());
-  const from = params.get("from") ?? options[2].range.from;
-  const to = params.get("to") ?? options[2].range.to;
+  const usual = options.find(({ label }) => label === "30 ngày")!.range;
+  const from = params.get("from") ?? usual.from;
+  const to = params.get("to") ?? usual.to;
   const wrong = rangeProblem({ from, to });
   const choose = (range: Range) => setParams(range, { replace: true });
+  const isOn = (range: Range) => range.from === from && range.to === to;
+  const main = options.filter(({ label }) => MAIN_PRESETS.test(label)).sort((a, b) => b.range.from.localeCompare(a.range.from));
+  const isCustom = !main.some(({ range }) => isOn(range));
+  const [custom, setCustom] = useState(isCustom);
 
   return (
-    <div className="rp-page">
+    <div className="rp-page rp-hub">
       <div className="rp-title">
         <div>
-          <h1>Hiệu suất bán hàng & Kho</h1>
-          <p className="rp-lead">Doanh thu, đơn hàng, sản phẩm bán chạy và tồn kho của shop.</p>
+          <h1>Trung tâm Hiệu suất Sân & Kho</h1>
+          <p className="rp-lead">Bảng điểm kinh doanh, khung giờ đặt hàng và tồn kho thực tế của shop.</p>
         </div>
-        <a className="btn-primary" href="#rp-export"><Download size={17} /> Xuất báo cáo</a>
-      </div>
-      <div className="rp-filters">
-        <div className="rp-presets" role="group" aria-label="Chọn nhanh khoảng thời gian">
-          {options.map(({ label, range }) => (
-            <button key={label} type="button" aria-pressed={range.from === from && range.to === to} onClick={() => choose(range)}>{label}</button>
-          ))}
+        <div className="rp-actions">
+          <div className="rp-switch" role="group" aria-label="Khoảng thời gian thống kê">
+            {main.map(({ label, range }) => (
+              <button key={label} type="button" aria-pressed={isOn(range)} onClick={() => { choose(range); setCustom(false); }}>{label}</button>
+            ))}
+            <button type="button" className={isCustom ? "is-on" : undefined} aria-expanded={custom} aria-controls="rp-custom" onClick={() => setCustom(!custom)}>Tùy chọn</button>
+          </div>
+          <a className="rp-download" href="#rp-export"><img src={exportIcon} alt="" /> Xuất báo cáo</a>
         </div>
-        <label>Từ ngày<input type="date" className="input" value={from} onChange={(e) => choose({ from: e.target.value, to })} /></label>
-        <label>Đến ngày<input type="date" className="input" value={to} onChange={(e) => choose({ from, to: e.target.value })} /></label>
       </div>
+      {custom && (
+        <div className="rp-filters" id="rp-custom">
+          <div className="rp-switch" role="group" aria-label="Khoảng thời gian khác">
+            {options.filter(({ label }) => !MAIN_PRESETS.test(label)).map(({ label, range }) => (
+              <button key={label} type="button" aria-pressed={isOn(range)} onClick={() => choose(range)}>{label}</button>
+            ))}
+          </div>
+          <label>Từ ngày<input type="date" className="input" value={from} onChange={(e) => choose({ from: e.target.value, to })} /></label>
+          <label>Đến ngày<input type="date" className="input" value={to} onChange={(e) => choose({ from, to: e.target.value })} /></label>
+        </div>
+      )}
       {wrong ? <p className="rp-alert" role="alert">{wrong}</p> : <Results key={`${from}_${to}`} from={from} to={to} />}
     </div>
   );
@@ -67,35 +88,29 @@ function Results({ from, to }: Range) {
 
   if (problem) return <p className="rp-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>;
   if (!report) return <p role="status">Đang tải báo cáo…</p>;
-  const { revenue, orders, series, top_products } = report;
+  const { revenue, orders, series } = report;
   const { needs_refund, refunded, partial_refund } = orders.excluded;
   /** The order page counts days the same way, so the list has exactly the orders counted here. */
   const ordersIn = (filter: Record<string, string>) => `/admin/orders?${toQuery({ ...filter, from, to })}`;
 
-  const statuses = Object.keys(STATUS_LABELS).filter((status) => (FILTERS as readonly string[]).includes(status) || orders.by_status[status]);
-  const most = Math.max(1, ...Object.values(orders.by_status));
-
   return (
     <>
-      <div className="rp-split">
+      <div className="rp-row is-wide-first">
         <Scoreboard report={report} />
-        <Panel title={`${orders.total} đơn đặt trong kỳ`}>
-          {orders.total ? (
-            <ul className="rp-columns">
-              {statuses.map((status) => (
-                <li key={status}>
-                  <span>{orders.by_status[status] ?? 0}</span>
-                  <i style={{ height: `${((orders.by_status[status] ?? 0) / most) * 100}%` }} />
-                  <Link to={ordersIn({ status })}>{STATUS_LABELS[status]}</Link>
-                </li>
-              ))}
-            </ul>
-          ) : <p className="rp-empty">Không có đơn nào được đặt.</p>}
+        <OrderMix orders={orders} linkTo={ordersIn} />
+      </div>
+      {(needs_refund.orders > 0 || refunded.orders > 0 || partial_refund.orders > 0) && (
+        <div className="rp-refunds">
           {needs_refund.orders > 0 && <p className="rp-note rp-warn"><Link to={ordersIn({ queue: "needs_refund" })}>{needs_refund.orders} đơn đã hủy nhưng chưa hoàn tiền</Link>: {money(needs_refund.total)}.</p>}
           {refunded.orders > 0 && <p className="rp-note">{refunded.orders} đơn đã hoàn tiền: {money(refunded.total)}.</p>}
           {partial_refund.orders > 0 && <p className="rp-note rp-warn">{partial_refund.orders} đơn hoàn một phần, tổng {money(partial_refund.total)}, chưa tính vào doanh thu. Cần đối soát với Stripe.</p>}
-        </Panel>
+        </div>
+      )}
+      <div className="rp-row">
+        <RushHours grid={report.rush_hours} delivery={report.delivery} />
+        <WeekCompare weeks={report.weeks} />
       </div>
+      <Ranking leaders={report.leaders} goods={revenue.goods} />
       <div className="rp-split is-flipped">
         <Panel title="Cách tính doanh thu">
           <dl className="rp-sum">
@@ -108,8 +123,8 @@ function Results({ from, to }: Range) {
         </Panel>
         <section className="rp-panel">
           <header>
-            <h2>Đối chiếu doanh thu & số đơn</h2>
-            <div className="rp-presets" role="group" aria-label="Số liệu trên biểu đồ">
+            <h2>Diễn biến trong kỳ</h2>
+            <div className="rp-switch is-teal" role="group" aria-label="Số liệu trên biểu đồ">
               <button type="button" aria-pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>Doanh thu</button>
               <button type="button" aria-pressed={metric === "orders"} onClick={() => setMetric("orders")}>Số đơn</button>
             </div>
@@ -117,7 +132,6 @@ function Results({ from, to }: Range) {
           <SalesChart series={series} metric={metric} />
         </section>
       </div>
-      <Ranking products={top_products} />
       <Stock from={from} to={to} />
       <Export from={from} to={to} />
     </>

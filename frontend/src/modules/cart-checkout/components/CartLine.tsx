@@ -1,5 +1,5 @@
 import { Minus, Plus, Trash2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { ProductIllustration } from "../../catalog/components/ProductIllustration";
@@ -12,9 +12,11 @@ type Props = {
   error?: string;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
+  /** Extra strip at the bottom of the card. */
+  children?: ReactNode;
 };
 
-export function CartLine({ line, quantity, error, onQuantity, onRemove }: Props) {
+export function CartLine({ line, quantity, error, onQuantity, onRemove, children }: Props) {
   const { product } = line.variant;
   const [text, setText] = useState(String(quantity));
   useEffect(() => setText(String(quantity)), [quantity]);
@@ -32,13 +34,13 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove }: Props)
         <ProductIllustration product={product} />
       </div>
       <div className="cc-line-info">
-        <span className="cc-kind">{[product.brand?.name, product.category?.name].filter(Boolean).join(" • ")}</span>
+        <span className="cc-kind">{[product.brand?.name.toUpperCase(), product.category?.name].filter(Boolean).join(" • ")}</span>
         {line.issue === "unavailable" ? (
           <strong>{product.name}</strong>
         ) : (
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         )}
-        <span>{[line.variant.name, line.variant.color].filter(Boolean).join(", ") || line.variant.sku}</span>
+        <span>Phân loại: {[line.variant.name, line.variant.color].filter(Boolean).join(" • ") || line.variant.sku}</span>
         {line.previous_price !== null && (
           <em className="cc-note">
             Giá đã {line.unit_price > line.previous_price ? "tăng" : "giảm"} từ lúc bạn thêm vào giỏ.
@@ -92,6 +94,7 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove }: Props)
       <button type="button" className="cc-remove" aria-label={`Bỏ ${product.name} khỏi giỏ`} onClick={onRemove}>
         <Trash2 size={18} />
       </button>
+      {canBuy && children}
     </li>
   );
 }

@@ -40,6 +40,18 @@ final class ReportPeriod
         return new self($today->startOfMonth(), $today);
     }
 
+    /** The same number of days, ending the day before this period starts. */
+    public function previous(): self
+    {
+        return new self($this->from->subDays($this->days()), $this->from->subDay());
+    }
+
+    /** Monday to Sunday weeks up to the last day of this period, whose own week may still be running. */
+    public function lastWeeks(int $count): self
+    {
+        return new self($this->to->startOfWeek(CarbonImmutable::MONDAY)->subWeeks($count - 1), $this->to);
+    }
+
     public function days(): int
     {
         return (int) $this->from->diffInDays($this->to) + 1;
@@ -55,6 +67,12 @@ final class ReportPeriod
     public static function shopDay(string $column, ConnectionInterface $db): string
     {
         return $db->getDriverName() === 'pgsql' ? "date($column + interval '7 hours')" : "date($column, '+7 hours')";
+    }
+
+    /** SQL for the hour of the day (0-23) in the shop of a UTC column. $column is never user input. */
+    public static function shopHour(string $column, ConnectionInterface $db): string
+    {
+        return $db->getDriverName() === 'pgsql' ? "extract(hour from $column + interval '7 hours')" : "strftime('%H', $column, '+7 hours')";
     }
 
     public function groupsByMonth(): bool

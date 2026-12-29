@@ -8,14 +8,14 @@ import { ProductIllustration } from "../../catalog/components/ProductIllustratio
 import { toProblem } from "../services/cartApi";
 import { onlyVariant } from "../services/cartLogic";
 
-/** Everything on sale, loaded once; the cart page picks from it again whenever the cart changes. */
+/** Products to suggest, loaded once; the cart page picks from it again whenever the cart changes. */
 export function useProducts(): Product[] {
   const [products, setProducts] = useState<Product[]>([]);
   useEffect(() => {
     let stale = false;
-    api
-      .get<{ data: Product[] }>("/products?per_page=50")
-      .then((r) => !stale && setProducts(r.data.data))
+    // A page holds at most 50 products, so accessories get their own request: the cart needs all of them.
+    Promise.all(["", "&category=phu-kien"].map((more) => api.get<{ data: Product[] }>(`/products?per_page=50${more}`)))
+      .then((pages) => !stale && setProducts([...new Map(pages.flatMap((r) => r.data.data).map((p) => [p.id, p])).values()]))
       .catch(() => {}); // Suggestions are optional: the cart works without them.
     return () => { stale = true; };
   }, []);
@@ -40,14 +40,15 @@ function SuggestionCard({ product, goesWith, onAdd }: CardProps) {
   };
 
   return (
-    <li className="cc-pick">
+    <li className="cc-pick" title={goesWith && `Dùng cùng ${goesWith}`}>
       <Link className="cc-thumb" to={`/products/${product.slug}`} tabIndex={-1} aria-hidden="true">
         <ProductIllustration product={product} />
       </Link>
       <div>
-        <span className="cc-kind">{[product.brand?.name, product.category?.name].filter(Boolean).join(" • ")}</span>
+        {!goesWith && (
+          <span className="cc-kind">{[product.brand?.name.toUpperCase(), product.category?.name].filter(Boolean).join(" • ")}</span>
+        )}
         <Link className="cc-pick-name" to={`/products/${product.slug}`}>{product.name}</Link>
-        {goesWith && <small>Dùng cùng {goesWith}</small>}
         <strong>{money(Number(product.base_price))}</strong>
         {problem && <em className="cc-problem" role="alert">{problem}</em>}
         {!variant ? (
@@ -68,8 +69,8 @@ export function Accessories({ picks, onAdd }: { picks: { product: Product; goesW
   return (
     <section className="cc-extras">
       <header>
-        <h2>Mua kèm cho món trong giỏ</h2>
-        <span>Giao chung kiện với đơn này</span>
+        <h2>Phụ kiện mua thêm cho buổi tập</h2>
+        <span>Giao chung kiện, không phát sinh phí ship</span>
       </header>
       <ul>{picks.map((pick) => <SuggestionCard key={pick.product.id} {...pick} onAdd={onAdd} />)}</ul>
     </section>

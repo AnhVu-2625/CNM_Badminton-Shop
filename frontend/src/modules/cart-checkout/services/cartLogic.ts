@@ -67,8 +67,8 @@ export function couponRefusal(code: string, newCustomersOnly: boolean, orders: {
 }
 
 type Point = [number, number];
-const FLIGHT: [Point, Point, Point] = [[14, 52], [170, -30], [306, 52]];
-const NET_AT = 0.72;
+const FLIGHT: [Point, Point, Point] = [[44, 82], [160, 11], [276, 58]];
+const NET_AT = 0.44;
 
 /** Where the shuttle is on its way over the net: it only crosses once free shipping is reached. */
 export function shuttleFlight(subtotal: number, target: number) {
@@ -82,6 +82,7 @@ export function shuttleFlight(subtotal: number, target: number) {
     x: at[0],
     y: at[1],
     angle: (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI,
+    route: `M${start} Q${peak} ${end}`,
     path: `M${start} Q${a.map((n) => n.toFixed(1))} ${at.map((n) => n.toFixed(1))}`,
   };
 }
@@ -121,19 +122,31 @@ export function pickSuggestions<T extends Suggested>(products: T[], cart: InCart
   const accessories = ranked.filter((a, i) => ranked.findIndex((b) => slug(b.product) === slug(a.product)) === i).slice(0, 2);
 
   const interest = (p: T) => 2 * Number(cart.some((item) => sameBrand(p, item))) + Number(!!p.is_featured);
-  const others = free
+  const rest = free
     .filter((p) => !accessories.some(({ product }) => product === p))
-    .sort((a, b) => interest(b) - interest(a))
-    .slice(0, 4);
-  return { accessories, others };
+    .sort((a, b) => interest(b) - interest(a));
+  return { accessories, others: oneOfEachKind(rest) };
+}
+
+/** Whether a product is a racket string; accessories have no finer category than their name. */
+export const isString = (p: InCart) => slug(p) === "phu-kien" && /^(dây )?cước /i.test(p.name.normalize("NFC"));
+
+/** Strings that can go straight into the cart next to a racket, the racket's brand first. */
+export function stringOptions<T extends Suggested>(products: T[], racket: InCart) {
+  return available(products, [])
+    .filter((p) => isString(p) && onlyVariant(p))
+    .sort((a, b) => Number(sameBrand(b, racket)) - Number(sameBrand(a, racket)));
 }
 
 const STARTER_KIT = ["vot-cau-long", "giay-cau-long", "qua-cau-long", "phu-kien"];
-/** Four cards for an empty cart: one of each kind a player needs, topped up with featured products. */
+/** Four cards: the best product of each kind a player needs, topped up with the next best ones. */
+function oneOfEachKind<T extends Suggested>(ranked: T[]) {
+  const kit = STARTER_KIT.flatMap((kind) => ranked.find((p) => slug(p) === kind) ?? []);
+  return [...new Set([...kit, ...ranked])].slice(0, 4);
+}
+/** Suggestions for an empty cart, featured products first. */
 export function starterPicks<T extends Suggested>(products: T[]) {
-  const free = available(products, []).sort((a, b) => Number(!!b.is_featured) - Number(!!a.is_featured));
-  const kit = STARTER_KIT.flatMap((kind) => free.find((p) => slug(p) === kind) ?? []);
-  return [...new Set([...kit, ...free])].slice(0, 4);
+  return oneOfEachKind(available(products, []).sort((a, b) => Number(!!b.is_featured) - Number(!!a.is_featured)));
 }
 
 /** The variant to add straight from a card, or null when the customer has to choose one. */

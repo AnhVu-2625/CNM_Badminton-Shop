@@ -17,15 +17,32 @@ class StockReport
         return $this->onlyLow($this->items())->count();
     }
 
-    /** @return list<array{sku: string, product: string, variant: ?string, sellable: int, min_stock: int}> */
+    /** @return list<array{sku: string, product: string, variant: ?string, thumbnail: ?string, category: ?string, sellable: int, min_stock: int}> */
     public function lowest(int $limit = 5): array
     {
-        return $this->onlyLow($this->items())->selectRaw($this->columns())
+        return $this->onlyLow($this->items())->leftJoin('categories', 'categories.id', '=', 'products.category_id')
+            ->selectRaw($this->columns().', products.thumbnail, categories.slug as category')
             ->orderByRaw(self::SELLABLE)->orderBy('inventories.id')->limit($limit)->get()
             ->map(fn ($row) => [
                 'sku' => $row->sku, 'product' => $row->product, 'variant' => $row->variant,
+                'thumbnail' => $row->thumbnail, 'category' => $row->category,
                 'sellable' => (int) $row->sellable, 'min_stock' => (int) $row->min_stock,
             ])->all();
+    }
+
+    /**
+     * @param  list<int>  $productIds
+     * @return array<int, array{sellable: int, variants: int, low: int}> by product; "low" counts the variants that need restocking
+     */
+    public function ofProducts(array $productIds): array
+    {
+        $items = fn () => $this->items()->whereIn('products.id', $productIds)->groupBy('products.id');
+        $low = $this->onlyLow($items())->selectRaw('products.id, count(*) as amount')->pluck('amount', 'id');
+
+        return $items()->selectRaw('products.id, sum('.self::SELLABLE.') as sellable, count(*) as variants')->get()
+            ->mapWithKeys(fn ($row) => [(int) $row->id => [
+                'sellable' => (int) $row->sellable, 'variants' => (int) $row->variants, 'low' => (int) ($low[$row->id] ?? 0),
+            ]])->all();
     }
 
     public function withMovements(ReportPeriod $period, bool $onlyLow = false): Builder

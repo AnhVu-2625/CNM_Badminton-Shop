@@ -7,12 +7,24 @@ export type Point = { date: string; revenue: number; orders: number };
 export type Period = Range & { group: "day" | "month" };
 export type Revenue = { total: number; orders: number; average: number; goods: number; discount: number; shipping: number };
 export type TopProduct = { product_id: number | null; name: string; quantity: number; sales: number; orders: number };
+export type Week = Range & { revenue: number; orders: number };
+export type Stock = { sellable: number; variants: number; low: number };
+export type Leader = {
+  product_id: number | null; name: string; sku: string | null; thumbnail: string | null; category: string | null; group: "gear" | "other";
+  quantity: number; orders: number; sales: number; previous_sales: number; stock: Stock | null;
+};
 type Group = { orders: number; total: number };
 export type SalesReport = {
   period: Period;
   revenue: Revenue;
+  previous: Period & { revenue: Revenue };
+  weeks: Week[];
   series: Point[];
-  orders: { total: number; by_status: Record<string, number>; excluded: Record<"cancelled" | "needs_refund" | "refunded" | "partial_refund", Group> };
+  /** One row per part of the day, Monday to Sunday in each. */
+  rush_hours: number[][];
+  delivery: { court: number; home: number };
+  leaders: Leader[];
+  orders: { total: number; by_status: Record<string, number>; by_payment: Record<string, number>; excluded: Record<"cancelled" | "needs_refund" | "refunded" | "partial_refund", Group> };
   top_products: TopProduct[];
 };
 export type StockRow = {
@@ -21,26 +33,38 @@ export type StockRow = {
 };
 export type StockPage = { data: StockRow[]; current_page: number; last_page: number; total: number; low_count: number };
 
-export type OrderBrief = {
-  id: number; code: string; customer_name: string; status: string; total: number | string; created_at: string;
-  awaiting_payment: boolean; cancel_requested: boolean; assigned: boolean;
+type Parcel = { id: number; code: string; customer_name: string; since: string; cancel_requested: boolean; items: number };
+export type Delivery = {
+  waiting: number;
+  moving: number;
+  next: Parcel[];
+  shipping: (Parcel & { carrier: string | null; tracking_code: string | null })[];
 };
-export type LowStock = { count: number; list: { sku: string; product: string; variant: string | null; sellable: number; min_stock: number }[] };
+export type Activity = {
+  type: "order" | "stock" | "approval"; action: string; at: string; actor: string | null;
+  order: { id: number; code: string } | null; subject: string | null; quantity: number | null; note: string | null;
+};
+export type LowStock = { count: number; list: { sku: string; product: string; variant: string | null; thumbnail: string | null; category: string | null; sellable: number; min_stock: number }[] };
 export type ApprovalBrief = { id: number; type: string; status: string; reason: string | null; name: string; submitter: string | null; at: string };
 export type AdminStats = {
   role: "admin";
   today: { revenue: number; orders: number };
+  yesterday: { revenue: number };
   month: { period: Period; revenue: Revenue; orders: number; series: Point[] };
   top_products: TopProduct[];
-  orders: { new: number; awaiting_transfer: number; cancel_requests: number; needs_refund: number; unassigned: number; list: OrderBrief[] };
+  orders: { new: number; awaiting_transfer: number; cancel_requests: number; needs_refund: number; unassigned: number; delivery: Delivery };
   low_stock: LowStock;
   approvals: { pending: number; list: ApprovalBrief[] };
+  activity: Activity[];
+  can_sell: boolean;
 };
 export type StaffStats = {
   role: "staff";
-  orders: { new: number; mine: number; awaiting_transfer: number; cancel_requests: number; list: OrderBrief[] } | null;
+  orders: { new: number; mine: number; awaiting_transfer: number; cancel_requests: number; delivery: Delivery } | null;
   low_stock: LowStock | null;
   approvals: { pending: number; approved: number; rejected: number; list: ApprovalBrief[] } | null;
+  activity: Activity[];
+  can_sell: boolean;
 };
 
 export const fetchDashboard = async () => (await api.get<{ data: AdminStats | StaffStats }>("/admin/dashboard/stats")).data.data;

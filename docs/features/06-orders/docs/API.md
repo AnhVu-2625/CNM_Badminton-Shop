@@ -44,7 +44,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 | GET | `/my/orders?status=&page=` | Đơn của tôi |
 | GET | `/my/orders/{id}` | Chi tiết, vận chuyển, lịch sử |
 | POST | `/my/orders/{id}/cancel` | `{reason?}`, hủy ngay hoặc gửi yêu cầu |
-| GET | `/admin/orders` | Lọc `status`, `queue` (`to_confirm`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `mine`, `my_work`), `payment_status`, `assigned_to`, `q`, `from`, `to`, `page`, `per_page`. Kèm `counts` |
+| GET | `/admin/orders` | Lọc `status`, `queue` (`open` là mọi đơn đang xử lý được, `to_confirm`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `mine`, `my_work`), `payment_status`, `source` (`online`, `pos`), `assigned_to`, `q`, `from`, `to`, `page`, `per_page`. Kèm `counts` theo bộ lọc và `summary` (`today`, `to_confirm`, `shipping`, `completed`) không phụ thuộc bộ lọc |
 | GET | `/admin/orders/{id}` | Chi tiết. `next` là các trạng thái người gọi được chuyển sang |
 | PATCH | `/admin/orders/{id}/status` | `{status, carrier?, tracking_code?, note?}` |
 | PATCH | `/admin/orders/{id}/assignee` | `{user_id}`. Nhân viên chỉ tự nhận đơn trống; Admin giao cho bất kỳ ai hoặc `null` (route mới) |
@@ -53,7 +53,7 @@ Tiền tố `/api/v1`. Mọi route đều cần đăng nhập.
 | POST | `/admin/orders/{id}/refund` | `{note?}`. Chỉ Admin. Ghi nhận đã hoàn tiền đơn chuyển khoản đã hủy, chuyển `payment_status` sang `refunded` (route mới). Đơn Stripe hoàn qua M05 |
 | GET | `/admin/orders/staff` | Admin lấy danh sách nhân viên phân công được (route mới) |
 
-`from`, `to` tính theo ngày Việt Nam.
+`from`, `to` tính theo ngày Việt Nam. Đơn có `source` là `online` hoặc `pos` (bán tại quầy, tạo qua M04).
 
 ### Mã lỗi (`code`)
 

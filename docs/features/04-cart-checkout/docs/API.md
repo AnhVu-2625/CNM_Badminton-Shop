@@ -11,6 +11,8 @@ Tiền tố `/api/v1`. Mọi số tiền trong giỏ là số nguyên VND do Bac
 | Nhân viên, Admin | `GET /cart` trả giỏ rỗng; thao tác ghi trả 403 | 403 |
 | Tài khoản bị khóa | 403 | 403 |
 
+Bán tại quầy (`/admin/counter/*`) dành cho Admin và nhân viên có quyền `use_pos`.
+
 ## Endpoint
 
 | Method | Đường dẫn | Nội dung |
@@ -22,6 +24,8 @@ Tiền tố `/api/v1`. Mọi số tiền trong giỏ là số nguyên VND do Bac
 | DELETE | `/cart` | Xóa toàn bộ dòng (route mới) |
 | GET | `/checkout?coupon_code=` | Xem trước: giỏ, tổng tiền, mã giảm giá, địa chỉ đã lưu, phương thức thanh toán (route mới) |
 | POST | `/checkout` | Đặt hàng |
+| GET | `/admin/counter/products?q=` | Phân loại đang bán để chọn tại quầy, tối đa 24 dòng. Tìm theo tên, phân loại, SKU, phải khớp mọi từ (route mới) |
+| POST | `/admin/counter/orders` | Tạo đơn tại quầy (route mới) |
 
 Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 
@@ -49,6 +53,27 @@ Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 - Hàng đặt luôn lấy từ giỏ trên server. `items`, `total`, `payment_status` gửi từ trình duyệt bị bỏ qua.
 - `expected_total` là số tiền khách đang nhìn thấy. Chỉ dùng để so sánh, không dùng để tính tiền.
 - Header `Idempotency-Key` (8–64 ký tự): gửi lại cùng khóa trả về đúng đơn cũ với mã 200, đơn mới là 201.
+
+### POST /admin/counter/orders
+
+```json
+{
+  "items": [{"variant_id": 5, "quantity": 2}],
+  "payment_method": "pos_cash",
+  "customer_name": null,
+  "customer_phone": null,
+  "note": null,
+  "expected_total": 6980000
+}
+```
+
+- `payment_method` là `pos_cash` hoặc `pos_transfer`. Nhân viên xác nhận đã nhận tiền trước khi gửi.
+- Đơn tạo ra ở trạng thái `completed`, `payment_status = paid`, `source = pos`, tính vào doanh thu ngay. Không có phí vận chuyển và không dùng mã giảm giá.
+- Giá lấy từ server, trừ tồn và ghi `stock_transactions` trong cùng transaction. Lịch sử đơn ghi `sold_at_counter` kèm người bán.
+- Không nhập tên thì lưu là "Khách lẻ". Đơn không gắn với tài khoản khách hàng.
+- `Idempotency-Key` và `expected_total` hoạt động như `POST /checkout`.
+- Lỗi: 403 `PERMISSION_DENIED`, `ACCOUNT_LOCKED`; 409 `INSUFFICIENT_STOCK`, `VARIANT_UNAVAILABLE`, `TOTAL_CHANGED`.
+- Đơn tại quầy đã hoàn thành nên chưa hủy hay trả hàng được trên hệ thống (đổi trả nằm ngoài phiên bản đầu).
 
 ### Mã lỗi (`code`)
 

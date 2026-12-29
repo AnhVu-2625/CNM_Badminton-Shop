@@ -6,6 +6,7 @@ use App\Modules\Authentication\Models\User;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Inventory\Models\StockTransaction;
 use App\Modules\Orders\Models\Order;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
 use App\Modules\UserManagement\Models\Permission;
@@ -183,6 +184,59 @@ class ReportTest extends TestCase
         $this->assertCount(3, $this->csv('products'));
     }
 
+    // ---- Comparison, weeks, busy hours, leaders ----
+
+    public function test_the_period_is_compared_with_the_same_number_of_days_before_it(): void
+    {
+        $this->sale(300, ['completed_at' => '2026-12-20 05:00:00']);
+        $this->sale(200, ['completed_at' => '2026-12-14 05:00:00']);
+        $this->sale(9, ['completed_at' => '2026-12-07 05:00:00']); // one day too early
+        $data = $this->report($this->admin, 'sales?from=2026-12-15&to=2026-12-21')->json('data');
+        $this->assertSame([300, 200], [$data['revenue']['total'], $data['previous']['revenue']['total']]);
+        $this->assertSame(['2026-12-08', '2026-12-14'], [$data['previous']['from'], $data['previous']['to']]);
+    }
+
+    public function test_six_weeks_run_from_monday_to_the_end_of_the_period(): void
+    {
+        $this->sale(5, ['completed_at' => '2026-12-20 16:59:59']); // Sunday
+        $this->sale(7, ['completed_at' => '2026-12-20 17:00:00']); // Monday in Vietnam
+        $weeks = $this->report($this->admin, 'sales?from=2026-12-21&to=2026-12-21')->json('data.weeks');
+        $this->assertCount(6, $weeks);
+        $this->assertSame('2026-11-16', $weeks[0]['from']);
+        $this->assertSame(['from' => '2026-12-14', 'to' => '2026-12-20', 'revenue' => 5, 'orders' => 1], $weeks[4]);
+        $this->assertSame(['from' => '2026-12-21', 'to' => '2026-12-21', 'revenue' => 7, 'orders' => 1], $weeks[5]);
+    }
+
+    public function test_busy_hours_and_delivery_places_use_shop_time_and_the_checkout_address(): void
+    {
+        $court = ['line1' => 'Sân A', 'line2' => 'Sân cầu lông', 'city' => 'Huế'];
+        $this->sale(1, ['created_at' => '2026-12-18 11:00:00', 'shipping_address' => $court]); // Friday 18:00
+        $this->sale(1, ['created_at' => '2026-12-18 10:59:59']); // Friday 17:59
+        $this->sale(1, ['created_at' => '2026-12-19 17:00:00']); // Sunday 00:00
+        $this->sale(1, ['created_at' => '2026-12-20 04:00:00', 'source' => 'pos', 'payment_method' => 'pos_cash']); // Sunday 11:00
+        $data = $this->report($this->admin, 'sales')->json('data');
+        $this->assertSame([[0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 0, 0, 1], [0, 0, 0, 0, 1, 0, 0], [0, 0, 0, 0, 1, 0, 0]], $data['rush_hours']);
+        $this->assertSame(['court' => 1, 'home' => 2], $data['delivery']);
+        $this->assertSame(['cod' => 3, 'pos_cash' => 1], $data['orders']['by_payment']);
+    }
+
+    public function test_leaders_are_ranked_by_money_with_stock_and_growth(): void
+    {
+        $racket = ProductVariant::whereHas('product.category', fn ($q) => $q->where('slug', 'vot-cau-long'))->firstOrFail();
+        $this->line($this->sale(1), $this->shuttles, 5, 'Cầu');
+        $this->line($this->sale(1, ['completed_at' => '2026-11-10 05:00:00']), $this->shuttles, 2, 'Cầu');
+        $order = $this->sale(1);
+        $this->line($order, $racket, 1, 'Vợt');
+        $order->items()->update(['line_total' => 9000000]);
+        Inventory::where('variant_id', $this->shuttles->id)->update(['quantity' => 4, 'reserved_quantity' => 1, 'min_stock' => 5]);
+
+        $leaders = $this->report($this->admin, 'sales')->json('data.leaders');
+        $this->assertSame([['Vợt', 'gear', 9000000, 0], ['Cầu', 'other', 2800000, 1120000]],
+            array_map(fn ($p) => [$p['name'], $p['group'], $p['sales'], $p['previous_sales']], $leaders));
+        $this->assertSame(['sellable' => 3, 'variants' => 1, 'low' => 1], $leaders[1]['stock']);
+        $this->assertSame($this->shuttles->product->sku, $leaders[1]['sku']);
+    }
+
     // ---- Real orders, all actors ----
 
     public function test_figures_follow_a_real_order_from_checkout_to_completion(): void
@@ -291,7 +345,7 @@ class ReportTest extends TestCase
         $this->request($colleague, 'pending');
 
         $response = $this->dashboard($this->staff)->assertOk()->assertJsonPath('data.role', 'staff');
-        $this->assertSame(['role', 'orders', 'low_stock', 'approvals'], array_keys($response->json('data')));
+        $this->assertSame(['role', 'orders', 'low_stock', 'approvals', 'activity', 'can_sell'], array_keys($response->json('data')));
         $orders = $response->json('data.orders');
         $this->assertSame([1, 1, 1], [$orders['new'], $orders['mine'], $orders['cancel_requests']]);
         $this->assertSame([$mine->id, $free->id], array_column($orders['list'], 'id'));
@@ -314,6 +368,61 @@ class ReportTest extends TestCase
             $role->permissions()->attach($id);
             $this->assertNotNull($this->dashboard($this->staff)->json("data.$part"));
         }
+    }
+
+    // ---- Operations dashboard ----
+
+    public function test_todays_revenue_comes_with_yesterdays_for_the_admin_only(): void
+    {
+        $this->sale(300000);
+        $this->sale(200000, ['completed_at' => now()->subDay()]);
+        $this->sale(900000, ['completed_at' => now()->subDays(2)]);
+        $this->dashboard($this->admin)->assertJsonPath('data.today.revenue', 300000)->assertJsonPath('data.yesterday.revenue', 200000);
+        $this->assertNull($this->dashboard($this->staff)->json('data.yesterday'));
+    }
+
+    public function test_the_delivery_station_lists_the_longest_wait_first_and_only_visible_orders(): void
+    {
+        $colleague = User::factory()->create(['status' => 'active']);
+        $colleague->roles()->attach(Role::where('name', 'EMPLOYEE')->value('id'));
+        $open = ['payment_status' => 'unpaid', 'completed_at' => null];
+        $late = $this->sale(100000, [...$open, 'status' => 'confirmed', 'confirmed_at' => now()->subHour()]);
+        $early = $this->sale(100000, [...$open, 'status' => 'confirmed', 'confirmed_at' => now()->subHours(5)]);
+        $this->line($early, $this->shuttles, 3, 'Cầu lông');
+        $moving = $this->sale(100000, [...$open, 'status' => 'shipping']);
+        $moving->shipment()->create(['carrier' => 'GHN', 'tracking_code' => 'GHN-1', 'status' => 'shipping', 'shipped_at' => now()]);
+        $this->sale(100000, [...$open, 'status' => 'shipping', 'assigned_to' => $colleague->id]);
+
+        $station = $this->dashboard($this->staff)->json('data.orders.delivery');
+        $this->assertSame([2, 1], [$station['waiting'], $station['moving']]);
+        $this->assertSame([$early->id, $late->id], array_column($station['next'], 'id'));
+        $this->assertSame(3, $station['next'][0]['items']);
+        $this->assertSame(['GHN', 'GHN-1'], [$station['shipping'][0]['carrier'], $station['shipping'][0]['tracking_code']]);
+        $this->dashboard($this->admin)->assertJsonPath('data.orders.delivery.moving', 2);
+    }
+
+    public function test_the_activity_log_mixes_modules_newest_first_and_hides_other_peoples_work(): void
+    {
+        $id = $this->placeOrder(1);
+        $this->travel(5)->minutes();
+        $this->as($this->admin)->patchJson("/api/v1/admin/orders/$id/status", ['status' => 'confirmed'])->assertOk();
+        $this->travel(5)->minutes();
+        StockTransaction::create([
+            'variant_id' => $this->shuttles->id, 'inventory_id' => $this->shuttles->inventory->id, 'type' => 'import',
+            'quantity' => 20, 'performed_by' => $this->staff->id, 'created_at' => now(),
+        ]);
+        $this->travel(5)->minutes();
+        $this->request($this->staff, 'pending');
+
+        $log = $this->dashboard($this->admin)->json('data.activity');
+        $this->assertSame(['submitted', 'import', 'confirmed', 'placed'], array_slice(array_column($log, 'action'), 0, 4));
+        $this->assertSame([$this->staff->name, 20], [$log[1]['actor'], $log[1]['quantity']]);
+        $this->assertSame([$id, $this->admin->name], [$log[2]['order']['id'], $log[2]['actor']]);
+
+        $this->assertSame(['import', 'confirmed', 'placed'], array_slice(array_column($this->dashboard($this->staff)->json('data.activity'), 'action'), 0, 3));
+        $colleague = User::factory()->create(['status' => 'active']);
+        Order::whereKey($id)->update(['assigned_to' => $colleague->id]);
+        $this->assertSame([], array_filter(array_column($this->dashboard($this->staff)->json('data.activity'), 'order')));
     }
 
     // ---- Helpers ----

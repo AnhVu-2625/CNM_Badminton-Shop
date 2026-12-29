@@ -163,8 +163,13 @@ class CheckoutService
         return $lines;
     }
 
+    public function newCode(): string
+    {
+        return 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(6));
+    }
+
     /** expected_total is only compared, never charged: it tells us what the customer saw when confirming. */
-    private function rejectStaleTotal(?int $expected, int $actual): void
+    public function rejectStaleTotal(?int $expected, int $actual): void
     {
         if ($expected !== null && $expected !== $actual) {
             throw new CartException(
@@ -180,7 +185,7 @@ class CheckoutService
     {
         $address = $this->shippingAddress($user, $data);
         $order = Order::create([
-            'code' => 'ORD-'.now()->format('Ymd').'-'.Str::upper(Str::random(6)),
+            'code' => $this->newCode(),
             'user_id' => $user->id,
             'customer_name' => $address['receiver_name'],
             'customer_email' => $data['customer_email'] ?? $user->email,
@@ -234,7 +239,8 @@ class CheckoutService
         return $address;
     }
 
-    private function takeStock(Inventory $inventory, int $quantity, Order $order, User $user): void
+    /** The inventory row must already be locked. */
+    public function takeStock(Inventory $inventory, int $quantity, Order $order, User $user): void
     {
         $inventory->decrement('quantity', $quantity);
         $this->record($inventory, 'sale', -$quantity, 'order', $order, $user);

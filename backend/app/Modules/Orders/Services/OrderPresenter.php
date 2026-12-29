@@ -19,7 +19,7 @@ class OrderPresenter
     private const COMMON = [
         'id', 'code', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount_amount', 'shipping_fee', 'total',
         'coupon_code', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address', 'note',
-        'created_at', 'placed_at', 'cancel_reason', 'cancel_requested_at',
+        'source', 'created_at', 'placed_at', 'cancel_reason', 'cancel_requested_at',
     ];
 
     /** @var list<int>|null loaded once per request, a list page shows many orders */

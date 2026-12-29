@@ -1,121 +1,136 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { AdminPage, Choice, ExportButton, ListState, Pills, SearchBox, Stats, Tag, type Tone } from "../../../shared/admin/AdminKit";
+import { problemOf } from "../../../shared/admin/adminLogic";
+import boxIcon from "../../../shared/admin/icons/box-blue.svg";
+import calendarIcon from "../../../shared/admin/icons/calendar.svg";
+import checkIcon from "../../../shared/admin/icons/check-green.svg";
+import clockIcon from "../../../shared/admin/icons/clock-amber.svg";
+import filterIcon from "../../../shared/admin/icons/filter.svg";
+import listIcon from "../../../shared/admin/icons/list-teal.svg";
+import plusIcon from "../../../shared/admin/icons/plus.svg";
+import { saveCsv, useAdminList } from "../../../shared/admin/useAdminList";
 import { useAuth } from "../../../shared/auth/AuthProvider";
 import { money } from "../../../shared/ui/format";
-import { toProblem } from "../../cart-checkout/services/cartApi";
-import { Pager, StatusTag, Tabs } from "../components/OrderParts";
-import "../orders.css";
-import { fetchOrders, type StaffPage } from "../services/orderApi";
-import { dateTime, FILTERS, PAYMENT_STATUS, QUEUE_LABELS, STATUS_LABELS, toQuery } from "../services/orderLogic";
+import { deliveryText, shopToday } from "../../reports/services/reportLogic";
+import { moveOrder, type StaffOrder } from "../services/orderApi";
+import { dateTime, FILTERS, PAYMENT_METHOD, PAYMENT_STATUS, QUEUE_LABELS, STATUS_LABELS, statusLabel } from "../services/orderLogic";
 
 /** Lists that need someone to act on them stand out. */
 const URGENT = ["cancel_requests", "needs_refund"];
+const TONES: Record<string, Tone> = { pending: "amber", confirmed: "blue", processing: "blue", shipping: "teal", completed: "green", cancelled: "red" };
+const CHANNELS: Record<string, string> = { online: "Trực tuyến", pos: "Tại quầy" };
+const place = (order: StaffOrder) => (order.source === "pos" ? "Nhận tại cửa hàng" : deliveryText(order.shipping_address) || order.customer_phone);
 
 export function AdminOrders() {
   const { user } = useAuth();
   const isAdmin = !!user?.roles.includes("ADMIN");
-  const [params, setParams] = useSearchParams();
-  const query = params.toString();
-  const tab = params.get("queue") || params.get("status") || "";
-  const [search, setSearch] = useState(params.get("q") || "");
-  const [result, setResult] = useState<StaffPage | null>(null);
-  const [problem, setProblem] = useState("");
-  const latest = useRef(0);
+  const list = useAdminList<StaffOrder>("/admin/orders");
+  const { params, filter, result, search, setSearch } = list;
+  const [busy, setBusy] = useState(0);
+  const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [custom, setCustom] = useState(false);
 
-  const load = useCallback(() => {
-    const ticket = ++latest.current;
-    fetchOrders(Object.fromEntries(new URLSearchParams(query)))
-      .then((next) => { if (ticket === latest.current) { setResult(next); setProblem(""); } })
-      .catch((e) => { if (ticket === latest.current) setProblem(toProblem(e).message); });
-  }, [query]);
-  useEffect(load, [load]);
-  useEffect(() => {
-    // Orders arrive while the tab is in the background: refresh when the employee comes back.
-    window.addEventListener("focus", load);
-    return () => window.removeEventListener("focus", load);
-  }, [load]);
-
-  /** Changing any filter goes back to page 1. */
-  const filter = useCallback((change: Record<string, string>) => {
-    setParams((now) => toQuery({ ...Object.fromEntries(now), page: "", ...change }), { replace: true });
-  }, [setParams]);
-  useEffect(() => {
-    if (search.trim() === (new URLSearchParams(query).get("q") || "")) return;
-    const timer = setTimeout(() => filter({ q: search.trim() }), 350);
-    return () => clearTimeout(timer);
-  }, [search, query, filter]);
-
-  const counts = result?.counts || {};
-  const tabs = [
+  const counts = result?.counts ?? {};
+  const [from, to] = [params.get("from") || "", params.get("to") || ""];
+  const today = shopToday();
+  const range = custom || (from || to) && !(from === today && to === today) ? "custom" : from ? "today" : "";
+  const pills = [
     { id: "", label: "Tất cả" },
     ...FILTERS.map((id) => ({ id: id as string, label: STATUS_LABELS[id], count: counts[id] })),
-    ...Object.entries(QUEUE_LABELS)
-      .filter(([id]) => !isAdmin || !["mine", "my_work"].includes(id))
-      .map(([id, label]) => ({ id, label, count: counts[id], urgent: URGENT.includes(id) })),
+    ...URGENT.filter((id) => counts[id] > 0).map((id) => ({ id, label: QUEUE_LABELS[id], count: counts[id], urgent: true })),
   ];
+  const queues = Object.entries(QUEUE_LABELS)
+    .filter(([id]) => !isAdmin || !["mine", "my_work"].includes(id))
+    .map(([id, label]): [string, string] => [id, `${label} (${counts[id] ?? 0})`]);
+  const pickRange = (value: string) => {
+    setCustom(value === "custom");
+    if (value !== "custom") filter({ from: value && today, to: value && today });
+  };
+  const confirm = async (order: StaffOrder) => {
+    setBusy(order.id);
+    try {
+      await moveOrder(order.id, { status: "confirmed" });
+      setNotice({ ok: true, text: `Đã duyệt đơn ${order.code}.` });
+    } catch (e) {
+      setNotice({ ok: false, text: problemOf(e) });
+    } finally {
+      await list.load();
+      setBusy(0);
+    }
+  };
+  const save = async () => saveCsv("don-hang", [
+    ["Mã đơn", "Thời gian", "Kênh", "Khách hàng", "Điện thoại", "Giao hàng", "Trạng thái", "Thanh toán", "Cách thanh toán", "Tổng tiền"],
+    ...(await list.all()).map((o) => [o.code, dateTime(o.created_at), CHANNELS[o.source], o.customer_name, o.customer_phone, place(o), statusLabel(o),
+      PAYMENT_STATUS[o.payment_status], PAYMENT_METHOD[o.payment_method] ?? o.payment_method, Number(o.total)]),
+  ]);
 
   return (
-    <div className="od-admin">
-      <h1>Đơn hàng</h1>
-      <Tabs
-        tabs={tabs}
-        value={tab}
-        onChange={(id) => filter(id in QUEUE_LABELS ? { queue: id, status: "" } : { status: id, queue: "" })}
-      />
-      <div className="od-filters">
-        <div>
-          <label className="label" htmlFor="orders-q">Tìm đơn</label>
-          <input id="orders-q" type="search" className="input" placeholder="Mã đơn, tên khách, số điện thoại" value={search} onChange={(e) => setSearch(e.target.value)} />
+    <AdminPage
+      title="Đơn hàng"
+      actions={<>
+        <ExportButton label="Xuất danh sách" run={save} />
+        <Link className="ak-button is-primary" to="/admin/counter"><img src={plusIcon} alt="" />Tạo đơn tại quầy</Link>
+      </>}
+    >
+      <Stats items={[
+        { label: "Đơn hôm nay", value: result?.summary.today, unit: "đơn", icon: listIcon, tone: "teal" },
+        { label: "Chờ duyệt", value: result?.summary.to_confirm, unit: "đơn", icon: clockIcon, tone: "amber" },
+        { label: "Đang giao", value: result?.summary.shipping, unit: "đơn", icon: boxIcon, tone: "blue" },
+        { label: "Hoàn tất", value: result?.summary.completed, unit: "đơn", icon: checkIcon, tone: "green" },
+      ]} />
+      {notice && <p className={notice.ok ? "ak-ok" : "ak-alert"} role={notice.ok ? "status" : "alert"}>{notice.text}</p>}
+      <section className="ak-card" aria-label="Danh sách đơn hàng">
+        <div className="ak-title">
+          <h2>Danh sách đơn hàng</h2>
+          <p>Duyệt đơn mới và theo dõi tiến độ đóng gói, giao hàng.</p>
+          <Pills
+            label="Lọc theo trạng thái"
+            items={pills}
+            value={params.get("queue") || params.get("status") || ""}
+            onChange={(id) => filter(id in QUEUE_LABELS ? { queue: id, status: "" } : { status: id, queue: "" })}
+          />
         </div>
-        <div>
-          <label className="label" htmlFor="orders-payment">Thanh toán</label>
-          <select id="orders-payment" className="input" value={params.get("payment_status") || ""} onChange={(e) => filter({ payment_status: e.target.value })}>
-            <option value="">Tất cả</option>
-            {Object.entries(PAYMENT_STATUS).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-          </select>
+        <div className="ak-tools">
+          <SearchBox value={search} onChange={setSearch} placeholder="Tìm mã đơn, tên khách, SĐT…" />
+          {range === "custom" && <>
+            <input className="ak-date" type="date" aria-label="Từ ngày" max={to || undefined} value={from} onChange={(e) => filter({ from: e.target.value })} />
+            <input className="ak-date" type="date" aria-label="Đến ngày" min={from || undefined} value={to} onChange={(e) => filter({ to: e.target.value })} />
+          </>}
+          <Choice label="Việc cần làm" value={params.get("queue") || ""} onChange={(queue) => filter({ queue, status: "" })} options={[["", "Mọi việc"], ...queues]} />
+          <Choice label="Thời gian" icon={calendarIcon} value={range} onChange={pickRange} options={[["", "Mọi ngày"], ["today", "Hôm nay"], ["custom", "Chọn ngày"]]} />
+          <Choice label="Thanh toán" value={params.get("payment_status") || ""} onChange={(payment_status) => filter({ payment_status })} options={[["", "Mọi thanh toán"], ...Object.entries(PAYMENT_STATUS)]} />
+          <Choice label="Kênh bán" icon={filterIcon} value={params.get("source") || ""} onChange={(source) => filter({ source })} options={[["", "Tất cả kênh"], ...Object.entries(CHANNELS)]} />
         </div>
-        <div>
-          <label className="label" htmlFor="orders-from">Từ ngày</label>
-          <input id="orders-from" type="date" className="input" max={params.get("to") || undefined} value={params.get("from") || ""} onChange={(e) => filter({ from: e.target.value })} />
-        </div>
-        <div>
-          <label className="label" htmlFor="orders-to">Đến ngày</label>
-          <input id="orders-to" type="date" className="input" min={params.get("from") || undefined} value={params.get("to") || ""} onChange={(e) => filter({ to: e.target.value })} />
-        </div>
-        {query && <button type="button" className="btn-outline" onClick={() => { setSearch(""); setParams("", { replace: true }); }}>Xóa lọc</button>}
-      </div>
-      {problem && (
-        <p className="od-alert" role="alert">{problem} <button type="button" onClick={load}>Tải lại</button></p>
-      )}
-      {!result && !problem && <p role="status">Đang tải đơn hàng…</p>}
-      {result && !problem && (
-        <>
-          <div className="od-table" tabIndex={0} role="region" aria-label="Danh sách đơn hàng, cuộn ngang được">
-            <table>
-              <thead>
-                <tr><th>Đơn</th><th>Khách</th><th className="od-num">Tổng</th><th>Thanh toán</th><th>Trạng thái</th><th>Phụ trách</th></tr>
-              </thead>
+        <ListState list={list} unit="đơn hàng" empty="Chưa có đơn hàng nào.">
+          <div className="ak-scroll" tabIndex={0} role="region" aria-label="Bảng đơn hàng, cuộn ngang được">
+            <table className="ak-table">
+              <thead><tr><th>Mã đơn / Thời gian</th><th>Khách hàng</th><th>Trạng thái</th><th>Thanh toán</th><th>Tổng tiền</th><th>Thao tác</th></tr></thead>
               <tbody>
-                {result.data.map((order) => (
-                  <tr key={order.id}>
-                    <td>
-                      <Link to={`/admin/orders/${order.id}`}>{order.code}</Link>
-                      <small>{dateTime(order.created_at)}</small>
-                    </td>
-                    <td>{order.customer_name}<small>{order.customer_phone}</small></td>
-                    <td className="od-num"><strong>{money(Number(order.total))}</strong><small>{order.items.reduce((sum, line) => sum + line.quantity, 0)} sản phẩm</small></td>
-                    <td>{PAYMENT_STATUS[order.payment_status]}{order.needs_refund && <small className="od-warn">Cần hoàn tiền</small>}</td>
-                    <td><StatusTag order={order} />{order.cancel_requested_at && <small className="od-warn">Khách yêu cầu hủy</small>}</td>
-                    <td>{order.assignee?.name ?? <small>Chưa có</small>}{isAdmin && order.assignee?.available === false && order.next.length > 0 && <small className="od-warn">Không còn xử lý đơn</small>}</td>
-                  </tr>
-                ))}
+                {result?.data.map((order) => {
+                  const waiting = order.status === "pending" && order.next.includes("confirmed");
+                  return (
+                    <tr key={order.id} className={waiting ? "is-new" : undefined}>
+                      <td><Link className="ak-code" to={`/admin/orders/${order.id}`}>{order.code}</Link><small>{dateTime(order.created_at)} • {CHANNELS[order.source]}</small></td>
+                      <td><strong>{order.customer_name}</strong><small>{place(order)}</small></td>
+                      <td>
+                        <Tag tone={order.awaiting_payment ? "grey" : TONES[order.status] ?? "grey"}>{statusLabel(order)}</Tag>
+                        {order.cancel_requested_at && <small className="is-low">Khách yêu cầu hủy</small>}
+                        {order.assignee && <small>{order.assignee.name}{!order.assignee.available && order.next.length > 0 && " (không còn xử lý đơn)"}</small>}
+                      </td>
+                      <td>{PAYMENT_STATUS[order.payment_status]}{order.needs_refund ? <small className="is-low">Cần hoàn tiền</small> : <small>{PAYMENT_METHOD[order.payment_method]}</small>}</td>
+                      <td><strong>{money(Number(order.total))}</strong><small>{order.items.reduce((sum, line) => sum + line.quantity, 0)} sản phẩm</small></td>
+                      <td>{waiting
+                        ? <button type="button" className="ak-button is-primary is-small" aria-label={`Duyệt đơn ${order.code}`} disabled={!!busy} onClick={() => confirm(order)}>{busy === order.id ? "Đang duyệt…" : "Duyệt đơn"}</button>
+                        : <Link className="ak-button is-small" aria-label={`Chi tiết ${order.code}`} to={`/admin/orders/${order.id}`}>Chi tiết</Link>}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
-            {!result.data.length && <p className="od-empty">{query ? "Không có đơn nào khớp bộ lọc." : "Chưa có đơn hàng nào."}</p>}
           </div>
-          <Pager page={result.current_page} last={result.last_page} onPage={(page) => filter({ page: String(page) })} />
-        </>
-      )}
-    </div>
+        </ListState>
+      </section>
+    </AdminPage>
   );
 }

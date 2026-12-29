@@ -25,7 +25,7 @@ export function CouponBox({ coupon, busy, onApply }: {
         <input
           id="checkout-coupon"
           className="input"
-          placeholder="Nhập mã"
+          placeholder="Nhập mã ưu đãi"
           autoCapitalize="characters"
           value={code}
           onChange={(e) => setCode(e.target.value)}

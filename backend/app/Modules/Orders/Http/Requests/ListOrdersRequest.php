@@ -13,7 +13,7 @@ use Illuminate\Validation\Rule;
 class ListOrdersRequest extends FormRequest
 {
     /** Work lists. The dashboard (M13) counts and links to the same ones, so a number always matches its page. */
-    public const QUEUES = ['to_confirm', 'awaiting_transfer', 'cancel_requests', 'needs_refund', 'unassigned', 'mine', 'my_work'];
+    public const QUEUES = ['open', 'to_confirm', 'awaiting_transfer', 'cancel_requests', 'needs_refund', 'unassigned', 'mine', 'my_work'];
 
     private const OPEN = ['pending', 'confirmed', 'processing', 'shipping'];
 
@@ -24,6 +24,7 @@ class ListOrdersRequest extends FormRequest
             'queue' => ['nullable', Rule::in(self::QUEUES)],
             'payment_status' => 'nullable|in:unpaid,pending,paid,failed,refunded,partial_refund',
             'assigned_to' => 'nullable|integer|min:1',
+            'source' => 'nullable|in:online,pos',
             'q' => 'nullable|string|max:100',
             'from' => 'nullable|date_format:Y-m-d',
             'to' => 'nullable|date_format:Y-m-d|after_or_equal:from',
@@ -48,9 +49,10 @@ class ListOrdersRequest extends FormRequest
                 }
             }))
             ->when($this->validated('payment_status'), fn ($query, $value) => $query->where('payment_status', $value))
+            ->when($this->validated('source'), fn ($query, $value) => $query->where('source', $value))
             ->when($this->validated('assigned_to'), fn ($query, $value) => $query->where('assigned_to', $value))
-            ->when($this->validated('from'), fn ($query, $value) => $query->where('created_at', '>=', $this->shopDay($value)))
-            ->when($this->validated('to'), fn ($query, $value) => $query->where('created_at', '<', $this->shopDay($value)->addDay()));
+            ->when($this->validated('from'), fn ($query, $value) => $query->where('created_at', '>=', self::shopDay($value)))
+            ->when($this->validated('to'), fn ($query, $value) => $query->where('created_at', '<', self::shopDay($value)->addDay()));
     }
 
     public function narrow(Builder $orders): Builder
@@ -61,7 +63,7 @@ class ListOrdersRequest extends FormRequest
     }
 
     /** Timestamps are stored in UTC, but a day in the shop starts at midnight in Vietnam. */
-    private function shopDay(string $date): Carbon
+    public static function shopDay(string $date): Carbon
     {
         return Carbon::parse($date, 'Asia/Ho_Chi_Minh')->utc();
     }
@@ -69,6 +71,7 @@ class ListOrdersRequest extends FormRequest
     public static function queue(Builder $orders, string $queue, int $userId): Builder
     {
         return match ($queue) {
+            'open' => self::actionable($orders->whereIn('status', self::OPEN)),
             'to_confirm' => self::actionable($orders->where('status', 'pending')),
             'awaiting_transfer' => $orders->where('status', 'pending')->where('payment_method', 'bank_transfer')->where('payment_status', 'pending'),
             'needs_refund' => $orders->where('status', 'cancelled')->where('payment_status', 'paid'),

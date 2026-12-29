@@ -31,16 +31,33 @@ Báo cáo xét vai trò Admin, không xét permission `view_reports`, vì đặc
 | Method | Đường dẫn | Nội dung |
 |---|---|---|
 | GET | `/admin/dashboard/stats` | Nội dung theo `role`: `admin` hoặc `staff` |
-| GET | `/admin/reports/sales?from=&to=` | Doanh thu, chuỗi ngày/tháng, đơn theo trạng thái, 10 sản phẩm bán chạy |
+| GET | `/admin/reports/sales?from=&to=` | Doanh thu, so với kỳ trước, 6 tuần gần nhất, chuỗi ngày/tháng, đơn theo trạng thái, khung giờ đặt, nơi giao, xếp hạng sản phẩm |
 | GET | `/admin/reports/stock?from=&to=&low=1&page=&per_page=` | Tồn từng phân loại, kèm `low_count` |
 | GET | `/admin/reports/export?type=&from=&to=` | CSV: `revenue` (mặc định), `orders`, `products`, `stock`. Tối đa 30 lần/phút |
 
 `from`, `to` dạng `YYYY-MM-DD`. Bỏ trống là 30 ngày gần nhất, tối đa 366 ngày, sai thì 422. Trên 62 ngày, chuỗi gộp theo tháng (`period.group = month`).
 
+### Báo cáo bán hàng
+
+`GET /admin/reports/sales` trả về `period`, `revenue`, `series`, `orders`, `top_products` và các phần sau:
+
+- **`previous`**: kỳ có cùng số ngày, kết thúc ngay trước `from`, kèm `revenue` cùng cấu trúc.
+- **`weeks`**: 6 tuần (thứ hai đến chủ nhật) tính tới `to`, gồm `from`, `to`, `revenue`, `orders`. Không phụ thuộc `from`. Tuần cuối có thể chưa đủ 7 ngày.
+- **`rush_hours`**: 4 hàng (trước 11 giờ, 11 đến 14, 14 đến 18, sau 18 giờ), mỗi hàng 7 số từ thứ hai đến chủ nhật. Đếm mọi đơn đặt trong kỳ, theo giờ Việt Nam.
+- **`delivery`**: `court` là đơn online có `shipping_address.line2 = "Sân cầu lông"` (M04 ghi khi khách chọn giao tới sân), `home` là đơn online còn lại.
+- **`orders.by_payment`**: số đơn theo `payment_method`, nhiều nhất trước.
+- **`leaders`**: sản phẩm có tiền hàng cao nhất, tối đa 4 của nhóm `gear` (vợt, giày) và 4 của nhóm `other`. Kèm `sku`, `previous_sales` và `stock` (`sellable`, `variants`, `low` là số phân loại sắp hết; `null` nếu sản phẩm đã xóa).
+
+Hệ thống chưa lưu dữ liệu đan vợt (mức căng, loại cước) và mục tiêu doanh thu, nên báo cáo không có các số này.
+
 ### Tổng quan
 
 - **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `list`), `low_stock`, `approvals`.
 - **Nhân viên:** `orders` (`new`, `mine`, `awaiting_transfer`, `cancel_requests`, `list`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
+- **`yesterday.revenue`** (chỉ Admin): doanh thu cả ngày hôm qua, để so với hôm nay.
+- **`orders.delivery`**: `waiting`, `moving` là số đơn chờ gửi và đang giao; `next` là 4 đơn chờ gửi lâu nhất; `shipping` là 2 đơn gửi đi sớm nhất, kèm `carrier`, `tracking_code`.
+- **`activity`**: 8 hoạt động mới nhất từ lịch sử đơn, đơn mới, nhập xuất và kiểm kho, duyệt sản phẩm. Nhân viên chỉ thấy đơn mình được xem và phần kho nếu có `manage_inventory`; duyệt sản phẩm chỉ Admin thấy.
+- **`can_sell`**: người xem được bán tại quầy hay không (quyền `use_pos`).
 - Đơn Stripe, chuyển khoản chưa thanh toán không nằm trong số đơn cần xử lý. Đơn chuyển khoản chờ nhận tiền đếm riêng ở `awaiting_transfer`.
 - Mỗi số đếm dùng chung cách lọc với `GET /admin/orders?queue=` của M06, xem [liên kết M04, M06, M13](../../06-orders/docs/INTEGRATION-M04-M06-M13.md).
 

@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, ShoppingCart } from "lucide-react";
+import { ArrowRight, BadgeCheck, ShoppingCart, WalletCards } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../../../shared/auth/AuthProvider";
@@ -10,12 +10,13 @@ import { Notice, PageSkeleton } from "../components/Notice";
 import { ShippingRally } from "../components/ShippingRally";
 import { Steps } from "../components/Steps";
 import { Accessories, AlsoLike, useProducts } from "../components/Suggestions";
+import { StringPicker } from "../components/StringPicker";
 import { Totals } from "../components/Totals";
 import {
   addToCart, clearCart, fetchCart, fetchCheckout, removeLine, setQuantity, toProblem,
   type CartData, type CartLineData, type CheckoutPreview,
 } from "../services/cartApi";
-import { pickSuggestions, starterPicks } from "../services/cartLogic";
+import { isString, pickSuggestions, starterPicks, stringOptions } from "../services/cartLogic";
 
 const SAVE_DELAY = 350;
 
@@ -155,7 +156,7 @@ export function CartPage() {
 
   if (!cart.items.length)
     return (
-      <div className="cc-page">
+      <div className="cc-page cc-cart">
         <header className="cc-head">
           <div>
             <h1>Giỏ hàng của bạn</h1>
@@ -180,10 +181,14 @@ export function CartPage() {
     );
 
   const suggestions = pickSuggestions(products, cart.items.map((line) => line.variant.product));
+  const inCart = new Map(cart.items.map((line) => [line.variant_id, line.quantity]));
   // A preview of an older cart must not show its totals next to the current lines.
   const coupon = couponCode ? (priced?.coupon ?? null) : null;
   const discounted = coupon?.valid && priced?.cart.summary.subtotal === subtotal;
   const summary = discounted ? { ...priced!.cart.summary, has_issues: cart.summary.has_issues } : cart.summary;
+  const strings = cart.items
+    .filter((line) => !line.issue && isString(line.variant.product))
+    .reduce((sum, line) => sum + line.unit_price * line.quantity, 0);
   const checkoutUrl = coupon?.valid ? `/checkout?coupon=${encodeURIComponent(coupon.code)}` : "/checkout";
   const saving = working || Object.keys(drafts).length > 0;
   const canCheckout = !saving && !summary.has_issues;
@@ -194,11 +199,11 @@ export function CartPage() {
   );
 
   return (
-    <div className="cc-page">
+    <div className="cc-page cc-cart">
       <header className="cc-head">
         <div>
           <h1>Giỏ hàng của bạn</h1>
-          <p>Kiểm tra số lượng và chọn thêm phụ kiện ra sân.</p>
+          <p>Chọn cước cho vợt, chỉnh số lượng và thêm phụ kiện ra sân.</p>
         </div>
         <Steps current={1} />
       </header>
@@ -206,6 +211,7 @@ export function CartPage() {
         <p className="cc-banner">
           <BadgeCheck size={19} />
           <span>Đơn hàng đã đủ điều kiện <strong>Miễn phí vận chuyển</strong>.</span>
+          <b>Áp dụng cho đơn từ {money(summary.free_shipping_from)}</b>
         </p>
       )}
       {problem && <p className="cc-alert" role="alert">{problem}</p>}
@@ -221,7 +227,11 @@ export function CartPage() {
               error={lineErrors[line.id]}
               onQuantity={(quantity) => changeQuantity(line.id, quantity)}
               onRemove={() => remove(line)}
-            />
+            >
+              {line.variant.product.category?.slug === "vot-cau-long" && (
+                <StringPicker strings={stringOptions(products, line.variant.product)} inCart={inCart} onAdd={addSuggestion} />
+              )}
+            </CartLine>
           ))}
         </ul>
         <button type="button" className="cc-link" disabled={saving} onClick={() => change(clearCart, cart.items)}>
@@ -235,11 +245,15 @@ export function CartPage() {
             <>
               <ShippingRally summary={summary} />
               <CouponBox coupon={coupon} busy={pricing} onApply={applyCoupon} />
-              <Totals summary={summary} couponCode={discounted ? coupon!.code : undefined} />
+              <Totals summary={summary} strings={strings} couponCode={discounted ? coupon!.code : undefined} />
             </>
           )}
           {checkoutButton}
           {summary.has_issues && <p className="cc-hint">Xử lý các sản phẩm báo đỏ trước khi đặt hàng.</p>}
+          <ul className="cc-promises">
+            <li><BadgeCheck size={16} /> Shop xác nhận đơn trước khi giao</li>
+            <li><WalletCards size={16} /> Có thể trả tiền khi nhận hàng (COD)</li>
+          </ul>
           <Link className="cc-link" to="/products">Tiếp tục mua sắm</Link>
         </aside>
       </div>

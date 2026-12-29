@@ -553,46 +553,333 @@
 
 /* Free-shipping rally */
 .cc-rally {
+  display: grid;
+  gap: 8px;
   padding: 16px;
-  border: 1px solid #c3cfd6;
-  border-radius: 10px;
-  background: #eef2f4;
+  border: 1px solid #bec8ca;
+  border-radius: 14px;
+  background: #f1f4f4;
 }
-.cc-rally p {
-  margin: 0 0 4px;
-  font-size: 15px;
-  line-height: 1.5;
+.cc-rally p,
+.cc-rally-ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 10px;
+  margin: 0;
+  font-size: 14px;
+}
+.cc-rally :is(p, .cc-rally-ends) b {
+  font-weight: 600;
+  color: #00545b;
+}
+.cc-rally strong {
+  font-weight: 600;
+  color: #0e2738;
+}
+.cc-rally-ends {
+  font-size: 13px;
+  font-weight: 600;
+  color: #3e494a;
 }
 .cc-rally svg {
   display: block;
   width: 100%;
-  overflow: visible;
   fill: none;
 }
-.cc-court {
-  stroke: #102a43;
-  stroke-width: 2;
+.cc-rally .cc-court {
+  fill: #0b6e76;
+}
+.cc-lines-out {
+  stroke: rgb(255 255 255 / 75%);
+  stroke-width: 1.5;
+}
+.cc-lines-in {
+  stroke: rgb(255 255 255 / 55%);
 }
 .cc-net {
-  stroke: #7f95a5;
-  stroke-width: 1.4;
+  stroke: #0e2738;
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+.cc-post,
+.cc-start {
+  fill: #0e2738;
+  stroke: #fff;
+}
+.cc-start {
+  stroke-width: 2;
 }
 .cc-flight {
-  stroke: #087e8b;
-  stroke-width: 2;
-  stroke-dasharray: 2 6;
+  stroke: #a3e635;
+  stroke-width: 2.5;
+  stroke-dasharray: 6 5;
   stroke-linecap: round;
+}
+.cc-flight.is-rest {
+  stroke: rgb(255 255 255 / 35%);
+}
+.cc-target {
+  stroke: #a3e635;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
 }
 .cc-feather {
   fill: #fff;
-  stroke: #102a43;
+  stroke: #fff;
   stroke-width: 1.4;
   stroke-linejoin: round;
 }
 .cc-cork {
-  fill: #b7e34b;
-  stroke: #102a43;
-  stroke-width: 1.4;
+  fill: #a3e635;
+  stroke: #0e2738;
+  stroke-width: 1.6;
+}
+
+/* Cart page look. Checkout and the confirmation page keep the shared styles above. */
+.cc-cart {
+  font-family: "Plus Jakarta Sans", Inter, "Segoe UI", sans-serif;
+  color: #181c1d;
+}
+.cc-cart :is(h1, h2),
+.cc-cart .cc-line-total strong,
+.cc-cart .cc-also .cc-pick strong,
+.cc-cart .cc-extras h2,
+.cc-cart .cc-also h2,
+.cc-cart :is(.cc-line-info > a, .cc-line-info > strong, .cc-pick-name) {
+  color: #0e2738;
+}
+.cc-cart h1 {
+  font-size: clamp(28px, 4vw, 34px);
+  line-height: 1.24;
+  letter-spacing: -0.4px;
+}
+.cc-cart h2 {
+  font-size: 18px;
+  font-weight: 650;
+}
+.cc-cart .cc-head p,
+.cc-cart :is(.cc-line-info, .cc-unit, .cc-steps, .cc-extras > header, .cc-also > header, .cc-totals dt) {
+  color: #3e494a;
+}
+.cc-cart :is(.cc-head p, .cc-line-info, .cc-extras > header, .cc-also > header, .cc-totals) {
+  font-size: 14px;
+}
+.cc-cart .cc-banner {
+  border-radius: 14px;
+  background: #0e2738;
+  font-size: 14px;
+}
+.cc-cart .cc-banner :is(svg, strong) {
+  color: #a3e635;
+}
+.cc-cart .cc-layout {
+  grid-template-columns: minmax(0, 2fr) minmax(310px, 1fr);
+}
+.cc-cart :is(.cc-line, .cc-pick, .cc-steps, .cc-thumb, .cc-stepper, .cc-empty, .cc-also) {
+  border-color: #bec8ca;
+}
+.cc-cart :is(.cc-thumb, .cc-stepper) {
+  background: #f1f4f4;
+}
+.cc-cart .cc-lines {
+  gap: 24px;
+}
+.cc-cart .cc-line {
+  overflow: hidden;
+}
+.cc-cart :is(.cc-line-info > a, .cc-line-info > strong, .cc-line-total strong) {
+  font-size: 18px;
+}
+.cc-cart :is(.cc-kind, .cc-also > header > a, .cc-extras .cc-pick strong, .cc-link, .cc-steps .is-now, .cc-totals .cc-free) {
+  color: #00545b;
+}
+.cc-cart .cc-steps .is-now {
+  color: #00545b;
+}
+.cc-cart .cc-steps .is-now b,
+.cc-cart .cc-steps .is-now b:hover {
+  background: #00545b;
+  color: #fff;
+}
+.cc-cart .cc-pick {
+  align-items: center;
+}
+.cc-cart .cc-also .cc-pick {
+  align-items: stretch;
+}
+.cc-cart .cc-pick-name {
+  font-weight: 600;
+}
+.cc-cart .cc-add {
+  border-radius: 10px;
+  background: #dae4e6;
+  color: #181c1d;
+}
+.cc-cart .cc-summary {
+  gap: 16px;
+  border-color: #00545b #bec8ca #bec8ca;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+.cc-cart .cc-totals {
+  padding-top: 16px;
+  border-top: 1px solid #bec8ca;
+}
+.cc-cart .cc-grand {
+  margin-top: 6px;
+  padding-top: 16px;
+  border-color: #bec8ca;
+  font-size: 16px;
+}
+.cc-cart .cc-grand dt {
+  color: #0e2738;
+}
+.cc-cart .cc-grand dd {
+  font-size: 24px;
+  letter-spacing: -0.2px;
+  color: #00545b;
+}
+.cc-cart .cc-go {
+  background: #0b6e76;
+}
+.cc-cart .cc-go:hover:not(:disabled) {
+  background: #00545b;
+}
+.cc-promises {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: #3e494a;
+}
+.cc-promises li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cc-promises svg {
+  flex: none;
+  color: #00545b;
+}
+
+/* 1076px of content, as in the design. */
+.cc-page.cc-cart {
+  max-width: calc(1076px + 2 * clamp(16px, 3vw, 40px));
+}
+.cc-banner b {
+  margin-left: auto;
+  font-size: 12px;
+  font-weight: 600;
+  color: #a3e635;
+}
+.cc-cart .cc-kind {
+  font-size: 12px;
+}
+.cc-cart .cc-line {
+  row-gap: 8px;
+}
+.cc-cart .cc-stepper input {
+  font-size: 14px;
+  font-weight: 600;
+}
+/* Compact as in the design for a mouse; touch screens keep the 44px targets. */
+@media (pointer: fine) {
+  .cc-cart :is(.cc-stepper button, .cc-remove) {
+    width: 36px;
+    min-height: 36px;
+  }
+}
+.cc-cart .cc-also .cc-add {
+  margin-top: auto;
+}
+.cc-cart .cc-also .cc-pick strong {
+  margin-bottom: 20px;
+  font-size: 14px;
+}
+.cc-cart .cc-extras .cc-pick strong {
+  font-size: 14px;
+}
+.cc-cart .cc-extras .cc-add {
+  min-height: 32px;
+  padding: 4px 16px;
+}
+.cc-cart .cc-rally-ends {
+  font-size: 12px;
+}
+.cc-cart .cc-coupon .input,
+.cc-cart .cc-coupon .btn-outline {
+  min-height: 42px;
+  border-color: #bec8ca;
+  border-radius: 10px;
+  font-size: 14px;
+}
+.cc-cart .cc-coupon .label {
+  font-size: 12px;
+  color: #3e494a;
+}
+
+/* String choice under a racket: fills the bottom of its card. */
+.cc-strings {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  margin: 12px -24px -24px;
+  padding: 16px 24px;
+  border-top: 1px solid #bec8ca;
+  background: #f1f4f4;
+}
+.cc-strings > header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #00545b;
+}
+.cc-strings header strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #0e2738;
+}
+.cc-strings header svg {
+  color: #00545b;
+}
+.cc-strings > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 12px;
+}
+.cc-strings label {
+  grid-column: 1 / -1;
+  font-size: 13px;
+  font-weight: 600;
+  color: #3e494a;
+}
+.cc-strings select {
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid #bec8ca;
+  border-radius: 10px;
+  appearance: none;
+  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%233e494a' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;
+  padding-right: 36px;
+  font: inherit;
+  font-size: 14px;
+  color: #181c1d;
+}
+.cc-page .cc-strings .cc-add {
+  margin: 0;
+}
+.cc-strings small {
+  font-size: 13px;
+  color: #3e494a;
 }
 
 /* Checkout */
@@ -1121,6 +1408,7 @@
 }
 @media (max-width: 960px) {
   .cc-layout,
+  .cc-cart .cc-layout,
   .cc-layout.cc-done {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -1132,6 +1420,9 @@
   }
 }
 @media (max-width: 760px) {
+  .cc-banner b {
+    display: none;
+  }
   .cc-thanks {
     flex-wrap: wrap;
     gap: 16px;
@@ -1182,6 +1473,14 @@
   }
   .cc-line-info {
     grid-column: 2 / -1;
+  }
+  .cc-strings {
+    margin: 6px -16px -16px;
+    padding: 14px 16px;
+  }
+  .cc-strings > div {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 8px;
   }
   .cc-line-total {
     grid-column: 1 / 3;

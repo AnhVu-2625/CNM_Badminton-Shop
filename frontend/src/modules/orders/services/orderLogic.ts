@@ -45,10 +45,12 @@ export const EVENT_LABELS: Record<string, string> = {
   assigned: "Phân công xử lý",
   payment_received: "Shop đã nhận tiền chuyển khoản",
   refunded: "Shop đã hoàn tiền",
+  sold_at_counter: "Bán tại quầy",
 };
 
 /** Work lists of the order page. The dashboard links here by the same ids, so its numbers match. */
 export const QUEUE_LABELS: Record<string, string> = {
+  open: "Đang xử lý",
   to_confirm: "Cần xác nhận",
   awaiting_transfer: "Chờ nhận chuyển khoản",
   cancel_requests: "Yêu cầu hủy",

@@ -36,6 +36,13 @@ class AdminOrderController extends Controller
                     $queue => ListOrdersRequest::queue(clone $matching, $queue, $staff->id)->count(),
                 ])->all(),
             ],
+            // The cards above the list ignore every filter.
+            'summary' => [
+                'today' => $this->access->visibleTo($staff)->where('created_at', '>=', ListOrdersRequest::shopDay(now('Asia/Ho_Chi_Minh')->toDateString()))->count(),
+                'to_confirm' => ListOrdersRequest::queue($this->access->visibleTo($staff), 'to_confirm', $staff->id)->count(),
+                'shipping' => $this->access->visibleTo($staff)->where('status', 'shipping')->count(),
+                'completed' => $this->access->visibleTo($staff)->where('status', 'completed')->count(),
+            ],
         ]);
     }
 

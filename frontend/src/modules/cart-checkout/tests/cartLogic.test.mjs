@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addressToForm, COURT, couponRefusal, normalizePhone, onlyVariant, parseQuantity, pickSuggestions, paymentWording, savedAddress, serverFieldErrors, shuttleFlight, starterPicks, totals, validateDelivery,
+  addressToForm, COURT, couponRefusal, normalizePhone, onlyVariant, parseQuantity, pickSuggestions, paymentWording, savedAddress, serverFieldErrors, shuttleFlight, starterPicks, stringOptions, totals, validateDelivery,
 } from "../services/cartLogic.ts";
 
 test("shipping is charged below 1.000.000₫, free from there, and zero for an empty cart", () => {
@@ -47,7 +47,7 @@ test("a coupon works once per account, and new-customer codes only before the fi
   assert.equal(couponRefusal("A", false, [{ coupon: "B", status: "completed" }]), null);
 });
 test("the shuttle crosses the net only when shipping is free", () => {
-  assert.ok(shuttleFlight(999_999, 1_000_000).x < 236);
+  assert.ok(shuttleFlight(999_999, 1_000_000).x < 160);
   assert.ok(shuttleFlight(1_000_000, 1_000_000).x > 250);
 });
 const item = (id, kind, brand = "yonex", more = {}) => ({
@@ -68,6 +68,10 @@ test("suggestions skip kinds already in the cart, products in the cart and sold-
   assert.deepEqual(addOns(SHOP[0], SHOP[2]).map(([id]) => id), [5, 6]);
   assert.ok(!pickSuggestions(SHOP, [SHOP[0]]).others.some((p) => p.id === 1));
   assert.deepEqual(pickSuggestions([item(3, "phu-kien", "yonex", { variants: [{ id: 30, inventory: { quantity: 0 } }] })], [SHOP[0]]), { accessories: [], others: [] });
+});
+test("the other suggestions cover different kinds of products", () => {
+  const { others } = pickSuggestions([1, 2, 3, 4, 5].map((id) => item(id, id < 5 ? "vot-cau-long" : "giay-cau-long")), []);
+  assert.deepEqual(others.map((p) => p.id), [1, 5, 2, 3]);
 });
 test("an empty cart suggests one product of each kind and still fills four cards", () => {
   assert.deepEqual(starterPicks(SHOP).map((p) => p.id), [1, 2, 4, 3]);
@@ -92,4 +96,14 @@ test("the confirmation never claims an order is already paid", () => {
     assert.doesNotMatch([status, total, message("1đ")].join(" "), /đã thanh toán|thành công/i);
   }
   assert.match(paymentWording("bank_transfer").message("1.000đ"), /1\.000đ/);
+});
+
+test("strings for a racket: only strings in stock that need no further choice, its brand first", () => {
+  const string = (id, name, brand, more) => item(id, "phu-kien", brand, { name, ...more });
+  const products = [
+    string(1, "Cước Li-Ning L67", "lining"), string(2, "Cước Yonex BG65", "yonex"), string(3, "Quấn cán Yonex AC102EX", "yonex"),
+    string(4, "Cước Yonex BG80", "yonex", { variants: [{ id: 40, inventory: { quantity: 0 } }] }),
+    string(5, "Cước Yonex Exbolt", "yonex", { variants: [{ id: 50, inventory: { quantity: 1 } }, { id: 51, inventory: { quantity: 1 } }] }),
+  ];
+  assert.deepEqual(stringOptions(products, item(9, "vot-cau-long", "yonex")).map((p) => p.id), [2, 1]);
 });

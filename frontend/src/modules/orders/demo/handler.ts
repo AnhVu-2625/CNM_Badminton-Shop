@@ -15,6 +15,7 @@ function toCustomerOrder(o: DemoOrder): CustomerOrder {
     status: o.status as CustomerOrder["status"],
     awaiting_payment: false,
     payment_status: o.paid ? "paid" : "unpaid",
+    source: "online",
     payment_method: o.method.toLowerCase().startsWith("stripe") ? "stripe" : "cod",
     subtotal: o.subtotal ?? o.total,
     discount_amount: o.discount ?? 0,

@@ -128,7 +128,7 @@ export function AdminOrderDetail() {
           <button type="button" className="btn-primary" onClick={() => setAction(RECEIVED)}>{RECEIVED.title}</button>
         </div>
       )}
-      <StatusTrack status={order.status} />
+      {order.source !== "pos" && <StatusTrack status={order.status} />}
       {order.cancel_requested_at && (
         <section className="od-request">
           <h2>Khách yêu cầu hủy đơn</h2>
@@ -182,8 +182,7 @@ export function AdminOrderDetail() {
             <h2>Khách hàng</h2>
             <p>
               <strong>{order.customer_name}</strong>
-              <br />
-              <a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a>
+              {order.customer_phone && <><br /><a href={`tel:${order.customer_phone}`}>{order.customer_phone}</a></>}
               {order.customer_email && <><br />{order.customer_email}</>}
               <br />
               {addressText(order.shipping_address)}

@@ -23,6 +23,7 @@ export type OrderBase = {
   awaiting_payment: boolean;
   payment_status: string;
   payment_method: string;
+  source: "online" | "pos";
   subtotal: number | string;
   discount_amount: number | string;
   shipping_fee: number | string;

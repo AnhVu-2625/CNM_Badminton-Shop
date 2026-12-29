@@ -14,6 +14,12 @@ class PricingService
         return (int) round((float) $amount);
     }
 
+    /** Sold over the counter: nothing to ship, and coupons belong to customer accounts. */
+    public function counterTotals(int $subtotal): array
+    {
+        return ['subtotal' => $subtotal, 'discount' => 0, 'shipping_fee' => 0, 'total' => $subtotal];
+    }
+
     public function totals(int $subtotal, int $discount = 0): array
     {
         $discount = min($discount, $subtotal);

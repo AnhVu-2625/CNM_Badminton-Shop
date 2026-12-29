@@ -78,6 +78,13 @@ export const addToCart = (variant_id: number, quantity: number) =>
   cartRequest("post", "/cart/items", { variant_id, quantity });
 export const setQuantity = (id: number, quantity: number) =>
   cartRequest("patch", `/cart/items/${id}`, { quantity });
+/** Makes sure the cart holds at least this many, so buying right after "add to cart" does not double the quantity. */
+export async function buyNow(variantId: number, quantity: number) {
+  const cart = await fetchCart();
+  const line = cart.items.find((item) => item.variant_id === variantId);
+  if (!line) return addToCart(variantId, quantity);
+  return line.quantity < quantity ? setQuantity(line.id, quantity) : cart;
+}
 export const removeLine = (id: number) => cartRequest("delete", `/cart/items/${id}`);
 export const clearCart = () => cartRequest("delete", "/cart");
 

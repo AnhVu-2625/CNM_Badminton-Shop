@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { axisTop, countTop, exportName, labelStep, linePoints, longDate, presets, rangeProblem, shopToday, shortDate, shortMoney } from "../services/reportLogic.ts";
+import { activityText, axisTop, change, clock, countTop, deliveryText, exportName, heat, itemsText, labelStep, leadersOf, linePoints, longDate, percent, presets, rangeProblem, shopToday, shortDate, shortMoney, signedPercent, stockBadge, waitText } from "../services/reportLogic.ts";
 
 const ranges = (today) => Object.fromEntries(presets(today).map((p) => [p.label, p.range]));
 
@@ -13,6 +13,28 @@ test("presets include both ends and cross months and years", () => {
   assert.deepEqual(ranges("2027-01-05")["Tháng trước"], { from: "2026-12-01", to: "2026-12-31" });
   assert.deepEqual(ranges("2028-03-31")["Tháng trước"], { from: "2028-02-01", to: "2028-02-29" });
   assert.deepEqual(ranges("2027-01-05")["30 ngày"], { from: "2026-12-07", to: "2027-01-05" });
+});
+test("the quarter starts on its first month", () => {
+  assert.deepEqual(ranges("2026-12-21")["Quý 4/2026"], { from: "2026-10-01", to: "2026-12-21" });
+  assert.deepEqual(ranges("2027-03-31")["Quý 1/2027"], { from: "2027-01-01", to: "2027-03-31" });
+});
+test("growth is signed, and absent when there is nothing to compare with", () => {
+  assert.equal(change(5, 0), null);
+  assert.deepEqual([change(1142, 1000), change(50, 100), 0].map(signedPercent), ["+14,2%", "−50%", "0%"]);
+  assert.deepEqual([percent(1, 3), percent(0, 0)], ["33%", "0%"]);
+});
+test("heat has an empty shade and three levels", () => {
+  assert.deepEqual([0, 1, 3, 5, 9].map((n) => heat(n, 9)), [0, 1, 1, 2, 3]);
+  assert.equal(heat(0, 0), 0);
+});
+test("the leaders of a group keep their order and stop at four", () => {
+  const leaders = [..."gogogo"].map((letter, id) => ({ id, group: letter === "g" ? "gear" : "other" }));
+  assert.deepEqual(leadersOf(leaders, "all").map((l) => l.id), [0, 1, 2, 3]);
+  assert.deepEqual(leadersOf(leaders, "other").map((l) => l.id), [1, 3, 5]);
+});
+test("the stock badge warns when any variant needs restocking", () => {
+  const text = (sellable, variants, low) => stockBadge({ sellable, variants, low }).text;
+  assert.deepEqual([text(48, 1, 0), text(4, 1, 1), text(27, 3, 1), text(0, 1, 1), stockBadge(null).text], ["Còn 48", "Sắp hết (4)", "1 loại sắp hết", "Hết hàng", "Ngừng bán"]);
 });
 test("every preset is a range the API accepts, even in a leap year", () => {
   for (const { range } of presets("2028-12-31")) assert.equal(rangeProblem(range), null);
@@ -42,4 +64,25 @@ test("an order axis only shows whole numbers, also at its middle line", () => {
 test("the revenue line spans the box, with the best day at the top", () => {
   assert.deepEqual(linePoints([0, 50, 100], 200, 40), [[0, 40], [100, 20], [200, 0]]);
   assert.deepEqual(linePoints([5], 200, 40), [[0, 0], [200, 0]]);
+});
+test("an order row names the first product, counts the rest and says where it goes", () => {
+  const line = (product_name, quantity) => ({ product_name, quantity });
+  assert.equal(itemsText([line("Astrox 88D", 1)]), "Astrox 88D");
+  assert.equal(itemsText([line("AS-30", 3), line("AC102", 2), line("BG65", 1)]), "AS-30 x3 và 3 sản phẩm khác");
+  assert.equal(deliveryText({ line1: "Kỳ Hòa", line2: "Sân cầu lông", city: "TP. HCM" }), "Giao tại sân Kỳ Hòa");
+  assert.equal(deliveryText({ line1: "12 Lê Lợi", city: "Huế" }), "Giao tới Huế");
+  assert.equal(deliveryText(null), "");
+});
+test("waiting time and activity time use the largest useful unit and shop time", () => {
+  const now = Date.parse("2026-12-21T05:00:00Z");
+  assert.deepEqual(["2026-12-21T05:00:30Z", "2026-12-21T04:15:00Z", "2026-12-21T02:30:00Z", "2026-12-19T04:00:00Z"].map((at) => waitText(at, now)), ["1 phút", "45 phút", "2 giờ", "2 ngày"]);
+  assert.equal(clock("2026-12-20T17:05:00Z", new Date(now)), "00:05");
+  assert.equal(clock("2026-12-20T16:55:00Z", new Date(now)), "20/12");
+});
+test("activity reads as a sentence, also for jobs without a person and unknown actions", () => {
+  assert.deepEqual(activityText({ type: "order", action: "confirmed", actor: "Lan", quantity: null }), ["Lan đã duyệt đơn", "."]);
+  assert.deepEqual(activityText({ type: "order", action: "cancelled", actor: null, quantity: null }), ["Hệ thống đã hủy đơn", "."]);
+  assert.deepEqual(activityText({ type: "stock", action: "import", actor: "Lan", quantity: 20 }), ["Lan đã nhập kho", ": +20."]);
+  assert.deepEqual(activityText({ type: "stock", action: "adjust", actor: "Lan", quantity: -3 }), ["Lan đã điều chỉnh tồn", ": −3."]);
+  assert.deepEqual(activityText({ type: "order", action: "future", actor: "Lan", quantity: null }), ["Lan đã cập nhật", "."]);
 });
