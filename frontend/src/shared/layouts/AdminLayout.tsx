@@ -57,8 +57,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
     { to: "/admin/products", label: "Sản phẩm", icon: <Package size={18} /> },
 
     {
-      to: "/admin/approvals",
-      label: "Duyệt sản phẩm",
+      to: isAdmin ? "/admin/approvals" : "/admin/product-requests",
+      label: isAdmin ? "Duyệt sản phẩm" : "Yêu cầu của tôi",
       icon: <CheckSquare size={18} />,
     },
 

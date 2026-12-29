@@ -10,7 +10,7 @@ export const routes: RouteObject[] = [
         {
           path: "/admin/approvals",
           element: (
-            <Guard roles={["ADMIN", "EMPLOYEE"]}>
+            <Guard roles={["ADMIN"]}>
               <AdminLayout>
                 <AdminApprovals />
               </AdminLayout>
@@ -19,4 +19,5 @@ export const routes: RouteObject[] = [
         },
       ]
     : []),
+  ...(!demoMode ? [{path:"/admin/product-requests",element:<Guard roles={["EMPLOYEE"]}><AdminLayout><AdminApprovals/></AdminLayout></Guard>}] : []),
 ];
