@@ -2,6 +2,7 @@
 
 namespace App\Modules\Chatbot\Http\Controllers;
 
+use App\Modules\BadmintonUtilities\Services\Advisor;
 use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
@@ -10,10 +11,14 @@ use Illuminate\Http\Request;
 
 class ChatbotController extends Controller
 {
-    public function message(Request $request)
+    public function message(Request $request, Advisor $advisor)
     {
         $data = $request->validate(['message' => 'required|string|max:1000']);
         $msg = mb_strtolower($data['message']);
+        if (preg_match('/chọn vợt|tư vấn vợt|gợi ý vợt|người mới|vợt.*(tấn công|phòng thủ|lực tay|công thủ|dưới|tầm|triệu)/u', $msg)) {
+            $reply = $advisor->chat($msg);
+            return response()->json(['data' => ['reply' => $reply, 'mode' => 'rule-based']]);
+        }
         $reply = null;
 
         // simple data-driven intents
@@ -63,9 +68,6 @@ class ChatbotController extends Controller
         }
         if (! $reply && (str_contains($msg, 'đổi trả') || str_contains($msg, 'bảo hành'))) {
             $reply = 'Chính sách hỗ trợ: shop tiếp nhận đổi trả/bảo hành theo tình trạng sản phẩm và hóa đơn. Bạn có thể tạo yêu cầu tại mục hỗ trợ hoặc liên hệ nhân viên để được kiểm tra.';
-        }
-        if (! $reply && (str_contains($msg, 'chọn vợt') || str_contains($msg, 'người mới'))) {
-            $reply = 'Gợi ý nhanh: người mới chơi nên chọn vợt nhẹ (4U/5U), thân dẻo/cân bằng để dễ kiểm soát. Tầm 1-2 triệu có các mẫu phù hợp. Bạn cho mình tầm giá và lối đánh (công thủ/tấn công/phòng thủ) nhé.';
         }
 
         if (! $reply) {
