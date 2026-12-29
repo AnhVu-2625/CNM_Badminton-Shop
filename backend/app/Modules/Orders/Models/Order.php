@@ -35,6 +35,11 @@ class Order extends Model
         });
     }
 
+    public function stringReminder()
+    {
+        return $this->hasOne(\App\Modules\BadmintonUtilities\Models\StringReminder::class);
+    }
+
     public function items()
     {
         return $this->hasMany(OrderItem::class);
