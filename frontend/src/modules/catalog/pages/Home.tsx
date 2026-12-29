@@ -19,11 +19,22 @@ import { ProductArt } from "../components/Art";
 import { ModernProductCard } from "../components/ProductCard";
 import { ProductIllustration } from "../components/ProductIllustration";
 import { Skeletons } from "../components/Skeletons";
-import { type ShopInfo, fetchShopInfo } from "../services/catalogApi";
+import {
+  type ShopInfo,
+  fetchPublicBrands,
+  fetchShopInfo,
+} from "../services/catalogApi";
 import { categories } from "../services/categories";
 export function ModernHome() {
   const [items, setItems] = useState<Product[]>([]),
     [category, setCategory] = useState(""),
+    [featuredOnly, setFeaturedOnly] = useState(false),
+    [brands, setBrands] = useState<string[]>([
+      "YONEX",
+      "VICTOR",
+      "LI-NING",
+      "MIZUNO",
+    ]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [copied, setCopied] = useState(false),
@@ -37,6 +48,13 @@ export function ModernHome() {
         if (mounted && info) setShopInfo(info);
       })
       .catch(() => {});
+    fetchPublicBrands()
+      .then((list) => {
+        if (mounted && list.length > 0) {
+          setBrands(list.slice(0, 6).map((b) => b.name.toUpperCase()));
+        }
+      })
+      .catch(() => {});
     return () => {
       mounted = false;
     };
@@ -46,13 +64,13 @@ export function ModernHome() {
     let active = true;
     setLoading(true);
     setError(false);
+    const params = new URLSearchParams({ per_page: "8", sort: "newest" });
+    if (category) params.set("category", category);
+    if (featuredOnly) params.set("featured", "1");
     api
-      .get(
-        "/products?per_page=8&sort=newest" +
-          (category ? "&category=" + category : ""),
-      )
+      .get("/products?" + params.toString())
       .then((r) => {
-        if (active) setItems(r.data.data);
+        if (active) setItems(Array.isArray(r.data?.data) ? r.data.data : []);
       })
       .catch(() => {
         if (active) setError(true);
@@ -63,7 +81,7 @@ export function ModernHome() {
     return () => {
       active = false;
     };
-  }, [category, reload]);
+  }, [category, featuredOnly, reload]);
 
   async function copy() {
     try {
@@ -222,16 +240,34 @@ export function ModernHome() {
           </div>
           <div className="modern-tabs">
             {[
-              ["", "Khám phá"],
-              ["vot-cau-long", "Vợt cầu lông"],
-              ["giay-cau-long", "Giày cầu lông"],
-            ].map(([slug, label]) => (
+              { key: "newest", slug: "", featured: false, label: "Sản phẩm mới" },
+              { key: "featured", slug: "", featured: true, label: "Nổi bật" },
+              {
+                key: "rackets",
+                slug: "vot-cau-long",
+                featured: false,
+                label: "Vợt cầu lông",
+              },
+              {
+                key: "shoes",
+                slug: "giay-cau-long",
+                featured: false,
+                label: "Giày cầu lông",
+              },
+            ].map((t) => (
               <button
-                key={slug}
-                className={category === slug ? "active" : ""}
-                onClick={() => setCategory(slug)}
+                key={t.key}
+                className={
+                  category === t.slug && featuredOnly === t.featured
+                    ? "active"
+                    : ""
+                }
+                onClick={() => {
+                  setCategory(t.slug);
+                  setFeaturedOnly(t.featured);
+                }}
               >
-                {label}
+                {t.label}
               </button>
             ))}
           </div>
@@ -378,10 +414,9 @@ export function ModernHome() {
           <br />
           QUEN THUỘC TRÊN SÂN
         </span>
-        <b>YONEX</b>
-        <b>VICTOR</b>
-        <b>LI-NING ↗</b>
-        <b>MIZUNO</b>
+        {brands.map((brand) => (
+          <b key={brand}>{brand}</b>
+        ))}
       </section>
 
       {shopInfo && (

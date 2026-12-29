@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../../services/api";
 import { money } from "../../../shared/ui/format";
+import { isVideoMedia } from "../../../shared/media";
 import type { Product } from "../../../types/index";
 import { ProductReviewsSection } from "../../reviews/components/ProductReviewsSection";
 import type { RatingSummary } from "../../reviews/services/reviewsApi";
@@ -80,7 +81,7 @@ export function ProductDetail() {
   }, [p]);
 
   const activeImage = gallery[activeImageIdx];
-  const canRenderPhoto =
+  const canRenderMedia =
     Boolean(activeImage?.path) &&
     /^https?:\/\/|^\//.test(activeImage.path) &&
     !failedImages[activeImage.path];
@@ -170,25 +171,42 @@ export function ProductDetail() {
               background: "linear-gradient(180deg,#f8fafc,#eef4f8)",
             }}
           >
-            {canRenderPhoto ? (
-              <img
-                src={activeImage.path}
-                alt={p.name}
-                style={{ maxHeight: 340, maxWidth: "100%", objectFit: "contain" }}
-                onError={() =>
-                  setFailedImages((prev) => ({
-                    ...prev,
-                    [activeImage.path]: true,
-                  }))
-                }
-              />
+            {canRenderMedia ? (
+              isVideoMedia(activeImage.path) ? (
+                <video
+                  src={activeImage.path}
+                  controls
+                  playsInline
+                  preload="metadata"
+                  aria-label={`Video giới thiệu ${p.name}`}
+                  style={{ maxHeight: 420, maxWidth: "100%", borderRadius: 12 }}
+                  onError={() =>
+                    setFailedImages((prev) => ({
+                      ...prev,
+                      [activeImage.path]: true,
+                    }))
+                  }
+                />
+              ) : (
+                <img
+                  src={activeImage.path}
+                  alt={p.name}
+                  style={{ maxHeight: 340, maxWidth: "100%", objectFit: "contain" }}
+                  onError={() =>
+                    setFailedImages((prev) => ({
+                      ...prev,
+                      [activeImage.path]: true,
+                    }))
+                  }
+                />
+              )
             ) : (
               <ProductIllustration product={p} />
             )}
           </div>
 
           {gallery.length > 1 && (
-            <div className="catalog-gallery-thumbs" aria-label="Thư viện ảnh sản phẩm">
+            <div className="catalog-gallery-thumbs" aria-label="Thư viện ảnh và video sản phẩm">
               {gallery.map((img, idx) => {
                 const isHttp = /^https?:\/\/|^\//.test(img.path);
                 return (
@@ -200,7 +218,11 @@ export function ProductDetail() {
                     }`}
                     onClick={() => setActiveImageIdx(idx)}
                   >
-                    {isHttp && !failedImages[img.path] ? (
+                    {isHttp && !failedImages[img.path] && isVideoMedia(img.path) ? (
+                      <span className="catalog-video-thumb" aria-label="Video sản phẩm">
+                        ▶ Video
+                      </span>
+                    ) : isHttp && !failedImages[img.path] ? (
                       <img
                         src={img.path}
                         alt={`${p.name} ảnh ${idx + 1}`}
@@ -263,7 +285,19 @@ export function ProductDetail() {
                 <button
                   key={x.id}
                   type="button"
-                  onClick={() => setVariantId(x.id)}
+                  onClick={() => {
+                    setVariantId(x.id);
+                    const nextStock = x.inventory?.quantity ?? 0;
+                    setQty((prev) =>
+                      nextStock > 0 ? Math.min(prev, nextStock) : 1,
+                    );
+                    const matchedIdx = gallery.findIndex(
+                      (img) =>
+                        (img as { variant_id?: number | null }).variant_id ===
+                        x.id,
+                    );
+                    if (matchedIdx >= 0) setActiveImageIdx(matchedIdx);
+                  }}
                   className="btn-outline"
                   style={{
                     borderColor: variantId === x.id ? "#087E8B" : "#d7dde3",
@@ -295,7 +329,14 @@ export function ProductDetail() {
               min={1}
               max={Math.max(1, stockQty)}
               value={qty}
-              onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+              onChange={(e) =>
+                setQty(
+                  Math.min(
+                    Math.max(1, Number(e.target.value) || 1),
+                    Math.max(1, stockQty),
+                  ),
+                )
+              }
               style={{ width: 100 }}
             />
 
@@ -327,6 +368,14 @@ export function ProductDetail() {
             <Link to="/cart" className="btn-outline">
               Xem giỏ hàng
             </Link>
+            <a
+              href="#product-reviews"
+              className="btn-outline"
+              aria-label="Xem đánh giá sản phẩm"
+            >
+              <Star size={15} aria-hidden="true" />
+              Xem đánh giá ({ratingSummary?.count ?? 0})
+            </a>
           </div>
 
           {msg && (

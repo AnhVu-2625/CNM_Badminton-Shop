@@ -107,15 +107,15 @@ Middleware: `auth:sanctum`, `role:ADMIN`. Nhân viên/khách/customer đều `40
 - `PUT|PATCH /admin/brands/{brand}`: cập nhật từng phần.
 - `DELETE /admin/brands/{brand}`: chặn xóa (422) nếu hãng còn sản phẩm; ngược lại xóa.
 
-### Ảnh sản phẩm
-- `GET /admin/products/{product}/images`: danh sách ảnh sắp theo `sort_order`, `id`.
-- `POST /admin/products/{product}/images`: `path` bắt buộc; `variant_id`, `is_primary`, `sort_order`. Ảnh `is_primary = true` sẽ bỏ ảnh chính cũ; ảnh đầu tiên tự thành ảnh chính.
-- `PUT|PATCH /admin/products/{product}/images/{image}`: đổi `path`, `variant_id`, `is_primary`, `sort_order`. Ảnh không thuộc sản phẩm → `404`; bỏ ảnh chính sẽ tự chuyển ảnh chính sang ảnh kế tiếp (nếu còn).
-- `DELETE /admin/products/{product}/images/{image}`: xóa ảnh; nếu xóa ảnh chính thì ảnh kế tiếp thành ảnh chính. Sai sản phẩm → `404`.
+### Ảnh & video sản phẩm
+- `GET /admin/products/{product}/images`: danh sách ảnh/video sắp theo `sort_order`, `id`.
+- `POST /admin/products/{product}/images`: hỗ trợ cả **upload tệp ảnh/video thật (`multipart/form-data`, trường `file`: ảnh `jpeg/jpg/png/webp/gif` hoặc video `mp4/webm/mov` ≤ 10MB, lưu vào `public/products/{product_id}/...` trả về `/storage/products/...`)** lẫn JSON `path` (`required_without:file`); kèm `variant_id`, `is_primary`, `sort_order`. Ảnh tĩnh `is_primary = true` sẽ bỏ ảnh chính cũ và đồng bộ `product.thumbnail`; ảnh tĩnh đầu tiên tự thành ảnh chính; video không bao giờ ghi đè `product.thumbnail` để card sản phẩm luôn hiển thị ảnh tĩnh ổn định.
+- `PUT|PATCH /admin/products/{product}/images/{image}`: đổi `path`, `variant_id`, `is_primary`, `sort_order`. Tệp không thuộc sản phẩm → `404`; bỏ ảnh chính sẽ tự chuyển ảnh chính sang ảnh kế tiếp (nếu còn) và đồng bộ `product.thumbnail`.
+- `DELETE /admin/products/{product}/images/{image}`: xóa ảnh/video (và xóa tệp tương ứng trên disk `public` nếu là tệp upload); nếu xóa ảnh chính thì ảnh tĩnh kế tiếp thành ảnh chính (hoặc `thumbnail = null` nếu chỉ còn video). Sai sản phẩm → `404`.
 
 ## Schema & dữ liệu seed
 
 - Bảng hiện có từ migration `2026_12_15_180003_create_catalog_tables.php`: `categories`, `brands`, `products`, `product_variants`, `product_images` (không đổi schema lịch sử).
-- `Catalog\Database\Seeders\ModuleSeeder` (chạy sau `DemoDataSeeder`) bổ sung:
-  - `specs` chi tiết cho vợt (`weight_class`, `balance`, `flex`, `shaft`, `max_tension`, `playing_style`) và giày (`upper`, `midsole`, `outsole`, `size_range`, `court`, `color`), gắn `category = racket|shoes`.
-  - `thumbnail` và ảnh gallery thứ 2 (`products/placeholder-{id}-2.jpg`) cho toàn bộ sản phẩm demo; idempotent khi chạy lại.
+- `Catalog\Database\Seeders\ModuleSeeder` (chạy sau `DemoDataSeeder`) nạp **dữ liệu thật và hình ảnh thật từ nguồn ShopVNB / hãng** (Yonex, Victor, Li-Ning, Mizuno — đã xác minh sống `HTTP 200 image/*`), xóa sạch toàn bộ ảnh `products/placeholder-*`:
+  - Làm giàu mô tả thật cho 6 danh mục và 4 thương hiệu.
+  - Cập nhật mô tả, `specs` kỹ thuật chi tiết (vợt, giày, quả cầu, áo, balo/túi vợt, phụ kiện) và ảnh thật khớp đúng từng model cho đủ 11 sản phẩm nền, đồng thời bổ sung thêm 4 sản phẩm thật phổ biến (`Yonex Arcsaber 11 Pro`, `Yonex Nanoflare 700 Pro`, `Li-Ning Halbertec 8000`, `Dây cước căng vợt Yonex BG65`) → tổng **15 sản phẩm thật, 24 ảnh thật (100% khớp đúng từng model, 0 placeholder)**; idempotent khi seed lặp lại.

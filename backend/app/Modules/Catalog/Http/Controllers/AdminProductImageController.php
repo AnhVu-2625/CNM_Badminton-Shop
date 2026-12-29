@@ -25,7 +25,7 @@ class AdminProductImageController extends Controller
     public function store(StoreProductImageRequest $request, Product $product)
     {
         return response()->json([
-            'data' => $this->images->add($product, $request->validated())->load('variant:id,sku,name'),
+            'data' => $this->images->add($product, $request->validated(), $request->file('file'))->load('variant:id,sku,name'),
             'message' => 'Đã thêm ảnh sản phẩm.',
         ], 201);
     }

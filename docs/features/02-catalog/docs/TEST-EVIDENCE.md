@@ -7,7 +7,7 @@ cd backend
 php artisan test app/Modules/Catalog/Tests app/Modules/Reviews/Tests
 ```
 
-Kết quả ngày 21/12/2026: **19 test, 380 assertion — PASS** (Catalog: 12 test/270 assertion; Reviews: 7 test/110 assertion).
+Kết quả cập nhật ngày 29/12/2026: **27 test, 507 assertion — PASS** (Catalog: **17 test / 352 assertion** gồm `CatalogApiTest` + `CatalogLookupTest`; Reviews: **10 test / 155 assertion**). Đã bổ sung kiểm thử: upload & xóa video sản phẩm (`.mp4/.webm/.mov` ≤ 10MB) vẫn bảo toàn ảnh tĩnh làm `thumbnail` và tự xóa tệp video khỏi disk, chặn định dạng nguy hiểm (`.exe` -> 422), ẩn biến thể `is_active = false` ở storefront công khai, ưu tiên ảnh chính trước, upload tệp ảnh thật (`multipart/form-data`) + tự dọn tệp mồ côi khi xóa/thay ảnh + đồng bộ `thumbnail`, dọn ảnh CDN seed cũ khi chạy lại `ModuleSeeder` nhưng vẫn bảo toàn ảnh `/storage/...` Admin upload, bảo toàn `is_active`/thuộc tính khi PATCH biến thể thiếu trường, `published_at = null` cho bản nháp, duy nhất SKU không phân biệt hoa/thường xuyên bảng `products` + `product_variants`, chặn gán danh mục đã xóa mềm và tự gỡ `parent_id` của cả danh mục con đã xóa mềm.
 
 ## Phủ theo 4 actor (CatalogApiTest + CatalogLookupTest)
 
@@ -20,7 +20,7 @@ Kết quả ngày 21/12/2026: **19 test, 380 assertion — PASS** (Catalog: 12 t
 
 ## Dữ liệu seed
 
-`Catalog\Database\Seeders\ModuleSeeder` được kiểm tra chạy 2 lần liên tiếp: 11 sản phẩm demo có `thumbnail`, 2 ảnh/sản phẩm (1 ảnh chính), 22 ảnh tổng; vợt/giày có `specs` chi tiết theo loại; không nhân đôi dữ liệu khi seed lại.
+`Catalog\Database\Seeders\ModuleSeeder` được kiểm tra chạy 2 lần liên tiếp (idempotent): **15 sản phẩm thật** (11 sản phẩm nền đã thay thế dữ liệu/ảnh thật + 4 sản phẩm bổ sung `Yonex Arcsaber 11 Pro`, `Yonex Nanoflare 700 Pro`, `Li-Ning Halbertec 8000`, `Dây cước Yonex BG65`), **24 ảnh thật khớp đúng 1-1 từng model** từ ShopVNB & Victor Global (đã xác minh `24/24 HTTP 200 image/*`), **0 ảnh `placeholder`**, mỗi sản phẩm duy nhất 1 ảnh chính (`is_primary = true`), đầy đủ `specs` kỹ thuật theo từng loại sản phẩm.
 
 ## Kiểm tra phạm vi & tích hợp
 

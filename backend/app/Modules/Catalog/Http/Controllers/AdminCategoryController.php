@@ -19,7 +19,7 @@ class AdminCategoryController extends Controller
     {
         $query = Category::withTrashed()->with(['parent:id,name,slug'])->withCount('products')->orderBy('name');
         if ($q = trim((string) $request->query('q', ''))) {
-            $query->where(fn ($w) => $w->where('name', 'like', "%{$q}%")->orWhere('slug', 'like', "%{$q}%"));
+            $query->where(fn ($w) => $w->whereLike('name', "%{$q}%", caseSensitive: false)->orWhereLike('slug', "%{$q}%", caseSensitive: false));
         }
         if ($request->query('is_active') !== null && $request->query('is_active') !== '') {
             $query->where('is_active', filter_var($request->query('is_active'), FILTER_VALIDATE_BOOLEAN));

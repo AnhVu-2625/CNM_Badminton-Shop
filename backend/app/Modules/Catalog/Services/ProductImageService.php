@@ -5,30 +5,50 @@ namespace App\Modules\Catalog\Services;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductImage;
 use App\Modules\Catalog\Models\ProductVariant;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 
 class ProductImageService
 {
-    public function add(Product $product, array $data): ProductImage
+    public function add(Product $product, array $data, ?UploadedFile $file = null): ProductImage
     {
-        $this->guardVariant($product, $data['variant_id'] ?? null);
+        $this->guardVariant($product, isset($data['variant_id']) ? (int) $data['variant_id'] : null);
         $isFirst = ! $product->images()->exists();
 
-        return DB::transaction(function () use ($product, $data, $isFirst) {
-            $makePrimary = (bool) ($data['is_primary'] ?? false) || $isFirst;
+        $path = trim((string) ($data['path'] ?? ''));
+        if ($file !== null) {
+            $stored = Storage::disk('public')->putFile("products/{$product->id}", $file);
+            $path = '/storage/'.$stored;
+        }
+        if ($path === '') {
+            throw ValidationException::withMessages([
+                'path' => ['Vui lòng nhập đường dẫn ảnh hoặc chọn tệp ảnh tải lên.'],
+            ]);
+        }
+
+        return DB::transaction(function () use ($product, $data, $isFirst, $path) {
+            $isVideo = $this->isVideoPath($path);
+            $makePrimary = ! $isVideo && ((bool) ($data['is_primary'] ?? false) || $isFirst);
             if ($makePrimary) {
                 $product->images()->update(['is_primary' => false]);
             }
             $sortOrder = $data['sort_order'] ?? (((int) $product->images()->max('sort_order')) + 1);
 
-            return ProductImage::create([
+            $image = ProductImage::create([
                 'product_id' => $product->id,
                 'variant_id' => $data['variant_id'] ?? null,
-                'path' => $data['path'],
+                'path' => $path,
                 'is_primary' => $makePrimary,
                 'sort_order' => $sortOrder,
             ]);
+
+            if ($makePrimary) {
+                $product->update(['thumbnail' => $path]);
+            }
+
+            return $image;
         });
     }
 
@@ -57,8 +77,14 @@ class ProductImageService
                 }
             }
             $image->update($data);
+            $fresh = $image->fresh();
+            if ($fresh->is_primary && ! $this->isVideoPath((string) $fresh->path)) {
+                $product->update(['thumbnail' => $fresh->path]);
+            } elseif (isset($other) && $other && ! $this->isVideoPath((string) $other->path)) {
+                $product->update(['thumbnail' => $other->path]);
+            }
 
-            return $image->fresh();
+            return $fresh;
         });
     }
 
@@ -69,16 +95,38 @@ class ProductImageService
         }
         DB::transaction(function () use ($product, $image) {
             $wasPrimary = (bool) $image->is_primary;
+            $deletedPath = (string) $image->path;
             $image->delete();
             if ($wasPrimary) {
-                $next = $product->images()->orderBy('sort_order')->orderBy('id')->first();
-                $next?->update(['is_primary' => true]);
+                $remaining = $product->images()->orderBy('sort_order')->orderBy('id')->get();
+                $nextImage = $remaining->first(fn (ProductImage $img) => ! $this->isVideoPath((string) $img->path));
+                if ($nextImage) {
+                    $nextImage->update(['is_primary' => true]);
+                    $product->update(['thumbnail' => $nextImage->path]);
+                } else {
+                    $product->update(['thumbnail' => null]);
+                }
+            }
+            if (str_starts_with($deletedPath, '/storage/products/')) {
+                Storage::disk('public')->delete(substr($deletedPath, strlen('/storage/')));
             }
         });
     }
 
     public function replaceForProduct(Product $product, array $images): void
     {
+        $oldStoragePaths = $product->images()
+            ->pluck('path')
+            ->filter(fn ($p) => is_string($p) && str_starts_with($p, '/storage/products/'))
+            ->values()
+            ->all();
+
+        $newPaths = collect($images)
+            ->pluck('path')
+            ->filter(fn ($p) => is_string($p))
+            ->values()
+            ->all();
+
         DB::transaction(function () use ($product, $images) {
             $product->images()->delete();
             foreach (array_values($images) as $index => $image) {
@@ -92,13 +140,33 @@ class ProductImageService
                     'sort_order' => $image['sort_order'] ?? $index,
                 ]);
             }
-            $primary = $product->images()->where('is_primary', true)->orderBy('sort_order')->orderBy('id')->first();
-            if (! $primary) {
-                $product->images()->orderBy('sort_order')->orderBy('id')->first()?->update(['is_primary' => true]);
-            } else {
+            $allRows = $product->images()->orderBy('sort_order')->orderBy('id')->get();
+            $primary = $allRows->first(fn (ProductImage $img) => $img->is_primary && ! $this->isVideoPath((string) $img->path))
+                ?? $allRows->first(fn (ProductImage $img) => ! $this->isVideoPath((string) $img->path));
+            if ($primary) {
                 $product->images()->whereKeyNot($primary->id)->update(['is_primary' => false]);
+                if (! $primary->is_primary) {
+                    $primary->update(['is_primary' => true]);
+                }
+                $product->update(['thumbnail' => $primary->path]);
+            } else {
+                $product->images()->update(['is_primary' => false]);
+                $product->update(['thumbnail' => null]);
             }
         });
+
+        foreach ($oldStoragePaths as $oldPath) {
+            if (! in_array($oldPath, $newPaths, true)) {
+                Storage::disk('public')->delete(substr($oldPath, strlen('/storage/')));
+            }
+        }
+    }
+
+    private function isVideoPath(string $path): bool
+    {
+        $clean = strtolower((string) parse_url($path, PHP_URL_PATH));
+
+        return (bool) preg_match('/\.(mp4|webm|mov)$/', $clean);
     }
 
     private function guardVariant(Product $product, ?int $variantId): void

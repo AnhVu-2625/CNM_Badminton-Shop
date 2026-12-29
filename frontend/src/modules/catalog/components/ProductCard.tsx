@@ -1,17 +1,40 @@
 import { ArrowUpRight } from "lucide-react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import "../../../shared/styles/storefront.css";
 import { money } from "../../../shared/ui/format";
 import type { Product } from "../../../types/index";
 import { ProductIllustration } from "./ProductIllustration";
 export function ModernProductCard({ p }: { p: Product }) {
+  const [imgFailed, setImgFailed] = useState(false);
+  const variants = Array.isArray(p.variants) ? p.variants : [];
+  const inStock = variants.some((v) => (v.inventory?.quantity || 0) > 0);
+  const primaryPhoto =
+    p.images?.find((img) => img.is_primary)?.path ||
+    p.images?.[0]?.path ||
+    p.thumbnail ||
+    "";
+  const showPhoto =
+    Boolean(primaryPhoto) &&
+    /^https?:\/\/|^\//.test(primaryPhoto) &&
+    !imgFailed;
+
   return (
     <article className="modern-product">
       <Link to={"/products/" + p.slug} className="modern-product-visual">
         <span className="modern-product-tag">
           {p.is_featured ? "NỔI BẬT" : "SHOP & PLAY"}
         </span>
-        <ProductIllustration product={p} />
+        {showPhoto ? (
+          <img
+            src={primaryPhoto}
+            alt={p.name}
+            style={{ maxHeight: "82%", maxWidth: "82%", objectFit: "contain" }}
+            onError={() => setImgFailed(true)}
+          />
+        ) : (
+          <ProductIllustration product={p} />
+        )}
         <span className="product-arrow">
           <ArrowUpRight size={19} />
         </span>
@@ -28,9 +51,11 @@ export function ModernProductCard({ p }: { p: Product }) {
           <strong>{money(p.base_price)}</strong>
           <span>
             <span />{" "}
-            {p.variants.some((v) => (v.inventory?.quantity || 0) > 0)
+            {inStock
               ? "Còn hàng"
-              : "Xem chi tiết"}
+              : variants.length > 0
+                ? "Tạm hết hàng"
+                : "Xem chi tiết"}
           </span>
         </div>
       </div>

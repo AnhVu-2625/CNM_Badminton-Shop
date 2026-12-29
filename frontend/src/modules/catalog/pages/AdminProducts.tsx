@@ -1,6 +1,7 @@
-import { Edit3, Image as ImageIcon, ShieldCheck, Star, Trash2 } from "lucide-react";
+import { Edit3, Image as ImageIcon, ShieldCheck, Star, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../shared/auth/AuthProvider";
+import { isSupportedStoreMedia, isVideoFile, isVideoMedia } from "../../../shared/media";
 import { money } from "../../../shared/ui/format";
 import type { Brand, Category, Product } from "../../../types/index";
 import "../catalog-extra.css";
@@ -27,9 +28,22 @@ import {
   updateAdminCategory,
   updateAdminProduct,
   updateProductImage,
+  uploadProductImage,
 } from "../services/catalogApi";
 
 type AdminTab = "products" | "categories" | "brands";
+
+interface VariantFormRow {
+  id?: number;
+  sku: string;
+  name: string;
+  price: string;
+  color: string;
+  size: string;
+  grip_size: string;
+  quantity: string;
+  is_active: boolean;
+}
 
 interface ProductFormState {
   id: number | null;
@@ -41,10 +55,19 @@ interface ProductFormState {
   status: string;
   is_featured: boolean;
   short_description: string;
-  variant_sku: string;
-  variant_name: string;
-  variant_qty: string;
+  variants: VariantFormRow[];
 }
+
+const createDefaultVariant = (sku = "", price = "0"): VariantFormRow => ({
+  sku,
+  name: "Mặc định",
+  price,
+  color: "",
+  size: "",
+  grip_size: "",
+  quantity: "10",
+  is_active: true,
+});
 
 const EMPTY_PRODUCT_FORM: ProductFormState = {
   id: null,
@@ -56,9 +79,7 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
   status: "active",
   is_featured: false,
   short_description: "",
-  variant_sku: "",
-  variant_name: "Mặc định",
-  variant_qty: "10",
+  variants: [createDefaultVariant()],
 };
 
 export function AdminProducts() {
@@ -96,11 +117,15 @@ export function AdminProducts() {
   const [imageProduct, setImageProduct] = useState<Product | null>(null);
   const [images, setImages] = useState<ProductImageItem[]>([]);
   const [newImagePath, setNewImagePath] = useState("");
+  const [newImageFile, setNewImageFile] = useState<File | null>(null);
   const [newImagePrimary, setNewImagePrimary] = useState(false);
 
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+  const selectedVideo = newImageFile
+    ? isVideoFile(newImageFile)
+    : isVideoMedia(newImagePath.trim());
 
   const loadLookups = useCallback(async () => {
     try {
@@ -168,7 +193,21 @@ export function AdminProducts() {
   }, [tab, loadAdminCats, loadAdminBrands]);
 
   const startEditProduct = (p: Product) => {
-    const firstVar = p.variants?.[0];
+    const mappedVariants: VariantFormRow[] =
+      p.variants && p.variants.length > 0
+        ? p.variants.map((v) => ({
+            id: v.id,
+            sku: v.sku,
+            name: v.name || "Mặc định",
+            price: String(v.price ?? p.base_price),
+            color: v.color || "",
+            size: v.size || "",
+            grip_size: v.grip_size || "",
+            quantity: String(v.inventory?.quantity ?? 0),
+            is_active: (v as { is_active?: boolean }).is_active !== false,
+          }))
+        : [createDefaultVariant(`${p.sku}-STD`, String(p.base_price))];
+
     setForm({
       id: p.id,
       name: p.name,
@@ -179,12 +218,45 @@ export function AdminProducts() {
       status: p.status || "active",
       is_featured: Boolean(p.is_featured),
       short_description: p.short_description || "",
-      variant_sku: firstVar?.sku || `${p.sku}-STD`,
-      variant_name: firstVar?.name || "Mặc định",
-      variant_qty: String(firstVar?.inventory?.quantity ?? 10),
+      variants: mappedVariants,
     });
     setMsg("");
     setErr("");
+  };
+
+  const updateVariantRow = (
+    idx: number,
+    patch: Partial<VariantFormRow>,
+  ) => {
+    setForm((prev) => ({
+      ...prev,
+      variants: prev.variants.map((row, i) =>
+        i === idx ? { ...row, ...patch } : row,
+      ),
+    }));
+  };
+
+  const addVariantRow = () => {
+    setForm((prev) => ({
+      ...prev,
+      variants: [
+        ...prev.variants,
+        createDefaultVariant(
+          prev.sku ? `${prev.sku}-V${prev.variants.length + 1}` : "",
+          prev.base_price || "0",
+        ),
+      ],
+    }));
+  };
+
+  const removeVariantRow = (idx: number) => {
+    setForm((prev) => ({
+      ...prev,
+      variants:
+        prev.variants.length > 1
+          ? prev.variants.filter((_, i) => i !== idx)
+          : prev.variants,
+    }));
   };
 
   const submitProduct = async (e: React.FormEvent) => {
@@ -194,7 +266,22 @@ export function AdminProducts() {
     setMsg("");
     try {
       const price = Number(form.base_price);
-      const variantSku = (form.variant_sku || `${form.sku}-STD`).trim();
+      const variantsPayload = (
+        form.variants.length > 0
+          ? form.variants
+          : [createDefaultVariant(`${form.sku.trim()}-STD`, String(price))]
+      ).map((v, idx) => ({
+        ...(v.id ? { id: v.id } : {}),
+        sku: (v.sku || `${form.sku.trim()}-V${idx + 1}`).trim(),
+        name: v.name.trim() || "Mặc định",
+        price: v.price !== "" ? Number(v.price) : price,
+        color: v.color.trim() || null,
+        size: v.size.trim() || null,
+        grip_size: v.grip_size.trim() || null,
+        quantity: Math.max(0, Number(v.quantity) || 0),
+        is_active: v.is_active,
+      }));
+
       const payload = {
         name: form.name.trim(),
         sku: form.sku.trim(),
@@ -204,14 +291,7 @@ export function AdminProducts() {
         status: form.status,
         is_featured: form.is_featured,
         short_description: form.short_description.trim(),
-        variants: [
-          {
-            sku: variantSku,
-            name: form.variant_name.trim() || "Mặc định",
-            price,
-            quantity: Math.max(0, Number(form.variant_qty) || 0),
-          },
-        ],
+        variants: variantsPayload,
       };
 
       const res = form.id
@@ -269,19 +349,33 @@ export function AdminProducts() {
 
   const submitNewImage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!imageProduct || !newImagePath.trim()) return;
+    if (!imageProduct || (!newImageFile && !newImagePath.trim())) return;
     setBusy(true);
     setErr("");
     setMsg("");
     try {
-      await addProductImage(imageProduct.id, {
-        path: newImagePath.trim(),
-        is_primary: newImagePrimary,
-      });
+      const addingVideo = newImageFile
+        ? isVideoFile(newImageFile)
+        : isVideoMedia(newImagePath.trim());
+      if (newImageFile) {
+        await uploadProductImage(
+          imageProduct.id,
+          newImageFile,
+          newImagePrimary && !addingVideo,
+        );
+      } else {
+        await addProductImage(imageProduct.id, {
+          path: newImagePath.trim(),
+          is_primary: newImagePrimary && !addingVideo,
+        });
+      }
       setNewImagePath("");
+      setNewImageFile(null);
       setNewImagePrimary(false);
       setImages(await fetchProductImages(imageProduct.id));
-      setMsg("Đã thêm ảnh sản phẩm.");
+      setMsg(addingVideo
+        ? "Đã thêm video sản phẩm."
+        : "Đã thêm ảnh sản phẩm.");
       await loadProducts();
     } catch (e) {
       setErr(extractCatalogError(e, "Không thể thêm ảnh."));
@@ -597,32 +691,6 @@ export function AdminProducts() {
               </select>
               <input
                 className="input"
-                placeholder="SKU biến thể (vd: VOT-01-4U)"
-                value={form.variant_sku}
-                onChange={(e) =>
-                  setForm({ ...form, variant_sku: e.target.value })
-                }
-              />
-              <input
-                className="input"
-                placeholder="Tên biến thể (vd: 4U G5)"
-                value={form.variant_name}
-                onChange={(e) =>
-                  setForm({ ...form, variant_name: e.target.value })
-                }
-              />
-              <input
-                className="input"
-                type="number"
-                min={0}
-                placeholder="Tồn đầu"
-                value={form.variant_qty}
-                onChange={(e) =>
-                  setForm({ ...form, variant_qty: e.target.value })
-                }
-              />
-              <input
-                className="input"
                 placeholder="Mô tả ngắn"
                 value={form.short_description}
                 onChange={(e) =>
@@ -640,7 +708,134 @@ export function AdminProducts() {
                 Sản phẩm nổi bật
               </label>
 
-              <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ gridColumn: "1 / -1", marginTop: 6 }}>
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    marginBottom: 8,
+                  }}
+                >
+                  <strong style={{ fontSize: 13.5, color: "#102A43" }}>
+                    Biến thể sản phẩm ({form.variants.length})
+                  </strong>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={addVariantRow}
+                  >
+                    + Thêm biến thể
+                  </button>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {form.variants.map((v, idx) => (
+                    <div
+                      key={v.id ?? `new-${idx}`}
+                      style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                          "repeat(auto-fit, minmax(120px, 1fr))",
+                        gap: 8,
+                        padding: 10,
+                        borderRadius: 10,
+                        background: "#f8fafc",
+                        border: "1px solid #d9e2ec",
+                        alignItems: "center",
+                      }}
+                    >
+                      <input
+                        className="input"
+                        placeholder="SKU biến thể"
+                        value={v.sku}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { sku: e.target.value })
+                        }
+                        required
+                      />
+                      <input
+                        className="input"
+                        placeholder="Tên (vd: 4U G5)"
+                        value={v.name}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { name: e.target.value })
+                        }
+                      />
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        placeholder="Giá biến thể"
+                        value={v.price}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { price: e.target.value })
+                        }
+                        required
+                      />
+                      <input
+                        className="input"
+                        type="number"
+                        min={0}
+                        placeholder="Tồn kho"
+                        value={v.quantity}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { quantity: e.target.value })
+                        }
+                      />
+                      <input
+                        className="input"
+                        placeholder="Màu"
+                        aria-label={`Màu biến thể ${idx + 1}`}
+                        value={v.color}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { color: e.target.value })
+                        }
+                      />
+                      <input
+                        className="input"
+                        placeholder="Size"
+                        aria-label={`Size biến thể ${idx + 1}`}
+                        value={v.size}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { size: e.target.value })
+                        }
+                      />
+                      <input
+                        className="input"
+                        placeholder="Cỡ cán vợt"
+                        aria-label={`Cỡ cán biến thể ${idx + 1}`}
+                        value={v.grip_size}
+                        onChange={(e) =>
+                          updateVariantRow(idx, { grip_size: e.target.value })
+                        }
+                      />
+                      <label className="catalog-featured-toggle">
+                        <input
+                          type="checkbox"
+                          checked={v.is_active}
+                          onChange={(e) =>
+                            updateVariantRow(idx, {
+                              is_active: e.target.checked,
+                            })
+                          }
+                        />
+                        Mở bán
+                      </label>
+                      {form.variants.length > 1 && (
+                        <button
+                          type="button"
+                          className="btn-outline"
+                          onClick={() => removeVariantRow(idx)}
+                        >
+                          Xóa
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 <button className="btn-primary" type="submit" disabled={busy}>
                   {form.id
                     ? isAdmin
@@ -650,6 +845,18 @@ export function AdminProducts() {
                       ? "Lưu sản phẩm"
                       : "Gửi yêu cầu"}
                 </button>
+                {form.id && isAdmin && (
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => {
+                      const target = items.find((item) => item.id === form.id);
+                      if (target) void openImages(target);
+                    }}
+                  >
+                    <Upload size={14} /> Quản lý ảnh/video
+                  </button>
+                )}
                 {form.id && (
                   <button
                     type="button"
@@ -767,7 +974,7 @@ export function AdminProducts() {
                               className="btn-outline"
                               onClick={() => openImages(p)}
                             >
-                              <ImageIcon size={13} /> Ảnh ({p.images?.length ?? 0})
+                              <ImageIcon size={13} /> Ảnh/video ({p.images?.length ?? 0})
                             </button>
                           )}
                           <button
@@ -787,98 +994,163 @@ export function AdminProducts() {
           </div>
 
           {isAdmin && imageProduct && (
-            <div className="catalog-image-drawer">
+            <div
+              className="catalog-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Quản lý và tải ảnh cho ${imageProduct.name}`}
+              onClick={() => setImageProduct(null)}
+            >
               <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: 12,
-                }}
+                className="catalog-image-modal"
+                onClick={(e) => e.stopPropagation()}
               >
-                <strong style={{ color: "#102A43" }}>
-                  Quản lý ảnh sản phẩm: {imageProduct.name} (#{imageProduct.id})
-                </strong>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => setImageProduct(null)}
-                >
-                  Đóng
-                </button>
-              </div>
+                <div className="catalog-modal-head">
+                  <div>
+                    <strong style={{ color: "#102A43", fontSize: 17 }}>
+                      Quản lý ảnh/video sản phẩm
+                    </strong>
+                    <div style={{ fontSize: 13, color: "#52606d", marginTop: 2 }}>
+                      {imageProduct.name} (#{imageProduct.id})
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    aria-label="Đóng cửa sổ quản lý ảnh"
+                    onClick={() => setImageProduct(null)}
+                  >
+                    <X size={16} /> Đóng
+                  </button>
+                </div>
 
-              <form
-                onSubmit={submitNewImage}
-                style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14 }}
-              >
-                <input
-                  className="input"
-                  style={{ flex: "1 1 260px" }}
-                  placeholder="Đường dẫn ảnh (vd: products/astrox-1.jpg hoặc https://...)"
-                  value={newImagePath}
-                  onChange={(e) => setNewImagePath(e.target.value)}
-                  required
-                />
-                <label className="catalog-featured-toggle">
-                  <input
-                    type="checkbox"
-                    checked={newImagePrimary}
-                    onChange={(e) => setNewImagePrimary(e.target.checked)}
-                  />
-                  Ảnh chính
-                </label>
-                <button type="submit" className="btn-primary" disabled={busy}>
-                  Thêm ảnh
-                </button>
-              </form>
-
-              <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                {images.length === 0 ? (
-                  <p style={{ margin: 0, color: "#627d98" }}>Chưa có ảnh nào.</p>
-                ) : (
-                  images.map((img) => (
-                    <div
-                      key={img.id}
-                      style={{
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                        gap: 10,
-                        padding: "8px 12px",
-                        borderRadius: 10,
-                        background: "#ffffff",
-                        border: "1px solid #d9e2ec",
-                        flexWrap: "wrap",
+                <form onSubmit={submitNewImage} className="catalog-upload-form">
+                  <label className="catalog-upload-dropzone">
+                    <Upload size={20} color="#087E8B" />
+                    <span>
+                      {newImageFile
+                        ? `Đã chọn: ${newImageFile.name} (${Math.max(1, Math.round(newImageFile.size / 1024))} KB)`
+                        : "Chọn ảnh (JPG/PNG/WebP/GIF) hoặc video (MP4/WebM/MOV), tối đa 10MB"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov"
+                      aria-label="Tải ảnh hoặc video sản phẩm từ máy"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0] ?? null;
+                        setErr("");
+                        if (file && !isSupportedStoreMedia(file)) {
+                          setErr("Chỉ hỗ trợ JPG, PNG, WebP, GIF, MP4, WebM hoặc MOV.");
+                          setNewImageFile(null);
+                        } else if (file && file.size > 10 * 1024 * 1024) {
+                          setErr("Ảnh hoặc video sản phẩm tối đa 10MB.");
+                          setNewImageFile(null);
+                        } else {
+                          setNewImageFile(file);
+                          if (file && isVideoFile(file)) setNewImagePrimary(false);
+                        }
+                        e.target.value = "";
                       }}
+                    />
+                  </label>
+
+                  <div className="catalog-upload-controls">
+                    <input
+                      className="input"
+                      style={{ flex: "1 1 220px" }}
+                      placeholder="Hoặc dán đường dẫn ảnh/video (https://...)"
+                      value={newImagePath}
+                      onChange={(e) => setNewImagePath(e.target.value)}
+                      required={!newImageFile}
+                    />
+                    <label className="catalog-featured-toggle">
+                      <input
+                        type="checkbox"
+                        checked={newImagePrimary && !selectedVideo}
+                        disabled={selectedVideo}
+                        onChange={(e) => setNewImagePrimary(e.target.checked)}
+                      />
+                      {selectedVideo ? "Video không thể làm ảnh chính" : "Đặt làm ảnh chính"}
+                    </label>
+                    <button
+                      type="submit"
+                      className="btn-primary"
+                      disabled={busy || (!newImageFile && !newImagePath.trim())}
                     >
-                      <span style={{ fontSize: 13.5, wordBreak: "break-all" }}>
-                        {img.path}{" "}
-                        {img.is_primary && (
-                          <strong style={{ color: "#087E8B" }}>(Ảnh chính)</strong>
-                        )}
-                      </span>
-                      <div style={{ display: "flex", gap: 6 }}>
-                        {!img.is_primary && (
+                      {busy
+                        ? "Đang xử lý..."
+                        : newImageFile
+                          ? "Tải tệp lên"
+                          : "Thêm tệp"}
+                    </button>
+                  </div>
+                </form>
+
+                <div className="catalog-modal-image-list">
+                  {images.length === 0 ? (
+                    <p style={{ margin: 0, color: "#627d98" }}>
+                      Sản phẩm này chưa có ảnh nào.
+                    </p>
+                  ) : (
+                    images.map((img) => (
+                      <div key={img.id} className="catalog-modal-image-row">
+                        <div className="catalog-modal-image-info">
+                          {/^https?:\/\/|^\//.test(img.path) && isVideoMedia(img.path) ? (
+                            <video
+                              src={img.path}
+                              muted
+                              playsInline
+                              preload="metadata"
+                              aria-label={`Video ${imageProduct.name}`}
+                              className="catalog-modal-thumb"
+                            />
+                          ) : /^https?:\/\/|^\//.test(img.path) ? (
+                            <img
+                              src={img.path}
+                              alt={imageProduct.name}
+                              className="catalog-modal-thumb"
+                            />
+                          ) : null}
+                          <div style={{ minWidth: 0 }}>
+                            <div
+                              style={{
+                                fontSize: 13,
+                                color: "#102a43",
+                                wordBreak: "break-all",
+                              }}
+                            >
+                              {img.path}
+                            </div>
+                              {isVideoMedia(img.path) && <span className="catalog-video-pill">Video</span>}
+                            {img.is_primary && (
+                              <span className="catalog-primary-pill">
+                                Ảnh chính
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {!img.is_primary && !isVideoMedia(img.path) && (
+                            <button
+                              type="button"
+                              className="btn-outline"
+                              onClick={() => setPrimaryImage(img.id)}
+                            >
+                              <Star size={13} /> Đặt làm ảnh chính
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn-outline"
-                            onClick={() => setPrimaryImage(img.id)}
+                            onClick={() => removeImage(img.id)}
                           >
-                            <Star size={13} /> Đặt làm ảnh chính
+                            <Trash2 size={13} /> Xóa
                           </button>
-                        )}
-                        <button
-                          type="button"
-                          className="btn-outline"
-                          onClick={() => removeImage(img.id)}
-                        >
-                          <Trash2 size={13} /> Xóa
-                        </button>
+                        </div>
                       </div>
-                    </div>
-                  ))
-                )}
+                    ))
+                  )}
+                </div>
               </div>
             </div>
           )}

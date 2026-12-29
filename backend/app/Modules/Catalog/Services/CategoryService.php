@@ -37,6 +37,7 @@ class CategoryService
                 'category' => ['Danh mục còn sản phẩm nên không thể xóa. Hãy chuyển sang ẩn danh mục.'],
             ]);
         }
+        Category::withTrashed()->where('parent_id', $category->id)->update(['parent_id' => null]);
         $category->delete();
     }
 

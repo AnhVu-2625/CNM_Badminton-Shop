@@ -49,8 +49,12 @@ class CatalogController extends Controller
             'page' => ['nullable', 'integer', 'min:1'],
         ]);
 
-        $q = Product::query()->with(['category:id,name,slug', 'brand:id,name,slug', 'variants.inventory', 'images'])
-            ->where('status', 'active');
+        $q = Product::query()->with([
+            'category:id,name,slug',
+            'brand:id,name,slug',
+            'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
+            'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
+        ])->where('status', 'active');
 
         if (($s = trim((string) ($filters['q'] ?? ''))) !== '') {
             $q->where(function ($w) use ($s) {
@@ -94,8 +98,8 @@ class CatalogController extends Controller
         $query = Product::with([
             'category',
             'brand',
-            'variants.inventory',
-            'images',
+            'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
+            'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
             'reviews' => fn ($reviews) => $reviews->where('status', 'approved')
                 ->orderByDesc('created_at')
                 ->orderByDesc('id')
@@ -116,7 +120,12 @@ class CatalogController extends Controller
         ]);
 
         $related = Product::query()
-            ->with(['category:id,name,slug', 'brand:id,name,slug', 'images', 'variants.inventory'])
+            ->with([
+                'category:id,name,slug',
+                'brand:id,name,slug',
+                'images' => fn ($images) => $images->orderByDesc('is_primary')->orderBy('sort_order')->orderBy('id'),
+                'variants' => fn ($variants) => $variants->where('is_active', true)->orderBy('id')->with('inventory'),
+            ])
             ->where('status', 'active')
             ->whereKeyNot($p->id)
             ->when($p->category_id, fn ($query) => $query->where('category_id', $p->category_id), fn ($query) => $query->whereNull('category_id'))

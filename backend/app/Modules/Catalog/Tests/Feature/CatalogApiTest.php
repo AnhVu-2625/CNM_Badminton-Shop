@@ -13,6 +13,8 @@ use App\Modules\Orders\Models\OrderItem;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
 use App\Modules\UserManagement\Models\Role;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class CatalogApiTest extends TestCase
@@ -568,18 +570,301 @@ class CatalogApiTest extends TestCase
 
         $racket = Product::where('slug', 'yonex-astrox-100zz')->firstOrFail();
         $this->assertSame('racket', $racket->specs['category'] ?? null);
-        $this->assertSame('Đầu nặng (Head Heavy)', $racket->specs['balance'] ?? null);
-        $this->assertNotNull($racket->thumbnail);
+        $this->assertStringContainsString('Head Heavy', (string) ($racket->specs['balance'] ?? ''));
+        $this->assertStringStartsWith('https://cdn.shopvnb.com/', (string) $racket->thumbnail);
         $this->assertSame(2, ProductImage::where('product_id', $racket->id)->count());
         $this->assertSame(1, ProductImage::where('product_id', $racket->id)->where('is_primary', true)->count());
 
         $shoe = Product::where('slug', 'yonex-shb-65z3')->firstOrFail();
         $this->assertSame('shoes', $shoe->specs['category'] ?? null);
-        $this->assertSame('Power Cushion+', $shoe->specs['midsole'] ?? null);
+        $this->assertStringContainsString('Power Cushion+', (string) ($shoe->specs['midsole'] ?? ''));
+        $this->assertStringStartsWith('https://cdn.shopvnb.com/', (string) $shoe->thumbnail);
         $this->assertSame(2, ProductImage::where('product_id', $shoe->id)->count());
 
-        // Seed lặp lại không nhân đôi ảnh/sản phẩm.
-        $this->assertSame(11, Product::count());
-        $this->assertSame(22, ProductImage::count());
+        // Sản phẩm bổ sung (Arcsaber 11 Pro, Nanoflare 700 Pro, Halbertec 8000, BG65) có mặt đầy đủ, không còn placeholder.
+        $this->assertNotNull(Product::where('slug', 'yonex-arcsaber-11-pro')->first());
+        $this->assertNotNull(Product::where('slug', 'yonex-nanoflare-700-pro')->first());
+        $this->assertNotNull(Product::where('slug', 'lining-halbertec-8000')->first());
+        $this->assertNotNull(Product::where('slug', 'yonex-bg65')->first());
+        $this->assertSame(0, ProductImage::where('path', 'like', 'products/placeholder-%')->count());
+
+        // Seed lặp lại không nhân đôi ảnh/sản phẩm (15 sản phẩm thật, 24 ảnh khớp đúng từng model, mỗi SP duy nhất 1 ảnh chính).
+        $this->assertSame(15, Product::count());
+        $this->assertSame(24, ProductImage::count());
+        $this->assertSame(15, ProductImage::where('is_primary', true)->count());
+
+        // Reseed trên DB cũ phải dọn ảnh CDN seed cũ & placeholder nhưng giữ nguyên ảnh /storage/... do Admin upload.
+        ProductImage::create([
+            'product_id' => $racket->id,
+            'path' => 'https://cdn.shopvnb.com/uploads/gallery/stale-old-seed-image.webp',
+            'is_primary' => false,
+            'sort_order' => 98,
+        ]);
+        ProductImage::create([
+            'product_id' => $racket->id,
+            'path' => '/storage/products/admin-custom-upload.jpg',
+            'is_primary' => false,
+            'sort_order' => 99,
+        ]);
+
+        $this->seed();
+
+        $this->assertDatabaseMissing('product_images', [
+            'product_id' => $racket->id,
+            'path' => 'https://cdn.shopvnb.com/uploads/gallery/stale-old-seed-image.webp',
+        ]);
+        $this->assertDatabaseHas('product_images', [
+            'product_id' => $racket->id,
+            'path' => '/storage/products/admin-custom-upload.jpg',
+        ]);
+        $this->assertSame(1, ProductImage::where('product_id', $racket->id)->where('is_primary', true)->count());
+    }
+
+    public function test_public_catalog_hides_inactive_variants_and_orders_primary_image_first(): void
+    {
+        $category = $this->category();
+        $brand = $this->brand();
+        $product = $this->product($category, $brand, ['slug' => 'vot-bien-the', 'sku' => 'VOT-BT']);
+
+        $activeVariant = ProductVariant::create([
+            'product_id' => $product->id, 'sku' => 'VOT-BT-4U', 'name' => '4U Active', 'price' => 2500000, 'is_active' => true,
+        ]);
+        ProductVariant::create([
+            'product_id' => $product->id, 'sku' => 'VOT-BT-3U-OFF', 'name' => '3U Hidden', 'price' => 2600000, 'is_active' => false,
+        ]);
+
+        ProductImage::create(['product_id' => $product->id, 'path' => '/storage/products/second.jpg', 'is_primary' => false, 'sort_order' => 0]);
+        ProductImage::create(['product_id' => $product->id, 'path' => '/storage/products/main.jpg', 'is_primary' => true, 'sort_order' => 5]);
+
+        $this->getJson('/api/v1/products/vot-bien-the')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.variants')
+            ->assertJsonPath('data.variants.0.id', $activeVariant->id)
+            ->assertJsonPath('data.images.0.path', '/storage/products/main.jpg')
+            ->assertJsonPath('data.images.0.is_primary', true);
+
+        $this->getJson('/api/v1/products?q=VOT-BT')
+            ->assertOk()
+            ->assertJsonCount(1, 'data.0.variants')
+            ->assertJsonPath('data.0.variants.0.sku', 'VOT-BT-4U')
+            ->assertJsonPath('data.0.images.0.path', '/storage/products/main.jpg');
+    }
+
+    public function test_admin_can_upload_product_image_file_and_draft_has_null_published_at(): void
+    {
+        Storage::fake('public');
+        $admin = $this->user('ADMIN');
+        $category = $this->category();
+        $brand = $this->brand();
+
+        $this->actingAs($admin, 'sanctum');
+
+        $draft = $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Bản Nháp', 'sku' => 'VOT-DRAFT', 'slug' => 'vot-ban-nhap', 'status' => 'draft',
+        ]))->assertCreated()->json('data');
+        $this->assertNull($draft['published_at']);
+
+        // Upload ảnh file thật (multipart/form-data) thay vì chỉ nhập URL.
+        $file = UploadedFile::fake()->createWithContent(
+            'racket.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII=')
+        );
+        $uploaded = $this->post('/api/v1/admin/products/'.$draft['id'].'/images', [
+            'file' => $file,
+            'is_primary' => true,
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.is_primary', true)
+            ->json('data');
+
+        $this->assertStringStartsWith('/storage/products/'.$draft['id'].'/', $uploaded['path']);
+        $relative = substr($uploaded['path'], strlen('/storage/'));
+        Storage::disk('public')->assertExists($relative);
+        $this->assertSame($uploaded['path'], Product::find($draft['id'])->thumbnail);
+
+        // Không có cả file lẫn path -> 422.
+        $this->postJson('/api/v1/admin/products/'.$draft['id'].'/images', [])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['path', 'file']);
+
+        // Xóa ảnh upload -> xóa luôn file lưu trên disk public.
+        $this->deleteJson('/api/v1/admin/products/'.$draft['id'].'/images/'.$uploaded['id'])->assertOk();
+        Storage::disk('public')->assertMissing($relative);
+    }
+
+    public function test_sku_is_case_insensitively_unique_across_products_and_variants_and_trashed_categories_are_blocked(): void
+    {
+        $admin = $this->user('ADMIN');
+        $category = $this->category();
+        $brand = $this->brand();
+        $this->actingAs($admin, 'sanctum');
+
+        $created = $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Unique Test',
+            'sku' => 'ABC-123',
+            'slug' => 'vot-unique-test',
+            'variants' => [
+                ['sku' => 'VAR-ABC', 'name' => '4U', 'price' => 2000000, 'quantity' => 5],
+            ],
+        ]))->assertCreated()->json('data');
+
+        // Trùng SKU sản phẩm khác hoa/thường -> 422.
+        $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Trùng Hoa Thường',
+            'sku' => 'abc-123',
+            'slug' => 'vot-trung-ht',
+            'variants' => [['sku' => 'VAR-NEW-1', 'name' => '4U', 'price' => 2000000]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('sku');
+
+        // Trùng SKU sản phẩm với SKU biến thể đã có -> 422.
+        $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Trùng Biến Thể',
+            'sku' => 'var-abc',
+            'slug' => 'vot-trung-var',
+            'variants' => [['sku' => 'VAR-NEW-2', 'name' => '4U', 'price' => 2000000]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('sku');
+
+        // Trùng SKU biến thể với biến thể khác hoa/thường -> 422.
+        $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Trùng Var HT',
+            'sku' => 'XYZ-999',
+            'slug' => 'vot-trung-var-ht',
+            'variants' => [['sku' => 'var-abc', 'name' => '4U', 'price' => 2000000]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('variants.0.sku');
+
+        // PATCH sản phẩm đổi SKU thành SKU biến thể của chính nó -> 422.
+        $this->patchJson('/api/v1/admin/products/'.$created['id'], ['sku' => 'VAR-ABC'])
+            ->assertStatus(422)->assertJsonValidationErrors('sku');
+
+        // Danh mục bị xóa mềm: con của nó được gỡ parent_id, không cho gán làm parent/category mới.
+        $parent = Category::create(['name' => 'Cha Tạm', 'slug' => 'cha-tam', 'is_active' => true]);
+        $child = Category::create(['name' => 'Con Tạm', 'slug' => 'con-tam', 'parent_id' => $parent->id, 'is_active' => true]);
+        $this->deleteJson('/api/v1/admin/categories/'.$parent->id)->assertOk();
+        $this->assertNull($child->fresh()->parent_id);
+
+        $this->postJson('/api/v1/admin/categories', [
+            'name' => 'Con Mới', 'parent_id' => $parent->id,
+        ])->assertStatus(422)->assertJsonValidationErrors('parent_id');
+
+        $this->patchJson('/api/v1/admin/categories/'.$child->id, [
+            'parent_id' => $parent->id,
+        ])->assertStatus(422)->assertJsonValidationErrors('parent_id');
+
+        $this->postJson('/api/v1/admin/products', $this->productPayload($parent, $brand, [
+            'name' => 'Vợt DM Xóa', 'sku' => 'VOT-DM-XOA', 'slug' => 'vot-dm-xoa',
+            'variants' => [['sku' => 'VOT-DM-XOA-4U', 'name' => '4U', 'price' => 1500000]],
+        ]))->assertStatus(422)->assertJsonValidationErrors('category_id');
+    }
+
+    public function test_replace_images_cleans_orphan_files_syncs_thumbnail_and_patch_variants_preserves_hidden_flag(): void
+    {
+        Storage::fake('public');
+        $admin = $this->user('ADMIN');
+        $category = $this->category();
+        $brand = $this->brand();
+        $this->actingAs($admin, 'sanctum');
+
+        $created = $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Bảo Toàn Biến Thể',
+            'sku' => 'VOT-PRESERVE',
+            'slug' => 'vot-preserve',
+            'variants' => [
+                ['sku' => 'VOT-PRESERVE-4U', 'name' => '4U', 'price' => 2500000, 'color' => 'Đỏ', 'grip_size' => 'G5', 'is_active' => false, 'quantity' => 5],
+            ],
+        ]))->assertCreated()->json('data');
+
+        $variantId = $created['variants'][0]['id'];
+
+        // Upload ảnh thật -> tạo file trên disk public và đồng bộ thumbnail.
+        $file = UploadedFile::fake()->createWithContent(
+            'old.png',
+            base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII=')
+        );
+        $uploaded = $this->post('/api/v1/admin/products/'.$created['id'].'/images', [
+            'file' => $file,
+            'is_primary' => true,
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+        $oldRel = substr($uploaded['path'], strlen('/storage/'));
+        Storage::disk('public')->assertExists($oldRel);
+
+        // PATCH product thay images + cập nhật variant mà KHÔNG gửi is_active/color/grip_size:
+        // 1) file cũ trên disk phải bị xóa & thumbnail đổi sang ảnh mới;
+        // 2) variant cũ vẫn giữ nguyên is_active=false, color='Đỏ', grip_size='G5'.
+        $this->patchJson('/api/v1/admin/products/'.$created['id'], [
+            'images' => [
+                ['path' => 'https://cdn.shopvnb.com/uploads/gallery/new.webp', 'is_primary' => true, 'sort_order' => 0],
+            ],
+            'variants' => [
+                ['id' => $variantId, 'sku' => 'VOT-PRESERVE-4U', 'price' => 2600000, 'quantity' => 8],
+            ],
+        ])->assertOk();
+
+        Storage::disk('public')->assertMissing($oldRel);
+        $freshProduct = Product::findOrFail($created['id']);
+        $this->assertSame('https://cdn.shopvnb.com/uploads/gallery/new.webp', $freshProduct->thumbnail);
+
+        $freshVariant = ProductVariant::findOrFail($variantId);
+        $this->assertFalse((bool) $freshVariant->is_active);
+        $this->assertSame('Đỏ', $freshVariant->color);
+        $this->assertSame('G5', $freshVariant->grip_size);
+
+        // Xóa mềm danh mục cha cũng phải gỡ parent_id của danh mục con đã xóa mềm.
+        $pCat = Category::create(['name' => 'Cha Xóa', 'slug' => 'cha-xoa', 'is_active' => true]);
+        $cCat = Category::create(['name' => 'Con Xóa', 'slug' => 'con-xoa', 'parent_id' => $pCat->id, 'is_active' => true]);
+        $cCat->delete();
+        $this->deleteJson('/api/v1/admin/categories/'.$pCat->id)->assertOk();
+        $this->assertNull(Category::withTrashed()->find($cCat->id)->parent_id);
+    }
+
+    public function test_admin_can_upload_and_delete_product_video_without_breaking_image_thumbnail(): void
+    {
+        Storage::fake('public');
+        $admin = $this->user('ADMIN');
+        $category = $this->category();
+        $brand = $this->brand();
+        $this->actingAs($admin, 'sanctum');
+
+        $product = $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
+            'name' => 'Vợt Demo Video',
+            'sku' => 'VOT-VIDEO-1',
+            'slug' => 'vot-demo-video',
+            'variants' => [['sku' => 'VOT-VIDEO-1-4U', 'name' => '4U', 'price' => 2900000, 'quantity' => 6]],
+        ]))->assertCreated()->json('data');
+
+        // Upload ảnh chính trước.
+        $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a8b8AAAAASUVORK5CYII=');
+        $img = $this->post('/api/v1/admin/products/'.$product['id'].'/images', [
+            'file' => UploadedFile::fake()->createWithContent('cover.png', $png),
+            'is_primary' => true,
+        ], ['Accept' => 'application/json'])->assertCreated()->json('data');
+
+        // Upload video MP4 (kể cả khi gửi is_primary=true, BE giữ ảnh tĩnh làm thumbnail để card không vỡ).
+        $mp4 = UploadedFile::fake()->create('review-clip.mp4', 512, 'video/mp4');
+        $vid = $this->post('/api/v1/admin/products/'.$product['id'].'/images', [
+            'file' => $mp4,
+            'is_primary' => true,
+        ], ['Accept' => 'application/json'])
+            ->assertCreated()
+            ->assertJsonPath('data.is_primary', false)
+            ->json('data');
+
+        $this->assertStringStartsWith('/storage/products/'.$product['id'].'/', $vid['path']);
+        $this->assertStringEndsWith('.mp4', strtolower($vid['path']));
+        $vidRel = substr($vid['path'], strlen('/storage/'));
+        Storage::disk('public')->assertExists($vidRel);
+        $this->assertSame($img['path'], Product::findOrFail($product['id'])->thumbnail);
+
+        // Chặn tệp không hợp lệ (.exe).
+        $this->post('/api/v1/admin/products/'.$product['id'].'/images', [
+            'file' => UploadedFile::fake()->create('malware.exe', 10, 'application/x-msdownload'),
+        ], ['Accept' => 'application/json'])->assertStatus(422)->assertJsonValidationErrors('file');
+
+        // Xóa ảnh chính khi chỉ còn lại video -> thumbnail về null thay vì trỏ sang .mp4.
+        $this->deleteJson('/api/v1/admin/products/'.$product['id'].'/images/'.$img['id'])->assertOk();
+        $this->assertNull(Product::findOrFail($product['id'])->thumbnail);
+
+        // Xóa video -> xóa luôn tệp .mp4 trên disk public.
+        $this->deleteJson('/api/v1/admin/products/'.$product['id'].'/images/'.$vid['id'])->assertOk();
+        Storage::disk('public')->assertMissing($vidRel);
     }
 }

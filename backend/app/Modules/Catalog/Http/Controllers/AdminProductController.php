@@ -26,8 +26,8 @@ class AdminProductController extends Controller
     public function index(Request $request)
     {
         $q = Product::with(['category', 'brand', 'variants.inventory', 'images'])->orderByDesc('id');
-        if ($s = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('name', 'like', "%$s%")->orWhere('sku', 'like', "%$s%"));
+        if ($s = trim((string) $request->query('q', ''))) {
+            $q->where(fn ($w) => $w->whereLike('name', "%{$s}%", caseSensitive: false)->orWhereLike('sku', "%{$s}%", caseSensitive: false));
         }
         if ($status = $request->query('status')) {
             $q->where('status', $status);
@@ -53,11 +53,12 @@ class AdminProductController extends Controller
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
             $product = DB::transaction(function () use ($data, $user) {
+                $status = $data['status'] ?? 'active';
                 $fields = $this->productFields($data) + [
                     'created_by' => $user->id,
                     'approved_by' => $user->id,
-                    'published_at' => now(),
-                    'status' => $data['status'] ?? 'active',
+                    'published_at' => $status === 'active' ? now() : null,
+                    'status' => $status,
                 ];
                 $product = Product::create($fields);
                 if (array_key_exists('variants', $data)) {
@@ -141,7 +142,7 @@ class AdminProductController extends Controller
     {
         $req = $isUpdate ? 'sometimes' : 'required';
         $rules = [
-            'category_id' => "$req|integer|exists:categories,id",
+            'category_id' => [$isUpdate ? 'sometimes' : 'required', 'integer', Rule::exists('categories', 'id')->whereNull('deleted_at')],
             'brand_id' => 'nullable|integer|exists:brands,id',
             'name' => "$req|string|max:255",
             'slug' => ['nullable', 'string', 'max:255', Rule::unique('products', 'slug')->ignore($productId)],
@@ -174,6 +175,24 @@ class AdminProductController extends Controller
 
         $validator = Validator::make($request->all(), $rules);
         $validator->after(function ($validator) use ($request, $isUpdate, $productId) {
+            $rawProductSku = $request->has('sku')
+                ? trim((string) $request->input('sku', ''))
+                : ($productId ? trim((string) (Product::withTrashed()->find($productId)?->sku ?? '')) : '');
+            $productSkuKey = mb_strtolower($rawProductSku);
+
+            if ($request->has('sku') && $rawProductSku !== '') {
+                $dupProduct = Product::withTrashed()
+                    ->whereRaw('LOWER(sku) = ?', [$productSkuKey])
+                    ->when($productId, fn ($q) => $q->whereKeyNot($productId))
+                    ->exists();
+                $dupVariant = ProductVariant::withTrashed()
+                    ->whereRaw('LOWER(sku) = ?', [$productSkuKey])
+                    ->exists();
+                if ($dupProduct || $dupVariant) {
+                    $validator->errors()->add('sku', 'Mã SKU sản phẩm đã tồn tại (không phân biệt hoa/thường).');
+                }
+            }
+
             $variants = $request->input('variants');
             if (! is_array($variants)) {
                 return;
@@ -188,13 +207,17 @@ class AdminProductController extends Controller
                     continue;
                 }
                 $key = mb_strtolower($sku);
+                if ($productSkuKey !== '' && $key === $productSkuKey) {
+                    $validator->errors()->add("variants.{$i}.sku", 'SKU biến thể không được trùng với SKU sản phẩm.');
+                    continue;
+                }
                 if (isset($seen[$key])) {
                     $validator->errors()->add("variants.{$i}.sku", 'SKU biến thể bị trùng trong danh sách.');
                     continue;
                 }
                 $seen[$key] = true;
 
-                $query = ProductVariant::withTrashed()->where('sku', $sku);
+                $query = ProductVariant::withTrashed()->whereRaw('LOWER(sku) = ?', [$key]);
                 if (! empty($v['id'])) {
                     $vid = (int) $v['id'];
                     if (! $isUpdate || ! $productId || ! ProductVariant::withTrashed()->where('product_id', $productId)->whereKey($vid)->exists()) {
@@ -203,7 +226,10 @@ class AdminProductController extends Controller
                     }
                     $query->whereKeyNot($vid);
                 }
-                if ($query->exists()) {
+                $dupInProducts = Product::withTrashed()
+                    ->whereRaw('LOWER(sku) = ?', [$key])
+                    ->exists();
+                if ($query->exists() || $dupInProducts) {
                     $validator->errors()->add("variants.{$i}.sku", 'SKU biến thể đã tồn tại.');
                 }
             }
@@ -252,17 +278,6 @@ class AdminProductController extends Controller
     {
         $keep = [];
         foreach ($variants as $v) {
-            $payload = [
-                'sku' => $v['sku'],
-                'name' => $v['name'] ?? null,
-                'price' => $v['price'],
-                'compare_at_price' => $v['compare_at_price'] ?? null,
-                'color' => $v['color'] ?? null,
-                'size' => $v['size'] ?? null,
-                'weight_grams' => $v['weight_grams'] ?? null,
-                'grip_size' => $v['grip_size'] ?? null,
-                'is_active' => $v['is_active'] ?? true,
-            ];
             $variant = ! empty($v['id'])
                 ? ProductVariant::withTrashed()->where('product_id', $product->id)->find($v['id'])
                 : null;
@@ -270,9 +285,29 @@ class AdminProductController extends Controller
                 if ($variant->trashed()) {
                     $variant->restore();
                 }
-                $variant->update($payload);
+                // Giữ nguyên các trường không gửi lên (đặc biệt is_active=false, color, size, grip_size) khi cập nhật biến thể cũ.
+                $updatePayload = [
+                    'sku' => $v['sku'],
+                    'price' => $v['price'],
+                ];
+                foreach (['name', 'compare_at_price', 'color', 'size', 'weight_grams', 'grip_size', 'is_active'] as $optionalField) {
+                    if (array_key_exists($optionalField, $v)) {
+                        $updatePayload[$optionalField] = $v[$optionalField];
+                    }
+                }
+                $variant->update($updatePayload);
             } else {
-                $variant = $product->variants()->create($payload);
+                $variant = $product->variants()->create([
+                    'sku' => $v['sku'],
+                    'name' => $v['name'] ?? null,
+                    'price' => $v['price'],
+                    'compare_at_price' => $v['compare_at_price'] ?? null,
+                    'color' => $v['color'] ?? null,
+                    'size' => $v['size'] ?? null,
+                    'weight_grams' => $v['weight_grams'] ?? null,
+                    'grip_size' => $v['grip_size'] ?? null,
+                    'is_active' => $v['is_active'] ?? true,
+                ]);
             }
             $keep[] = $variant->id;
             $inv = Inventory::firstOrCreate(['variant_id' => $variant->id], ['quantity' => 0, 'min_stock' => 5]);

@@ -48,9 +48,9 @@ export interface ProductVariantPayload {
   name: string;
   price: number;
   quantity?: number;
-  color?: string;
-  size?: string;
-  grip_size?: string;
+  color?: string | null;
+  size?: string | null;
+  grip_size?: string | null;
   is_active?: boolean;
 }
 
@@ -86,6 +86,12 @@ const SPEC_LABELS: Record<string, string> = {
   weight: "Trọng lượng",
   level: "Trình độ",
   category: "Phân loại",
+  sport: "Môn thể thao",
+  material: "Chất liệu",
+  pack: "Quy cách đóng gói",
+  speed: "Tốc độ cầu",
+  capacity: "Sức chứa",
+  size: "Kích thước",
 };
 
 export function formatSpecLabel(key: string): string {
@@ -271,6 +277,20 @@ export async function addProductImage(
   payload: { path: string; is_primary?: boolean; sort_order?: number },
 ) {
   const r = await api.post(`/admin/products/${productId}/images`, payload);
+  return r.data;
+}
+
+export async function uploadProductImage(
+  productId: number,
+  file: File,
+  isPrimary = false,
+) {
+  const formData = new FormData();
+  formData.append("file", file);
+  formData.append("is_primary", isPrimary ? "1" : "0");
+  const r = await api.post(`/admin/products/${productId}/images`, formData, {
+    headers: { "Content-Type": "multipart/form-data" },
+  });
   return r.data;
 }
 
