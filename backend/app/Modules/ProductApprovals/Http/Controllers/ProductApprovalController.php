@@ -16,19 +16,33 @@ class ProductApprovalController extends Controller
 {
     public function index(Request $request)
     {
-        $q = ProductApprovalRequest::with(['product:id,name,sku,status', 'submitter:id,name', 'reviewer:id,name'])->orderByDesc('id');
         $user = $request->user();
-        if ($user->hasRole('EMPLOYEE') && ! $user->hasRole('ADMIN')) {
-            $q->where('submitted_by', $user->id);
-        }
-        if ($status = $request->query('status')) {
-            $q->where('status', $status);
-        }
-        if ($type = $request->query('type')) {
-            $q->where('type', $type);
-        }
+        $visible = ProductApprovalRequest::query()->when(! $user->hasRole('ADMIN'), fn ($query) => $query->where('submitted_by', $user->id));
+        $q = (clone $visible)->with(['product:id,name,sku,status,thumbnail,base_price,category_id', 'product.category:id,name,slug', 'submitter:id,name', 'reviewer:id,name'])
+            ->when($request->query('type'), fn ($query, $type) => $query->where('type', $type))
+            ->when($request->query('q'), fn ($query, $s) => $query->where(function ($w) use ($s) {
+                $w->whereHas('product', fn ($p) => $p->withTrashed()->where(fn ($n) => $n->whereLike('name', "%$s%")->orWhereLike('sku', "%$s%")))
+                    ->orWhereLike('proposed_data->name', "%$s%")->orWhereLike('proposed_data->sku', "%$s%");
+                // "PD-0241" is how the page shows request 241.
+                if (preg_match('/^(?:PD-)?0*([1-9]\d{0,8})$/i', trim($s), $code)) {
+                    $w->orWhereKey((int) $code[1]);
+                }
+            }));
+        $counts = (clone $q)->toBase()->groupBy('status')->selectRaw('status, count(*) as amount')->pluck('amount', 'status')->map(fn ($amount) => (int) $amount);
+        $page = $q->when($request->query('status'), fn ($query, $status) => $query->where('status', $status))
+            ->orderByDesc('id')->paginate(max(1, min((int) $request->query('per_page', 15), 50)));
+        $today = now('Asia/Ho_Chi_Minh')->startOfDay();
 
-        return response()->json($q->paginate(min((int) $request->query('per_page', 15), 50)));
+        return response()->json([
+            ...$page->toArray(),
+            'counts' => (object) $counts->all(),
+            'summary' => [
+                'pending' => (clone $visible)->where('status', 'pending')->count(),
+                'today' => (clone $visible)->where('submitted_at', '>=', $today->clone()->utc())->count(),
+                'rejected' => (clone $visible)->where('status', 'rejected')->count(),
+                'approved_week' => (clone $visible)->where('status', 'approved')->where('reviewed_at', '>=', $today->clone()->startOfWeek()->utc())->count(),
+            ],
+        ]);
     }
 
     public function show($id)

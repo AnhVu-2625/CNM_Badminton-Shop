@@ -18,6 +18,7 @@ class CartItem extends Model
 
     public function variant()
     {
-        return $this->belongsTo(ProductVariant::class, 'variant_id');
+        // Keep showing lines whose variant was removed, so the customer can see why and delete them.
+        return $this->belongsTo(ProductVariant::class, 'variant_id')->withTrashed();
     }
 }

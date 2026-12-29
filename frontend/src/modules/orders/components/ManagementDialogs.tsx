@@ -2,7 +2,7 @@ import "../../../shared/styles/management.css";
 import { useManagement } from "../../../shared/management/context";
 import { Badge, Modal, money } from "../../../shared/management/ui";
 export function ManagementDialogs() {
-  const { modal, selectedOrder, close, changeOrder } = useManagement();
+  const { modal, selectedOrder, close, changeOrder, answerCancel } = useManagement();
   return (
     <>
       {modal === "order" && selectedOrder && (
@@ -49,7 +49,34 @@ export function ManagementDialogs() {
                 trạng thái, không hoàn tiền thật.
               </p>
             )}
-            <div className="mg-form-actions">
+            {selectedOrder.cancelRequest && (
+              <>
+                <p className="mg-info">
+                  Khách yêu cầu hủy: {selectedOrder.cancelRequest}
+                </p>
+                <div className="mg-form-actions">
+                  <button
+                    className="mg-button danger"
+                    onClick={() => {
+                      answerCancel(selectedOrder, true);
+                      close();
+                    }}
+                  >
+                    Đồng ý hủy
+                  </button>
+                  <button
+                    className="mg-button"
+                    onClick={() => {
+                      answerCancel(selectedOrder, false);
+                      close();
+                    }}
+                  >
+                    Từ chối
+                  </button>
+                </div>
+              </>
+            )}
+            <div className="mg-form-actions" hidden={!!selectedOrder.cancelRequest}>
               {selectedOrder.status === "pending" && (
                 <>
                   <button

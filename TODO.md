@@ -150,13 +150,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** CartController.php, CheckoutController.php; pages/ và demo/ của cart-checkout.
 - **Phối hợp:** Mỹ (TV1)/M01: gộp giỏ/địa chỉ; Huyền (TV3)/M06 và Thu (TV4)/M08: đơn/mã; Thu (TV4)/M05/M07: thanh toán/tồn.
 
-- [ ] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
-- [ ] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
-- [ ] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
-- [ ] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: giỏ khách/giỏ tài khoản và gộp khi đăng nhập; cập nhật số lượng, xóa dòng, kiểm tra biến thể.
+- [x] BE: checkout lấy giá/tổng tiền từ server; snapshot địa chỉ/giá, áp mã M08, tạo đơn M06 trong transaction và phối hợp giữ/trừ tồn.
+- [x] FE: nối API giỏ và checkout, địa chỉ, lựa chọn phương thức thanh toán; chặn gửi lặp và hiển thị lỗi tồn/giá thay đổi.
+- [x] Kiểm thử: sửa giá trong request không được áp dụng, giỏ trống, hết hàng, mã hết hạn, gửi checkout lặp và gộp giỏ.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 33 test BE, 8 test FE, 27 bước trình duyệt đạt · [Kết quả test và ảnh](docs/features/04-cart-checkout/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/04-cart-checkout/docs/API.md). Stripe chờ M05, email chờ M11.
 
 ### M06 — Đơn hàng
 
@@ -168,13 +168,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** OrderController.php; Models/Order.php, OrderItem.php, Shipment.php; pages/MyOrders.tsx, OrdersPanel.tsx.
 - **Phối hợp:** Thu (TV4)/M05/M07 và Huyền (TV3)/M13: tiền/tồn/báo cáo; Mỹ (TV1)/M11: thông báo; Vũ (TV2)/M14: dòng đơn căng cước.
 
-- [ ] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
-- [ ] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
-- [ ] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
-- [ ] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: danh sách/chi tiết đơn khách hàng, đơn phân công cho nhân viên và quản lý đơn Admin; lọc/phân trang.
+- [x] BE: quy tắc chuyển trạng thái, phân công, hủy, giao hàng; ghi lịch sử và phối hợp hoàn tồn đúng một lần.
+- [x] FE: nối API theo dõi đơn và quản trị đơn; chỉ hiện thao tác hợp lệ nhưng vẫn kiểm tra quyền ở Backend.
+- [x] Kiểm thử: xem đơn người khác, nhân viên sửa đơn ngoài phân công, chuyển trạng thái ngược, hủy sau giới hạn, hủy lặp.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 25 test BE, 6 test FE, 21 bước trình duyệt đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/06-orders/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/06-orders/docs/API.md). Hoàn tiền chờ M05, email chờ M11, căng cước chờ M14.
 
 ### M13 — Thống kê và báo cáo
 
@@ -186,13 +186,13 @@ Nhánh gợi ý: `feature/tv3-modules`. Chủ sở hữu bàn giao Backend, Fron
 - **Điểm bắt đầu:** DashboardController.php; pages/DashboardPanel.tsx, ReportsPanel.tsx; components/ của reports.
 - **Phối hợp:** Huyền (TV3)/M06 và Thu (TV4)/M05/M07: nguồn dữ liệu và cách tính; Mỹ (TV1)/M10: quyền báo cáo.
 
-- [ ] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
-- [ ] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
-- [ ] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
-- [ ] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
-- [ ] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
+- [x] BE: thống kê doanh thu/đơn/sản phẩm/tồn theo thời gian; quy định rõ đơn hợp lệ, hoàn tiền và múi giờ.
+- [x] BE: xuất báo cáo CSV có phân quyền; lọc ngày và dữ liệu đủ lớn không làm treo request.
+- [x] FE: nối API dashboard/biểu đồ/bộ lọc/xuất báo cáo; nhân viên chỉ thấy chỉ số trong phạm vi được phép.
+- [x] Kiểm thử: đối soát tổng với đơn/thanh toán/hoàn tiền, khoảng ngày rỗng, biên ngày và sai quyền.
+- [x] Bàn giao: cập nhật hợp đồng API/schema, ảnh UI, hướng dẫn cấu hình và phần báo cáo tại thư mục docs của module.
 
-**Bằng chứng hoàn thành:** PR: … · Lệnh/kết quả test: … · Ảnh/tài liệu: …
+**Bằng chứng hoàn thành:** Nhánh `feature/tv3-modules` · 19 test BE, 8 test FE, trình duyệt đủ 4 actor đạt với PostgreSQL · [Kết quả test và ảnh](docs/features/13-reports/docs/TEST-EVIDENCE.md) · [Hợp đồng API](docs/features/13-reports/docs/API.md). Hoàn tiền một phần chờ M05, mục menu "Báo cáo" chờ PR tích hợp layout.
 
 ## TV4 — M05, M07, M08
 

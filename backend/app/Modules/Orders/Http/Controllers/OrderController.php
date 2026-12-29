@@ -3,70 +3,54 @@
 namespace App\Modules\Orders\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\Inventory\Models\StockTransaction;
+use App\Modules\Orders\Http\Requests\ListOrdersRequest;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Orders\Services\OrderAccess;
+use App\Modules\Orders\Services\OrderPresenter;
+use App\Modules\Orders\Services\OrderWorkflow;
+use App\Modules\Orders\Services\UnpaidOrders;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
+/** A customer's own orders. Someone else's order looks like one that does not exist. */
 class OrderController extends Controller
 {
-    public function myOrders(Request $request)
-    {
-        $orders = Order::with('items')->where('user_id', $request->user()->id)->orderByDesc('id')->paginate(10);
+    public function __construct(private OrderWorkflow $workflow, private OrderPresenter $presenter, private OrderAccess $access, private UnpaidOrders $unpaid) {}
 
-        return response()->json($orders);
+    public function index(ListOrdersRequest $request): JsonResponse
+    {
+        $this->access->requireActive($request->user());
+        $this->unpaid->expire();
+        $orders = Order::with('items.product.category:id,name,slug')->where('user_id', $request->user()->id)
+            ->when($request->validated('status'), fn ($query, $status) => $query->where('status', $status))
+            ->orderByDesc('id')->paginate($request->integer('per_page', 10));
+
+        return response()->json($orders->through(fn (Order $order) => $this->presenter->forCustomer($order)));
     }
 
-    public function myOrderShow(Request $request, $id)
+    public function show(Request $request, string $id): JsonResponse
     {
-        $order = Order::with(['items', 'payments', 'shipment'])->where('user_id', $request->user()->id)->findOrFail($id);
+        $this->access->requireActive($request->user());
+        $order = Order::where('user_id', $request->user()->id)->find((int) $id);
+        abort_unless($order, 404, 'Không tìm thấy đơn hàng.');
 
-        return response()->json(['data' => $order]);
+        return $this->respond($this->unpaid->refresh($order));
     }
 
-    public function cancelMyOrder(Request $request, $id)
+    public function cancel(Request $request, string $id): JsonResponse
     {
-        $order = Order::with('items.variant.inventory')->where('user_id', $request->user()->id)->findOrFail($id);
-        if (! in_array($order->status, ['pending', 'confirmed'])) {
-            return response()->json(['message' => 'Không thể hủy đơn ở trạng thái hiện tại.'], 422);
-        }
-        DB::transaction(function () use ($order, $request) {
-            foreach ($order->items as $it) {
-                if ($it->variant?->inventory && $order->payment_method !== 'stripe') {
-                    $it->variant->inventory->increment('quantity', $it->quantity);
-                    StockTransaction::create(['variant_id' => $it->variant_id, 'inventory_id' => $it->variant->inventory->id, 'type' => 'return', 'quantity' => $it->quantity, 'reference_type' => 'order_cancel', 'reference_id' => $order->id, 'performed_by' => $request->user()->id, 'created_at' => now()]);
-                }
-            }
-            $order->update(['status' => 'cancelled', 'cancelled_at' => now()]);
-        });
+        $this->access->requireActive($request->user());
+        $data = $request->validate(['reason' => 'nullable|string|max:500'], ['reason.max' => 'Lý do tối đa 500 ký tự.']);
+        $order = $this->workflow->cancelByCustomer((int) $id, $request->user(), $data['reason'] ?? null);
 
-        return response()->json(['message' => 'Đã hủy đơn hàng.']);
+        return $this->respond($order, $order->status === 'cancelled' ? 'Đã hủy đơn hàng.' : 'Đã gửi yêu cầu hủy. Shop sẽ phản hồi sớm.');
     }
 
-    public function adminIndex(Request $request)
+    private function respond(Order $order, ?string $message = null): JsonResponse
     {
-        $q = Order::with('items')->orderByDesc('id');
-        if ($s = $request->query('status')) {
-            $q->where('status', $s);
-        }
-        if ($code = $request->query('q')) {
-            $q->where(fn ($w) => $w->where('code', 'like', "%$code%")->orWhere('customer_name', 'like', "%$code%")->orWhere('customer_phone', 'like', "%$code%"));
-        }
-
-        return response()->json($q->paginate(15));
-    }
-
-    public function adminShow($id)
-    {
-        return response()->json(['data' => Order::with(['items', 'payments', 'shipment', 'user:id,name,email'])->findOrFail($id)]);
-    }
-
-    public function updateStatus(Request $request, $id)
-    {
-        $data = $request->validate(['status' => 'required|in:pending,confirmed,processing,shipping,completed,cancelled,returned']);
-        $order = Order::findOrFail($id);
-        $order->update(['status' => $data['status'], 'confirmed_at' => $data['status'] === 'confirmed' ? now() : $order->confirmed_at]);
-
-        return response()->json(['data' => $order, 'message' => 'Cập nhật trạng thái thành công.']);
+        return response()->json([
+            'data' => $this->presenter->forCustomer($order->load(OrderPresenter::DETAILS)),
+            ...($message ? ['message' => $message] : []),
+        ]);
     }
 }

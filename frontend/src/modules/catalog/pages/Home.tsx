@@ -367,6 +367,8 @@ export function ModernHome() {
         <b>VICTOR</b>
         <b>LI-NING ↗</b>
         <b>MIZUNO</b>
+        <b>HUNDRED</b>
+        <b>KUMPOO</b>
       </section>
     </>
   );

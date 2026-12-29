@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ProductIllustration } from "../components/ProductIllustration";
+import { useNavigate, useParams } from "react-router-dom";
+import { DetailPhoto } from "../components/DetailPhoto";
 import { api } from "../../../services/api";
 import type { Product } from "../../../types/index";
+import { addToCart, buyNow, toProblem } from "../../cart-checkout/services/cartApi";
 
 import { money } from "../../../shared/ui/format";
 export function ProductDetail() {
@@ -11,25 +12,36 @@ export function ProductDetail() {
   const [variantId, setVariantId] = useState<number | null>(null);
   const [qty, setQty] = useState(1);
   const [msg, setMsg] = useState("");
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     api.get(`/products/${slug}`).then((r) => {
-      setP(r.data.data);
-      setVariantId(r.data.data.variants?.[0]?.id || null);
+      const product: Product = r.data.data;
+      // Shoe sizes were not all added in order.
+      product.variants?.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "vi", { numeric: true }));
+      setP(product);
+      setVariantId(product.variants?.[0]?.id || null);
     });
   }, [slug]);
 
-  const add = async () => {
-    if (!variantId) return;
-    await api.post("/cart/items", { variant_id: variantId, quantity: qty });
-
-    const r = await api.get("/cart");
-    if (r.data.cart_token)
-      localStorage.setItem("cart_token", r.data.cart_token);
-
-    window.dispatchEvent(new Event("shop-cart-change"));
-    setMsg("Đã thêm vào giỏ hàng.");
+  const send = async (request: typeof addToCart, done: () => void) => {
+    if (!variantId || busy) return;
+    setBusy(true);
+    setMsg("");
+    setFailed(false);
+    try {
+      await request(variantId, qty);
+      done();
+    } catch (e) {
+      setFailed(true);
+      setMsg(toProblem(e).message);
+    }
+    setBusy(false);
   };
+  const add = () => send(addToCart, () => setMsg("Đã thêm vào giỏ hàng."));
+  const buy = () => send(buyNow, () => navigate("/checkout"));
 
   if (!p)
     return (
@@ -42,26 +54,8 @@ export function ProductDetail() {
 
   return (
     <div className="container-page" style={{ padding: "28px 20px" }}>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))",
-          gap: 28,
-        }}
-      >
-        <div
-          className="card detail-illustration"
-          style={{
-            padding: 24,
-            minHeight: 360,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "linear-gradient(180deg,#f8fafc,#eef4f8)",
-          }}
-        >
-          <ProductIllustration product={p} />
-        </div>
+      <div className="detail-layout">
+        <DetailPhoto product={p} />
 
         <div>
           <div style={{ color: "#087E8B", fontWeight: 700 }}>
@@ -132,17 +126,17 @@ export function ProductDetail() {
           </div>
 
           <div style={{ display: "flex", gap: 12 }}>
-            <button className="btn-primary" onClick={add}>
+            <button className="btn-primary" disabled={busy} onClick={add}>
               Thêm vào giỏ hàng
             </button>
 
-            <Link to="/cart" className="btn-outline">
-              Xem giỏ hàng
-            </Link>
+            <button className="btn-outline" disabled={busy} onClick={buy}>
+              Mua hàng
+            </button>
           </div>
 
           {msg && (
-            <div style={{ marginTop: 12, color: "#087E8B", fontWeight: 600 }}>
+            <div role={failed ? "alert" : "status"} style={{ marginTop: 12, color: failed ? "#b42318" : "#087E8B", fontWeight: 600 }}>
               {msg}
             </div>
           )}
