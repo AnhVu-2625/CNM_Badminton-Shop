@@ -1,8 +1,5 @@
 import "../../../shared/styles/management.css";
-import {
-  initialManagement,
-  managementKey,
-} from "../../../shared/demo/index";
+import { initialManagement, managementKey } from "../../../shared/demo/index";
 import { useManagement } from "../../../shared/management/context";
 import { Modal } from "../../../shared/management/ui";
 export function ManagementDialogs() {
@@ -13,8 +10,8 @@ export function ManagementDialogs() {
         <Modal title="Đặt lại dữ liệu demo?" close={close}>
           <div className="mg-modal-body">
             <p>
-              Khôi phục dữ liệu mẫu của cả Admin và Nhân viên. Các thao tác bạn
-              vừa thử trong khu vực quản trị demo sẽ được xóa.
+              Khôi phục dữ liệu mẫu của cả Admin và Nhân viên. Các thao tác bạn vừa thử trong khu vực quản trị demo sẽ
+              được xóa.
             </p>
             <div className="mg-form-actions">
               <button className="mg-button secondary" onClick={close}>

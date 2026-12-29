@@ -20,8 +20,13 @@ class UnpaidOrders
             if (! Cache::add('orders:expire-unpaid', true, 60)) {
                 return;
             }
-            Order::where('status', 'pending')->where('payment_method', 'bank_transfer')->where('payment_status', 'pending')
-                ->where('placed_at', '<=', now()->subHours(Order::TRANSFER_HOURS))->orderBy('id')->limit(50)->pluck('id')
+            Order::where('status', 'pending')
+                ->where('payment_method', 'bank_transfer')
+                ->where('payment_status', 'pending')
+                ->where('placed_at', '<=', now()->subHours(Order::TRANSFER_HOURS))
+                ->orderBy('id')
+                ->limit(50)
+                ->pluck('id')
                 ->each(fn (int $id) => $this->workflow->expire($id));
         });
     }
@@ -29,6 +34,10 @@ class UnpaidOrders
     /** An order opened on its own must never show payment instructions that are no longer valid. */
     public function refresh(Order $order): Order
     {
-        return $order->paymentDeadline()?->isPast() ? (rescue(fn () => $this->workflow->expire($order->id)) ?? $order) : $order;
+        if (! $order->paymentDeadline()?->isPast()) {
+            return $order;
+        }
+
+        return rescue(fn () => $this->workflow->expire($order->id)) ?? $order;
     }
 }

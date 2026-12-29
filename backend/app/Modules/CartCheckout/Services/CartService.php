@@ -103,11 +103,15 @@ class CartService
         $item->fill(['quantity' => $quantity, 'unit_price' => $variant->price])->save();
     }
 
-    /** Cart lines re-priced and re-checked against the catalog and stock as they are now. */
-    public function lines(?Cart $cart): Collection
+    /**
+     * Cart lines re-priced and re-checked against the catalog and stock as they are now.
+     *
+     * @param  ?list<int>  $variantIds  only these variants; null for the whole cart
+     */
+    public function lines(?Cart $cart, ?array $variantIds = null): Collection
     {
         return $cart
-            ? $cart->items()->orderBy('id')->with([
+            ? $cart->items()->chosen($variantIds)->orderBy('id')->with([
                 'variant.inventory',
                 'variant.product' => fn ($query) => $query->withTrashed()
                     ->with(['category:id,name,slug', 'brand:id,name,slug', 'images']),
@@ -153,9 +157,9 @@ class CartService
         ];
     }
 
-    public function payload(?Cart $cart, ?callable $discount = null): array
+    public function payload(?Cart $cart, ?callable $discount = null, ?array $variantIds = null): array
     {
-        $items = $this->lines($cart)->map(fn (CartItem $item) => $this->describe($item));
+        $items = $this->lines($cart, $variantIds)->map(fn (CartItem $item) => $this->describe($item));
         $subtotal = (int) $items->whereNotIn('issue', ['unavailable', 'out_of_stock'])->sum('line_total');
 
         return [

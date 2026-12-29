@@ -51,9 +51,12 @@ class StockReport
         // Reserving and releasing do not change the quantity on the shelf.
         $moved = StockTransaction::query()->toBase()->whereNotIn('type', ['reserve', 'release'])
             ->where('created_at', '>=', $start)->where('created_at', '<', $end)->groupBy('variant_id')
-            ->selectRaw('variant_id, sum(case when quantity > 0 then quantity else 0 end) as moved_in, sum(case when quantity < 0 then -quantity else 0 end) as moved_out');
+            ->selectRaw('variant_id')
+            ->selectRaw('sum(case when quantity > 0 then quantity else 0 end) as moved_in')
+            ->selectRaw('sum(case when quantity < 0 then -quantity else 0 end) as moved_out');
+        $items = $onlyLow ? $this->onlyLow($this->items()) : $this->items();
 
-        return ($onlyLow ? $this->onlyLow($this->items()) : $this->items())
+        return $items
             ->leftJoinSub($moved, 'moved', 'moved.variant_id', '=', 'inventories.variant_id')
             ->selectRaw($this->columns().', coalesce(moved.moved_in, 0) as moved_in, coalesce(moved.moved_out, 0) as moved_out')
             ->orderByRaw(self::SELLABLE)->orderBy('inventories.id');
@@ -64,10 +67,17 @@ class StockReport
         $selling = (bool) $row->is_active && in_array($row->product_status, ['active', 'out_of_stock']);
 
         return [
-            'sku' => $row->sku, 'product' => $row->product, 'variant' => $row->variant, 'selling' => $selling,
-            'quantity' => (int) $row->quantity, 'reserved' => (int) $row->reserved_quantity, 'sellable' => (int) $row->sellable,
-            'min_stock' => (int) $row->min_stock, 'low' => $selling && $row->sellable <= $row->min_stock,
-            'moved_in' => (int) $row->moved_in, 'moved_out' => (int) $row->moved_out,
+            'sku' => $row->sku,
+            'product' => $row->product,
+            'variant' => $row->variant,
+            'selling' => $selling,
+            'quantity' => (int) $row->quantity,
+            'reserved' => (int) $row->reserved_quantity,
+            'sellable' => (int) $row->sellable,
+            'min_stock' => (int) $row->min_stock,
+            'low' => $selling && $row->sellable <= $row->min_stock,
+            'moved_in' => (int) $row->moved_in,
+            'moved_out' => (int) $row->moved_out,
         ];
     }
 
@@ -87,7 +97,16 @@ class StockReport
 
     private function columns(): string
     {
-        return 'product_variants.sku, products.name as product, product_variants.name as variant, product_variants.is_active, products.status as product_status, '
-            .'inventories.quantity, inventories.reserved_quantity, inventories.min_stock, '.self::SELLABLE.' as sellable';
+        return implode(', ', [
+            'product_variants.sku',
+            'products.name as product',
+            'product_variants.name as variant',
+            'product_variants.is_active',
+            'products.status as product_status',
+            'inventories.quantity',
+            'inventories.reserved_quantity',
+            'inventories.min_stock',
+            self::SELLABLE.' as sellable',
+        ]);
     }
 }

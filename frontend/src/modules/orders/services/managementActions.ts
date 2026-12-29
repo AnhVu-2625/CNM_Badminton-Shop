@@ -4,7 +4,7 @@ import { statusLabels } from "../../../shared/demo/index";
 import type { ManagementBase } from "../../../shared/management/model";
 
 /** Statuses a demo order may move to; mirrors OrderWorkflow on the server. */
-export function nextStatuses(order: DemoOrder): string[] {
+function nextStatuses(order: DemoOrder): string[] {
   if (order.cancelRequest) return [];
   const transitions: Record<string, string[]> = {
     pending: ["confirmed", "cancelled"],
@@ -38,10 +38,13 @@ export function createActions(core: ManagementBase) {
   }
   function answerCancel(order: DemoOrder, approve: boolean) {
     if (!order.cancelRequest) return;
-    update((d) => {
-      if (approve) cancelInState(d, order.id);
-      else delete d.orders.find((o) => o.id === order.id)!.cancelRequest;
-    }, `Đơn ${order.code}: ${approve ? "đồng ý" : "từ chối"} yêu cầu hủy`);
+    update(
+      (d) => {
+        if (approve) cancelInState(d, order.id);
+        else delete d.orders.find((o) => o.id === order.id)!.cancelRequest;
+      },
+      `Đơn ${order.code}: ${approve ? "đồng ý" : "từ chối"} yêu cầu hủy`,
+    );
   }
   return { changeOrder, answerCancel };
 }

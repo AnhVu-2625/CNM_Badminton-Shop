@@ -1,7 +1,11 @@
 import { useState } from "react";
 import type { CheckoutPreview } from "../services/cartApi";
 
-export function CouponBox({ coupon, busy, onApply }: {
+export function CouponBox({
+  coupon,
+  busy,
+  onApply,
+}: {
   coupon: CheckoutPreview["coupon"];
   busy: boolean;
   onApply: (code: string) => void;
@@ -10,8 +14,18 @@ export function CouponBox({ coupon, busy, onApply }: {
   if (coupon?.valid)
     return (
       <div className="cc-coupon-on">
-        <span>Đang dùng mã <strong>{coupon.code}</strong></span>
-        <button type="button" className="cc-link" disabled={busy} onClick={() => { setCode(""); onApply(""); }}>
+        <span>
+          Đang dùng mã <strong>{coupon.code}</strong>
+        </span>
+        <button
+          type="button"
+          className="cc-link"
+          disabled={busy}
+          onClick={() => {
+            setCode("");
+            onApply("");
+          }}
+        >
           Bỏ mã
         </button>
       </div>
@@ -20,7 +34,9 @@ export function CouponBox({ coupon, busy, onApply }: {
   const apply = () => code.trim() && onApply(code.trim());
   return (
     <div className="cc-coupon">
-      <label className="label" htmlFor="checkout-coupon">Mã ưu đãi</label>
+      <label className="label" htmlFor="checkout-coupon">
+        Mã ưu đãi
+      </label>
       <div>
         <input
           id="checkout-coupon"
@@ -35,9 +51,15 @@ export function CouponBox({ coupon, busy, onApply }: {
             apply();
           }}
         />
-        <button type="button" className="btn-outline" disabled={busy || !code.trim()} onClick={apply}>Áp dụng</button>
+        <button type="button" className="btn-outline" disabled={busy || !code.trim()} onClick={apply}>
+          Áp dụng
+        </button>
       </div>
-      {coupon && <em className="cc-problem" role="alert">{coupon.message}</em>}
+      {coupon && (
+        <em className="cc-problem" role="alert">
+          {coupon.message}
+        </em>
+      )}
     </div>
   );
 }

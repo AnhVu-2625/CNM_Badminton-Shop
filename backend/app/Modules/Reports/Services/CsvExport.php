@@ -15,6 +15,18 @@ class CsvExport
 {
     private const BATCH = 500;
 
+    private const ORDER_HEADER = [
+        'Mã đơn', 'Ngày đặt', 'Ngày hoàn thành', 'Khách hàng', 'Trạng thái', 'Thanh toán',
+        'Tiền hàng', 'Giảm giá', 'Phí giao', 'Tổng tiền', 'Tính vào doanh thu',
+    ];
+
+    private const PRODUCT_HEADER = ['Sản phẩm', 'Số lượng bán', 'Số đơn', 'Tiền hàng trước giảm giá'];
+
+    private const STOCK_HEADER = [
+        'SKU', 'Sản phẩm', 'Phân loại', 'Tồn hiện tại', 'Đang giữ', 'Bán được',
+        'Mức tối thiểu', 'Sắp hết', 'Nhập trong kỳ', 'Xuất trong kỳ',
+    ];
+
     private const PAYMENT_LABELS = [
         'unpaid' => 'Chưa thanh toán', 'pending' => 'Đang chờ thanh toán', 'paid' => 'Đã thanh toán',
         'failed' => 'Thất bại', 'refunded' => 'Đã hoàn tiền', 'partial_refund' => 'Đã hoàn một phần',
@@ -25,15 +37,12 @@ class CsvExport
     public function download(string $type, ReportPeriod $period): StreamedResponse
     {
         [$name, $header, $rows] = match ($type) {
-            'revenue' => ['doanh-thu', $this->orderHeader(), fn () => $this->orders($this->sales->revenueOrders($period))],
-            'orders' => ['don-hang', $this->orderHeader(), fn () => $this->orders($this->sales->placedOrders($period))],
-            'products' => ['ban-chay', ['Sản phẩm', 'Số lượng bán', 'Số đơn', 'Tiền hàng trước giảm giá'], fn () => $this->products($period)],
-            'stock' => [
-                'ton-kho',
-                ['SKU', 'Sản phẩm', 'Phân loại', 'Tồn hiện tại', 'Đang giữ', 'Bán được', 'Mức tối thiểu', 'Sắp hết', 'Nhập trong kỳ', 'Xuất trong kỳ'],
-                fn () => $this->stockRows($period),
-            ],
+            'revenue' => ['doanh-thu', self::ORDER_HEADER, fn () => $this->orders($this->sales->revenueOrders($period))],
+            'orders' => ['don-hang', self::ORDER_HEADER, fn () => $this->orders($this->sales->placedOrders($period))],
+            'products' => ['ban-chay', self::PRODUCT_HEADER, fn () => $this->products($period)],
+            'stock' => ['ton-kho', self::STOCK_HEADER, fn () => $this->stockRows($period)],
         };
+        $file = "{$name}_{$period->from->toDateString()}_{$period->to->toDateString()}.csv";
 
         return response()->streamDownload(function () use ($header, $rows) {
             $out = fopen('php://output', 'w');
@@ -43,25 +52,29 @@ class CsvExport
                 fputcsv($out, array_map($this->cell(...), $row), escape: '');
             }
             fclose($out);
-        }, "{$name}_{$period->from->toDateString()}_{$period->to->toDateString()}.csv", [
-            'Content-Type' => 'text/csv; charset=UTF-8', 'Cache-Control' => 'no-store, private',
+        }, $file, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Cache-Control' => 'no-store, private',
         ]);
-    }
-
-    private function orderHeader(): array
-    {
-        return ['Mã đơn', 'Ngày đặt', 'Ngày hoàn thành', 'Khách hàng', 'Trạng thái', 'Thanh toán', 'Tiền hàng', 'Giảm giá', 'Phí giao', 'Tổng tiền', 'Tính vào doanh thu'];
     }
 
     private function orders(Builder $orders): Generator
     {
         foreach ($orders->lazyById(self::BATCH) as $order) {
             /** @var Order $order */
+            $isRevenue = $order->status === 'completed' && $order->payment_status === 'paid';
             yield [
-                $order->code, $this->time($order->created_at), $this->time($order->completed_at), $order->customer_name,
-                OrderWorkflow::LABELS[$order->status], self::PAYMENT_LABELS[$order->payment_status],
-                (float) $order->subtotal, (float) $order->discount_amount, (float) $order->shipping_fee, (float) $order->total,
-                $order->status === 'completed' && $order->payment_status === 'paid' ? (float) $order->total : 0,
+                $order->code,
+                $this->time($order->created_at),
+                $this->time($order->completed_at),
+                $order->customer_name,
+                OrderWorkflow::LABELS[$order->status],
+                self::PAYMENT_LABELS[$order->payment_status],
+                (float) $order->subtotal,
+                (float) $order->discount_amount,
+                (float) $order->shipping_fee,
+                (float) $order->total,
+                $isRevenue ? (float) $order->total : 0,
             ];
         }
     }

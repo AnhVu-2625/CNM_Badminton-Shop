@@ -4,7 +4,7 @@ import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { ProductIllustration } from "../../catalog/components/ProductIllustration";
 import type { CartLineData } from "../services/cartApi";
-import { parseQuantity } from "../services/cartLogic";
+import { canOrder, parseQuantity } from "../services/cartLogic";
 
 type Props = {
   line: CartLineData;
@@ -12,16 +12,18 @@ type Props = {
   error?: string;
   onQuantity: (quantity: number) => void;
   onRemove: () => void;
+  chosen: boolean;
+  onChoose: (chosen: boolean) => void;
   /** Extra strip at the bottom of the card. */
   children?: ReactNode;
 };
 
-export function CartLine({ line, quantity, error, onQuantity, onRemove, children }: Props) {
+export function CartLine({ line, quantity, error, onQuantity, onRemove, chosen, onChoose, children }: Props) {
   const { product } = line.variant;
   const [text, setText] = useState(String(quantity));
   useEffect(() => setText(String(quantity)), [quantity]);
 
-  const canBuy = line.issue !== "unavailable" && line.issue !== "out_of_stock";
+  const canBuy = canOrder(line);
   const commit = () => {
     const next = parseQuantity(text, line.max_quantity);
     setText(String(next ?? quantity));
@@ -29,18 +31,32 @@ export function CartLine({ line, quantity, error, onQuantity, onRemove, children
   };
 
   return (
-    <li className={canBuy ? "cc-line" : "cc-line is-blocked"}>
+    <li className={!canBuy ? "cc-line is-blocked" : chosen ? "cc-line" : "cc-line is-left-out"}>
+      {canBuy && (
+        <label className="cc-choose">
+          <input
+            type="checkbox"
+            aria-label={`Chọn ${product.name} ${line.variant.name ?? ""} để đặt hàng`}
+            checked={chosen}
+            onChange={(e) => onChoose(e.target.checked)}
+          />
+        </label>
+      )}
       <div className="cc-thumb">
         <ProductIllustration product={product} />
       </div>
       <div className="cc-line-info">
-        <span className="cc-kind">{[product.brand?.name.toUpperCase(), product.category?.name].filter(Boolean).join(" • ")}</span>
+        <span className="cc-kind">
+          {[product.brand?.name.toUpperCase(), product.category?.name].filter(Boolean).join(" • ")}
+        </span>
         {line.issue === "unavailable" ? (
           <strong>{product.name}</strong>
         ) : (
           <Link to={`/products/${product.slug}`}>{product.name}</Link>
         )}
-        <span>Phân loại: {[line.variant.name, line.variant.color].filter(Boolean).join(" • ") || line.variant.sku}</span>
+        <span>
+          Phân loại: {[line.variant.name, line.variant.color].filter(Boolean).join(" • ") || line.variant.sku}
+        </span>
         {line.previous_price !== null && (
           <em className="cc-note">
             Giá đã {line.unit_price > line.previous_price ? "tăng" : "giảm"} từ lúc bạn thêm vào giỏ.

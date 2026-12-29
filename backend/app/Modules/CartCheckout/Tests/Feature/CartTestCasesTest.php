@@ -4,6 +4,7 @@ namespace App\Modules\CartCheckout\Tests\Feature;
 
 use App\Modules\CartCheckout\Models\Cart;
 use App\Modules\CartCheckout\Models\CartItem;
+use App\Modules\Catalog\Models\ProductVariant;
 use App\Modules\Promotions\Models\Coupon;
 use App\Modules\Promotions\Models\Promotion;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -150,6 +151,34 @@ class CartTestCasesTest extends TestCase
     }
 
     /** CART-086, 087, 088, 089 */
+    public function test_a_customer_can_order_part_of_the_cart_and_keep_the_rest(): void
+    {
+        $customer = $this->customerWithCart(1);
+        $other = ProductVariant::whereKeyNot($this->variant->id)->where('is_active', true)
+            ->whereHas('product', fn ($query) => $query->where('status', 'active')->whereKeyNot($this->variant->product_id))
+            ->whereHas('inventory', fn ($query) => $query->where('quantity', '>', 5))->firstOrFail();
+        $this->as($customer)->postJson('/api/v1/cart/items', ['variant_id' => $other->id, 'quantity' => 2])->assertCreated();
+        $price = (int) $this->variant->price;
+        $chosen = ['variant_ids' => [$this->variant->id]];
+
+        // A sold out line that was not chosen does not hold up the others.
+        $other->inventory->update(['quantity' => 0]);
+        $preview = $this->as($customer)->getJson('/api/v1/checkout?'.http_build_query($chosen))->assertOk()
+            ->assertJsonCount(1, 'data.cart.items')->assertJsonPath('data.cart.summary.subtotal', $price)
+            ->assertJsonPath('data.cart.summary.has_issues', false);
+        $this->as($customer)->postJson('/api/v1/checkout', $this->form(['expected_total' => $preview->json('data.cart.summary.total')]))
+            ->assertConflict()->assertJsonPath('code', 'CART_CHANGED');
+        $this->as($customer)->postJson('/api/v1/checkout', $this->form([...$chosen, 'expected_total' => $preview->json('data.cart.summary.total')]))
+            ->assertCreated()->assertJsonCount(1, 'data.items')->assertJsonPath('data.items.0.variant_id', $this->variant->id);
+
+        $this->as($customer)->getJson('/api/v1/cart')->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.variant_id', $other->id)->assertJsonPath('data.items.0.quantity', 2);
+        $this->as($customer)->postJson('/api/v1/checkout', $this->form($chosen))->assertUnprocessable()->assertJsonPath('code', 'CART_EMPTY');
+        foreach ([[], ['x'], [0], 'all'] as $wrong) {
+            $this->as($customer)->postJson('/api/v1/checkout', $this->form(['variant_ids' => $wrong]))->assertUnprocessable();
+        }
+    }
+
     public function test_coupon_minimum_is_inclusive(): void
     {
         $customer = $this->customerWithCart(1); // subtotal 560.000₫
@@ -202,6 +231,7 @@ class CartTestCasesTest extends TestCase
     /** CART-102, 103, 104, 106, 147, 148 */
     public function test_coupon_input_is_trimmed_case_blind_and_never_run_as_code(): void
     {
+        $before = [Coupon::count(), Promotion::count()];
         $customer = $this->customerWithCart(1);
         foreach ([' badminton10 ', 'BaDmInToN10'] as $typed) {
             $this->as($customer)->getJson('/api/v1/checkout?'.http_build_query(['coupon_code' => $typed]))
@@ -216,8 +246,8 @@ class CartTestCasesTest extends TestCase
             $this->assertSame('Mã giảm giá không tồn tại.', $preview->json('data.coupon.message'));
             $this->as($customer)->postJson('/api/v1/checkout', $this->form(['coupon_code' => $hostile]))->assertStatus(422);
         }
-        $this->assertSame([1, 0], [Coupon::count(), Coupon::first()->used_count]);
-        $this->assertSame(1, Promotion::count());
+        $this->assertSame($before, [Coupon::count(), Promotion::count()]);
+        $this->assertSame(0, Coupon::first()->used_count);
 
         // An empty cart takes no coupon and places no order.
         $empty = $this->customer();

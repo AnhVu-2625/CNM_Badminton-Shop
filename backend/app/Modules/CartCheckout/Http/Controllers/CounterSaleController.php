@@ -3,7 +3,6 @@
 namespace App\Modules\CartCheckout\Http\Controllers;
 
 use App\Http\Controllers\Controller;
-use App\Modules\CartCheckout\Exceptions\CartException;
 use App\Modules\CartCheckout\Http\Requests\CounterSaleRequest;
 use App\Modules\CartCheckout\Services\CounterSale;
 use App\Modules\Orders\Services\UnpaidOrders;
@@ -26,10 +25,7 @@ class CounterSaleController extends Controller
 
     public function store(CounterSaleRequest $request): JsonResponse
     {
-        $key = $request->header('Idempotency-Key');
-        if ($key !== null && ! preg_match('/^[\w-]{8,64}$/', $key)) {
-            throw new CartException('INVALID_KEY', 'Yêu cầu tạo đơn không hợp lệ. Vui lòng tải lại trang.');
-        }
+        $key = $request->idempotencyKey('Yêu cầu tạo đơn không hợp lệ. Vui lòng tải lại trang.');
         [$order, $created] = $this->counter->place($request->user(), $request->validated(), $key);
 
         return response()->json([

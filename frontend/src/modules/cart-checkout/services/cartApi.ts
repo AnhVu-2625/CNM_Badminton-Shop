@@ -1,8 +1,9 @@
 import { isAxiosError } from "axios";
 import { api } from "../../../services/api";
 import type { CartItem } from "../../../types/index";
+import type { Offer } from "./offerLogic";
 
-export type LineIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
+type LineIssue = "unavailable" | "out_of_stock" | "insufficient_stock";
 export type CartLineData = CartItem & {
   line_total: number;
   previous_price: number | null;
@@ -54,12 +55,19 @@ export type PlacedOrder = {
   total: string;
   coupon_code: string | null;
   placed_at: string;
-  items: { variant_id: number; product_name: string; variant_name: string | null; quantity: number; line_total: string }[];
+  items: {
+    variant_id: number;
+    product_name: string;
+    variant_name: string | null;
+    quantity: number;
+    line_total: string;
+  }[];
   bank_transfer?: BankTransferInfo | null;
 };
 export type CheckoutPreview = {
   cart: CartData;
   coupon: { code: string; valid: boolean; message: string } | null;
+  offers: Offer[];
   contact: { name: string; email: string; phone: string | null };
   addresses: SavedAddress[];
   payment_methods: { id: "cod" | "bank_transfer" | "stripe"; available: boolean; reason: string | null }[];
@@ -76,8 +84,7 @@ async function cartRequest(method: "get" | "post" | "patch" | "delete", url: str
 export const fetchCart = () => cartRequest("get", "/cart");
 export const addToCart = (variant_id: number, quantity: number) =>
   cartRequest("post", "/cart/items", { variant_id, quantity });
-export const setQuantity = (id: number, quantity: number) =>
-  cartRequest("patch", `/cart/items/${id}`, { quantity });
+export const setQuantity = (id: number, quantity: number) => cartRequest("patch", `/cart/items/${id}`, { quantity });
 /** Makes sure the cart holds at least this many, so buying right after "add to cart" does not double the quantity. */
 export async function buyNow(variantId: number, quantity: number) {
   const cart = await fetchCart();
@@ -88,9 +95,12 @@ export async function buyNow(variantId: number, quantity: number) {
 export const removeLine = (id: number) => cartRequest("delete", `/cart/items/${id}`);
 export const clearCart = () => cartRequest("delete", "/cart");
 
-export async function fetchCheckout(coupon_code?: string) {
-  const query = coupon_code ? `?coupon_code=${encodeURIComponent(coupon_code)}` : "";
-  return (await api.get<{ data: CheckoutPreview }>(`/checkout${query}`)).data.data;
+/** Leave out the variants to price the whole cart. */
+export async function fetchCheckout(coupon_code?: string, variantIds?: number[]) {
+  const query = new URLSearchParams();
+  if (coupon_code) query.set("coupon_code", coupon_code);
+  variantIds?.forEach((id) => query.append("variant_ids[]", String(id)));
+  return (await api.get<{ data: CheckoutPreview }>(`/checkout${query.size ? `?${query}` : ""}`)).data.data;
 }
 
 export async function placeOrder(payload: Record<string, unknown>, idempotencyKey: string) {
@@ -115,7 +125,8 @@ export type ApiProblem = {
 export function toProblem(error: unknown): ApiProblem {
   const response = isAxiosError(error) ? error.response : undefined;
   if (!response) return { status: null, message: "Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại." };
-  if (response.status === 401) return { status: 401, message: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
+  if (response.status === 401)
+    return { status: 401, message: "Phiên đăng nhập đã hết hạn. Đăng nhập lại để tiếp tục." };
   if (response.status === 429) return { status: 429, message: "Bạn thao tác quá nhanh. Đợi một phút rồi thử lại." };
   if (response.status >= 500) return { status: response.status, message: "Máy chủ đang gặp lỗi. Thử lại sau ít phút." };
   const { code, message, errors } = response.data || {};

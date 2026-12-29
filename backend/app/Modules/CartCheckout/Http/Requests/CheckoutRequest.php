@@ -2,20 +2,24 @@
 
 namespace App\Modules\CartCheckout\Http\Requests;
 
+use App\Modules\CartCheckout\Http\Requests\Concerns\NormalizesPhone;
+use App\Modules\CartCheckout\Http\Requests\Concerns\ReadsIdempotencyKey;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CheckoutRequest extends FormRequest
 {
-    protected function prepareForValidation(): void
-    {
-        if (is_string($phone = $this->input('customer_phone'))) {
-            $this->merge(['customer_phone' => preg_replace(['/[\s.\-()]/', '/^\+?84/'], ['', '0'], $phone)]);
-        }
-    }
+    use NormalizesPhone, ReadsIdempotencyKey;
+
+    /** Order only these variants of the cart. Left out: the whole cart. */
+    public const CHOSEN_LINES = [
+        'variant_ids' => 'nullable|array|min:1|max:200',
+        'variant_ids.*' => 'integer|min:1',
+    ];
 
     public function rules(): array
     {
         return [
+            ...self::CHOSEN_LINES,
             'address_id' => 'nullable|integer|min:1',
             'customer_name' => 'required_without:address_id|nullable|string|max:120',
             'customer_phone' => ['required_without:address_id', 'nullable', 'string', 'regex:/^0\d{9,10}$/'],

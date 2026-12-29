@@ -38,24 +38,39 @@ export type OrderBase = {
   cancel_reason: string | null;
   cancel_requested_at: string | null;
   items: OrderLine[];
-  shipment: { carrier: string | null; tracking_code: string | null; shipped_at: string | null; delivered_at: string | null } | null;
+  shipment: {
+    carrier: string | null;
+    tracking_code: string | null;
+    shipped_at: string | null;
+    delivered_at: string | null;
+  } | null;
   timeline?: TimelineEntry[];
 };
-export type CustomerOrder = OrderBase & { cancel: "now" | "request" | "requested" | null; bank_transfer?: BankTransferInfo | null };
+export type CustomerOrder = OrderBase & {
+  cancel: "now" | "request" | "requested" | null;
+  bank_transfer?: BankTransferInfo | null;
+};
 export type StaffOrder = OrderBase & {
   /** available is false when the employee can no longer process orders. */
   assignee: { id: number; name: string; available: boolean } | null;
   next: OrderStatus[];
   can_claim: boolean;
   needs_refund: boolean;
+  /** What has been waiting too long, in words, or null. */
+  late: string | null;
+  failed_deliveries: number;
+  can_report_failure: boolean;
   /** An admin can record that a bank transfer was sent back. */
   can_refund: boolean;
+  /** An admin can undo a counter sale made today. */
+  can_void: boolean;
   /** A bank transfer the shop has not confirmed yet. */
   awaits_transfer: boolean;
 };
 export type Page<T> = { data: T[]; current_page: number; last_page: number; total: number };
+export type CustomerPage = Page<CustomerOrder> & { counts: Record<string, number> };
 export type StaffPage = Page<StaffOrder> & { counts: Record<string, number> };
-export type Filters = Record<string, string | number | null | undefined>;
+type Filters = Record<string, string | number | null | undefined>;
 type Saved<T> = { data: T; message: string };
 
 const url = (path: string, filters: Filters) => {
@@ -63,22 +78,29 @@ const url = (path: string, filters: Filters) => {
   return query ? `${path}?${query}` : path;
 };
 
-export const fetchMyOrders = async (filters: Filters) => (await api.get<Page<CustomerOrder>>(url("/my/orders", filters))).data;
-export const fetchMyOrder = async (id: string) => (await api.get<{ data: CustomerOrder }>(`/my/orders/${id}`)).data.data;
+export const fetchMyOrders = async (filters: Filters) =>
+  (await api.get<CustomerPage>(url("/my/orders", filters))).data;
+export const fetchMyOrder = async (id: string) =>
+  (await api.get<{ data: CustomerOrder }>(`/my/orders/${id}`)).data.data;
 export const cancelMyOrder = async (id: number, reason: string) =>
   (await api.post<Saved<CustomerOrder>>(`/my/orders/${id}/cancel`, { reason: reason || null })).data;
 
 export const fetchOrders = async (filters: Filters) => (await api.get<StaffPage>(url("/admin/orders", filters))).data;
 export const fetchOrder = async (id: string) => (await api.get<{ data: StaffOrder }>(`/admin/orders/${id}`)).data.data;
-export const fetchStaff = async () => (await api.get<{ data: { id: number; name: string }[] }>("/admin/orders/staff")).data.data;
+export const fetchStaff = async () =>
+  (await api.get<{ data: { id: number; name: string }[] }>("/admin/orders/staff")).data.data;
 export type MovePayload = { status: OrderStatus; note?: string; carrier?: string; tracking_code?: string };
 export const moveOrder = async (id: number, payload: MovePayload) =>
   (await api.patch<Saved<StaffOrder>>(`/admin/orders/${id}/status`, payload)).data;
 export const assignOrder = async (id: number, user_id: number | null) =>
   (await api.patch<Saved<StaffOrder>>(`/admin/orders/${id}/assignee`, { user_id })).data;
+export const reportFailedDelivery = async (id: number, note: string, seen_failures: number) =>
+  (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/failed-delivery`, { note, seen_failures })).data;
 export const confirmTransfer = async (id: number, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/transfer`, { note: note || null })).data;
 export const refundTransfer = async (id: number, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/refund`, { note: note || null })).data;
+export const voidCounterSale = async (id: number, note: string) =>
+  (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/void`, { note })).data;
 export const answerCancelRequest = async (id: number, approve: boolean, note: string) =>
   (await api.post<Saved<StaffOrder>>(`/admin/orders/${id}/cancel-request`, { approve, note: note || null })).data;

@@ -252,7 +252,7 @@ class ReportTest extends TestCase
         $this->dashboard($this->admin)->assertJsonPath('data.today.revenue', $total)->assertJsonPath('data.month.revenue.total', $total)
             ->assertJsonPath('data.top_products.0.quantity', 2)->assertJsonPath('data.orders.new', 0);
         $this->assertRevenue($total);
-        $this->dashboard($this->staff)->assertJsonPath('data.orders.new', 0)->assertJsonPath('data.orders.list', []);
+        $this->dashboard($this->staff)->assertJsonPath('data.orders.new', 0);
 
         $sold = collect($this->report($this->admin, 'stock?per_page=50')->json('data'))->firstWhere('sku', $this->shuttles->sku);
         $this->assertSame([38, 0, 2], [$sold['quantity'], $sold['moved_in'], $sold['moved_out']]);
@@ -335,8 +335,8 @@ class ReportTest extends TestCase
         $colleague = User::factory()->create(['status' => 'active']);
         $colleague->roles()->attach(Role::where('name', 'EMPLOYEE')->value('id'));
         $open = ['status' => 'pending', 'payment_status' => 'unpaid', 'completed_at' => null];
-        $free = $this->sale(100000, $open);
-        $mine = $this->sale(100000, [...$open, 'status' => 'confirmed', 'assigned_to' => $this->staff->id, 'cancel_requested_at' => now()]);
+        $this->sale(100000, $open); // nobody's yet
+        $this->sale(100000, [...$open, 'status' => 'confirmed', 'assigned_to' => $this->staff->id, 'cancel_requested_at' => now()]);
         $this->sale(100000, [...$open, 'assigned_to' => $colleague->id]);
         $this->sale(100000, [...$open, 'payment_method' => 'stripe', 'payment_status' => 'pending']); // nobody can process it yet
         $this->sale(900000);
@@ -348,7 +348,6 @@ class ReportTest extends TestCase
         $this->assertSame(['role', 'orders', 'low_stock', 'approvals', 'activity', 'can_sell'], array_keys($response->json('data')));
         $orders = $response->json('data.orders');
         $this->assertSame([1, 1, 1], [$orders['new'], $orders['mine'], $orders['cancel_requests']]);
-        $this->assertSame([$mine->id, $free->id], array_column($orders['list'], 'id'));
         $this->assertStringNotContainsString('revenue', $response->content());
         $approvals = $response->json('data.approvals');
         $this->assertSame([0, 1, 1], [$approvals['pending'], $approvals['approved'], $approvals['rejected']]);

@@ -101,6 +101,28 @@ class CounterSaleTest extends TestCase
         $this->assertSame([2, 38], [Order::count(), $this->stock()]);
     }
 
+    public function test_an_admin_can_void_a_mistaken_sale_on_the_same_day_once(): void
+    {
+        $before = $this->stock();
+        $id = $this->sell($this->staff, ['quantity' => 3])->assertCreated()->json('data.id');
+        $void = fn (User $by, array $data = ['note' => 'Bấm nhầm size']) => $this->as($by)->postJson("/api/v1/admin/orders/$id/void", $data);
+        $void($this->staff)->assertForbidden();
+        $void($this->admin, [])->assertUnprocessable()->assertJsonValidationErrors('note');
+        $this->assertSame($before - 3, $this->stock());
+        $this->as($this->admin)->getJson("/api/v1/admin/orders/$id")->assertJsonPath('data.can_void', true);
+
+        $void($this->admin)->assertOk()->assertJsonPath('data.status', 'cancelled')->assertJsonPath('data.payment_status', 'refunded')
+            ->assertJsonPath('data.can_void', false)->assertJsonPath('data.needs_refund', false);
+        $this->assertSame($before, $this->stock());
+        $void($this->admin)->assertStatus(409)->assertJsonPath('code', 'CANNOT_VOID');
+        $this->assertSame($before, $this->stock());
+        $this->as($this->admin)->getJson('/api/v1/admin/dashboard/stats')->assertOk()->assertJsonPath('data.today.revenue', 0);
+
+        $id = $this->sell($this->staff)->assertCreated()->json('data.id');
+        $this->travel(1)->days();
+        $void($this->admin)->assertStatus(409);
+    }
+
     public function test_wrong_input_is_explained(): void
     {
         $line = ['variant_id' => $this->shuttles->id, 'quantity' => 1];

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  addressToForm, COURT, couponRefusal, normalizePhone, onlyVariant, parseQuantity, pickSuggestions, paymentWording, savedAddress, serverFieldErrors, shuttleFlight, starterPicks, stringOptions, totals, validateDelivery,
+  addressToForm, canOrder, checkoutPath, chosenSummary, chosenVariants, COURT, couponRefusal, normalizePhone, onlyVariant, parseQuantity, pickSuggestions, paymentWording, savedAddress, serverFieldErrors, shuttleFlight, starterPicks, stringOptions, totals, validateDelivery,
 } from "../services/cartLogic.ts";
 
 test("shipping is charged below 1.000.000₫, free from there, and zero for an empty cart", () => {
@@ -9,6 +9,20 @@ test("shipping is charged below 1.000.000₫, free from there, and zero for an e
   assert.equal(totals(999_999).shipping_fee, 30_000);
   assert.equal(totals(1_000_000).shipping_fee, 0);
   assert.equal(totals(560_000).free_shipping_remaining, 440_000);
+});
+test("only the selected lines are priced, and one that can be fixed blocks ordering", () => {
+  const line = (line_total, issue = null, quantity = 1) => ({ line_total, issue, quantity });
+  assert.equal(chosenSummary([line(300_000), line(200_000, null, 2)]).total, 530_000);
+  assert.equal(chosenSummary([line(300_000), line(200_000, null, 2)]).item_count, 3);
+  assert.equal(chosenSummary([]).total, 0);
+  assert.equal(chosenSummary([line(300_000, "insufficient_stock")]).has_issues, true);
+  assert.deepEqual(["unavailable", "out_of_stock", "insufficient_stock", null].map((issue) => canOrder(line(1, issue))), [false, false, true, true]);
+});
+test("the checkout address carries the selected lines and the code", () => {
+  assert.equal(checkoutPath(), "/checkout");
+  assert.equal(checkoutPath([12, 7], "GIO VANG"), "/checkout?items=12-7&coupon=GIO+VANG");
+  assert.deepEqual(chosenVariants("12-7"), [12, 7]);
+  for (const nonsense of [null, "", "abc", "-", "0"]) assert.equal(chosenVariants(nonsense), undefined);
 });
 test("a discount never makes the total negative", () => {
   assert.equal(totals(20_000, 50_000).total, 30_000);

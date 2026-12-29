@@ -33,7 +33,7 @@ export function StatusTrack({ status, timeline = [] }: { status: string; timelin
 }
 const StepTime = ({ entry }: { entry?: TimelineEntry }) => (entry ? <small>{dateTime(entry.at)}</small> : null);
 
-export function LineThumb({ line }: { line: OrderLine }) {
+function LineThumb({ line }: { line: OrderLine }) {
   return <div className="od-thumb">{line.product && <ProductIllustration product={line.product} />}</div>;
 }
 
@@ -50,7 +50,9 @@ export function OrderLines({ lines, linked = false }: { lines: OrderLine[]; link
               <strong>{line.product_name}</strong>
             )}
             <small>{[line.variant_name, !linked && line.sku].filter(Boolean).join(", ")}</small>
-            <small>{money(Number(line.unit_price))} × {line.quantity}</small>
+            <small>
+              {money(Number(line.unit_price))} × {line.quantity}
+            </small>
           </div>
           <strong className="od-num">{money(Number(line.line_total))}</strong>
         </li>
@@ -63,10 +65,24 @@ export function OrderTotals({ order }: { order: OrderBase }) {
   const discount = Number(order.discount_amount);
   return (
     <dl className="od-totals">
-      <div><dt>Tạm tính</dt><dd>{money(Number(order.subtotal))}</dd></div>
-      {discount > 0 && <div><dt>Giảm giá {order.coupon_code}</dt><dd>−{money(discount)}</dd></div>}
-      <div><dt>Vận chuyển</dt><dd>{Number(order.shipping_fee) ? money(Number(order.shipping_fee)) : "Miễn phí"}</dd></div>
-      <div className="od-grand"><dt>Tổng cộng</dt><dd>{money(Number(order.total))}</dd></div>
+      <div>
+        <dt>Tạm tính</dt>
+        <dd>{money(Number(order.subtotal))}</dd>
+      </div>
+      {discount > 0 && (
+        <div>
+          <dt>Giảm giá {order.coupon_code}</dt>
+          <dd>−{money(discount)}</dd>
+        </div>
+      )}
+      <div>
+        <dt>Vận chuyển</dt>
+        <dd>{Number(order.shipping_fee) ? money(Number(order.shipping_fee)) : "Miễn phí"}</dd>
+      </div>
+      <div className="od-grand">
+        <dt>Tổng cộng</dt>
+        <dd>{money(Number(order.total))}</dd>
+      </div>
     </dl>
   );
 }
@@ -78,9 +94,14 @@ export function Timeline({ order }: { order: OrderBase }) {
         <li key={i}>
           <strong>
             {/* Only staff receive the actor; without it the reader is the customer. */}
-            {entry.action === "cancel_requested" && !("actor" in entry) ? "Bạn yêu cầu hủy đơn" : (EVENT_LABELS[entry.action] ?? entry.action)}
+            {entry.action === "cancel_requested" && !("actor" in entry)
+              ? "Bạn yêu cầu hủy đơn"
+              : (EVENT_LABELS[entry.action] ?? entry.action)}
           </strong>
-          <small>{dateTime(entry.at)}{entry.actor && `, ${entry.actor}`}</small>
+          <small>
+            {dateTime(entry.at)}
+            {entry.actor && `, ${entry.actor}`}
+          </small>
           {entry.note && <p>{entry.note}</p>}
         </li>
       ))}
@@ -92,14 +113,24 @@ export function Pager({ page, last, onPage }: { page: number; last: number; onPa
   if (last <= 1) return null;
   return (
     <nav className="od-pager" aria-label="Phân trang">
-      <button type="button" className="btn-outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>Trang trước</button>
-      <span>Trang {page} / {last}</span>
-      <button type="button" className="btn-outline" disabled={page >= last} onClick={() => onPage(page + 1)}>Trang sau</button>
+      <button type="button" className="btn-outline" disabled={page <= 1} onClick={() => onPage(page - 1)}>
+        Trang trước
+      </button>
+      <span>
+        Trang {page} / {last}
+      </span>
+      <button type="button" className="btn-outline" disabled={page >= last} onClick={() => onPage(page + 1)}>
+        Trang sau
+      </button>
     </nav>
   );
 }
 
-export function Tabs({ tabs, value, onChange }: {
+export function Tabs({
+  tabs,
+  value,
+  onChange,
+}: {
   tabs: { id: string; label: string; count?: number; urgent?: boolean }[];
   value: string;
   onChange: (id: string) => void;

@@ -9,8 +9,7 @@ export function OrdersPanel() {
     <section className="mg-card">
       {!admin && (
         <div className="mg-info">
-          <ShieldCheck size={17} /> Chỉ hiển thị các đơn hàng được phân công cho
-          bạn.
+          <ShieldCheck size={17} /> Chỉ hiển thị các đơn hàng được phân công cho bạn.
         </div>
       )}
       {requests.map((order) => (
@@ -30,13 +29,7 @@ export function OrdersPanel() {
       {searchBox(
         "Tìm mã đơn, khách hàng, số điện thoại",
         Object.entries(statusLabels).filter(([key]) =>
-          [
-            "pending",
-            "confirmed",
-            "shipping",
-            "completed",
-            "cancelled",
-          ].includes(key),
+          ["pending", "confirmed", "shipping", "completed", "cancelled"].includes(key),
         ),
       )}
       {orderTable(filteredOrders)}

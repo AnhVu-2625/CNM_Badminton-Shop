@@ -290,6 +290,22 @@ class OrderWorkflowTest extends TestCase
 
     // ---- Lists ----
 
+    public function test_a_customer_finds_an_old_order_by_code_or_product_on_any_page(): void
+    {
+        $ids = [$this->order(), $this->order(), $this->order()];
+        $this->move($this->staff, $ids[1], 'confirmed');
+        Order::find($ids[0])->items()->update(['product_name' => 'Vợt Đỏ Thử Nghiệm']);
+        $code = Order::find($ids[0])->code;
+        foreach ([$code, strtolower(substr($code, -6)), 'vot do', 'THỬ NGHIỆM'] as $text) {
+            $this->as($this->customer)->getJson('/api/v1/my/orders?per_page=1&q='.urlencode($text))->assertOk()
+                ->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $ids[0])->assertJsonPath('counts', ['pending' => 1]);
+        }
+        $this->as($this->customer)->getJson('/api/v1/my/orders?status=confirmed')
+            ->assertJsonPath('total', 1)->assertJsonPath('counts.pending', 2)->assertJsonPath('counts.confirmed', 1);
+        $this->as($this->customer)->getJson('/api/v1/my/orders?q=%25')->assertJsonPath('total', 0);
+        $this->as($this->user('CUSTOMER'))->getJson('/api/v1/my/orders?q='.$code)->assertJsonPath('total', 0);
+    }
+
     public function test_list_filters_search_counts_and_paginates(): void
     {
         $ids = [$this->order(), $this->order(), $this->order()];
@@ -315,6 +331,67 @@ class OrderWorkflowTest extends TestCase
         Order::whereKey($id)->update(['created_at' => '2026-12-20 18:30:00']); // 01:30 on the 21st in Vietnam
         $this->as($this->admin)->getJson('/api/v1/admin/orders?from=2026-12-21&to=2026-12-21&status=pending')->assertJsonPath('total', 1);
         $this->as($this->admin)->getJson('/api/v1/admin/orders?from=2026-12-20&to=2026-12-20&status=pending')->assertJsonPath('total', 0);
+    }
+
+    // ---- Late orders and failed deliveries ----
+
+    public function test_orders_standing_still_are_listed_as_late_until_someone_acts(): void
+    {
+        Order::query()->update(['created_at' => now()->subDays(9)]); // The seeded, completed order never counts.
+        $id = $this->order();
+        $unpaid = $this->transferOrder();
+        $this->assertLate($id, null);
+
+        $this->travel(23)->hours();
+        $this->assertLate($id, null);
+        $this->travel(1)->hours();
+        $this->assertLate($id, 'Chờ duyệt quá 24 giờ');
+        $this->move($this->staff, $id, 'confirmed')->assertOk()->assertJsonPath('data.late', null);
+        $this->travel(24)->hours();
+        $this->assertLate($id, 'Chưa gửi hàng quá 24 giờ');
+        $this->move($this->staff, $id, 'shipping', ['carrier' => 'GHN'])->assertOk()->assertJsonPath('data.late', null);
+        $this->travel(5)->days();
+        $this->assertLate($id, 'Đang giao quá 5 ngày');
+        $this->move($this->staff, $id, 'completed')->assertOk()->assertJsonPath('data.late', null);
+        $this->assertLate($id, null);
+        $this->assertNotSame('pending', Order::find($unpaid)->status); // An unpaid transfer expires, it is never the shop's delay.
+    }
+
+    public function test_failed_deliveries_are_counted_shown_to_the_customer_and_limited(): void
+    {
+        $id = $this->order();
+        $fail = fn (User $actor, ?string $note = 'Khách không nghe máy') => $this->as($actor)->postJson("/api/v1/admin/orders/$id/failed-delivery", ['note' => $note]);
+        $fail($this->staff)->assertStatus(409)->assertJsonPath('code', 'NOT_SHIPPING');
+        $this->move($this->staff, $id, 'confirmed')->assertOk();
+        $this->move($this->staff, $id, 'shipping', ['carrier' => 'GHN'])->assertOk()->assertJsonPath('data.can_report_failure', true);
+
+        $fail($this->staff, '')->assertStatus(422)->assertJsonValidationErrors('note');
+        $fail($this->otherStaff)->assertStatus(403);
+        $this->as($this->staff)->postJson("/api/v1/admin/orders/$id/failed-delivery", ['note' => 'Gửi lại', 'seen_failures' => 1])
+            ->assertStatus(409)->assertJsonPath('code', 'ALREADY_REPORTED');
+        $fail($this->customer)->assertStatus(403);
+        foreach ([1, 2, 3] as $count) {
+            $fail($this->staff)->assertOk()->assertJsonPath('data.failed_deliveries', $count)->assertJsonPath('data.status', 'shipping');
+        }
+        $this->assertLate($id, 'Giao 3 lần không thành công');
+        $fail($this->staff)->assertStatus(409)->assertJsonPath('code', 'DELIVERY_LIMIT');
+
+        $mine = $this->as($this->customer)->getJson("/api/v1/my/orders/$id")->assertOk();
+        $this->assertSame('delivery_failed', $mine->json('data.timeline.3.action'));
+        $this->assertSame('Khách không nghe máy', $mine->json('data.timeline.3.note'));
+        $this->assertSame(39, $this->stock()); // The goods are still out.
+        $this->move($this->admin, $id, 'cancelled', ['note' => 'Không giao được'])->assertOk();
+        $this->assertSame(40, $this->stock());
+        $this->assertLate($id, null);
+    }
+
+    /** The list, its badge and the order itself must agree. */
+    private function assertLate(int $id, ?string $reason): void
+    {
+        $list = $this->as($this->admin)->getJson('/api/v1/admin/orders?queue=late')->assertOk();
+        $this->assertSame($reason ? [$id] : [], $list->json('data.*.id'));
+        $this->assertSame($reason ? 1 : 0, $list->json('counts.late'));
+        $this->as($this->admin)->getJson("/api/v1/admin/orders/$id")->assertJsonPath('data.late', $reason);
     }
 
     // ---- Helpers ----

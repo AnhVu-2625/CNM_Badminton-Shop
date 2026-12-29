@@ -1,10 +1,18 @@
 import { money } from "../../../shared/ui/format";
 import type { Summary } from "../services/cartApi";
 
-export function Totals({ summary, couponCode, strings = 0, label = "Tổng cộng" }: {
-  summary: Pick<Summary, "subtotal" | "discount" | "shipping_fee" | "total">; couponCode?: string;
+export function Totals({
+  summary,
+  couponCode,
+  strings = 0,
+  label = "Tổng cộng",
+}: {
+  summary: Pick<Summary, "subtotal" | "discount" | "shipping_fee" | "total">;
+  couponCode?: string;
   /** Part of the subtotal spent on racket strings, shown on its own row. */
-  strings?: number; label?: string }) {
+  strings?: number;
+  label?: string;
+}) {
   return (
     <dl className="cc-totals">
       <div>
@@ -25,7 +33,9 @@ export function Totals({ summary, couponCode, strings = 0, label = "Tổng cộn
       )}
       <div>
         <dt>Phí vận chuyển</dt>
-        <dd className={summary.shipping_fee ? undefined : "cc-free"}>{summary.shipping_fee ? money(summary.shipping_fee) : "Miễn phí"}</dd>
+        <dd className={summary.shipping_fee ? undefined : "cc-free"}>
+          {summary.shipping_fee ? money(summary.shipping_fee) : "Miễn phí"}
+        </dd>
       </div>
       <div className="cc-grand">
         <dt>{label}</dt>

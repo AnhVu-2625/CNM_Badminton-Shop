@@ -387,8 +387,8 @@ class OrderIntegrationTest extends TestCase
     private function assertNumbersMatchTheirPages(): void
     {
         $links = [
-            [$this->admin, ['new' => 'to_confirm', 'awaiting_transfer' => 'awaiting_transfer', 'cancel_requests' => 'cancel_requests', 'needs_refund' => 'needs_refund', 'unassigned' => 'unassigned']],
-            [$this->staff, ['new' => 'to_confirm', 'mine' => 'my_work', 'awaiting_transfer' => 'awaiting_transfer', 'cancel_requests' => 'cancel_requests']],
+            [$this->admin, ['new' => 'to_confirm', 'awaiting_transfer' => 'awaiting_transfer', 'cancel_requests' => 'cancel_requests', 'needs_refund' => 'needs_refund', 'unassigned' => 'unassigned', 'late' => 'late']],
+            [$this->staff, ['new' => 'to_confirm', 'mine' => 'my_work', 'awaiting_transfer' => 'awaiting_transfer', 'cancel_requests' => 'cancel_requests', 'late' => 'late']],
         ];
         foreach ($links as [$actor, $queues]) {
             $orders = $this->dashboard($actor)->assertOk()->json('data.orders');

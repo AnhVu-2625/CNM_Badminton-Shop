@@ -16,21 +16,24 @@ use Illuminate\Http\Request;
 /** Customers only: the route middleware refuses guests (401) and staff (403). */
 class CheckoutController extends Controller
 {
-    public function __construct(private CheckoutService $checkout, private CartService $carts, private BankTransfer $transfer, private UnpaidOrders $unpaid) {}
+    public function __construct(
+        private CheckoutService $checkout,
+        private CartService $carts,
+        private BankTransfer $transfer,
+        private UnpaidOrders $unpaid,
+    ) {}
 
     public function preview(Request $request): JsonResponse
     {
-        $data = $request->validate(['coupon_code' => 'nullable|string|max:60']);
+        $data = $request->validate(['coupon_code' => 'nullable|string|max:60', ...CheckoutRequest::CHOSEN_LINES]);
+        $chosen = isset($data['variant_ids']) ? array_map(intval(...), $data['variant_ids']) : null;
 
-        return response()->json(['data' => $this->checkout->preview($this->customer($request), $data['coupon_code'] ?? null)]);
+        return response()->json(['data' => $this->checkout->preview($this->customer($request), $data['coupon_code'] ?? null, $chosen)]);
     }
 
     public function checkout(CheckoutRequest $request): JsonResponse
     {
-        $key = $request->header('Idempotency-Key');
-        if ($key !== null && ! preg_match('/^[\w-]{8,64}$/', $key)) {
-            throw new CartException('INVALID_KEY', 'Yêu cầu đặt hàng không hợp lệ. Vui lòng tải lại trang.');
-        }
+        $key = $request->idempotencyKey('Yêu cầu đặt hàng không hợp lệ. Vui lòng tải lại trang.');
         [$order, $created] = $this->checkout->place($this->customer($request), $request->validated(), $key);
 
         return response()->json([

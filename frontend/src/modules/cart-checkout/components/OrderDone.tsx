@@ -36,7 +36,9 @@ export function OrderDone({ order, buyer, lines }: Props) {
         <Steps current={3} />
       </header>
       <section className="cc-thanks">
-        <span className="cc-thanks-mark"><CircleCheck size={34} /></span>
+        <span className="cc-thanks-mark">
+          <CircleCheck size={34} />
+        </span>
         <div>
           <h2>Cảm ơn {buyer}! Sẵn sàng ra sân cùng bộ đồ mới.</h2>
           <p>{wording.message(money(Number(order.total)))}</p>
@@ -54,7 +56,9 @@ export function OrderDone({ order, buyer, lines }: Props) {
             <ol className="cc-progress">
               {progress.map(({ icon: Icon, label, text }, i) => (
                 <li key={label} className={["is-done", "is-next"][i]}>
-                  <b><Icon size={15} strokeWidth={2.4} /></b>
+                  <b>
+                    <Icon size={15} strokeWidth={2.4} />
+                  </b>
                   <strong>{label}</strong>
                   <small>{text}</small>
                 </li>
@@ -70,7 +74,9 @@ export function OrderDone({ order, buyer, lines }: Props) {
                   <li key={item.variant_id}>
                     <div className="cc-thumb">{product && <ProductIllustration product={product} />}</div>
                     <span>
-                      <strong>{item.product_name} × {item.quantity}</strong>
+                      <strong>
+                        {item.product_name} × {item.quantity}
+                      </strong>
                       <small>{item.variant_name}</small>
                     </span>
                     <b>{money(Number(item.line_total))}</b>
@@ -90,7 +96,9 @@ export function OrderDone({ order, buyer, lines }: Props) {
           </header>
           <div className="cc-ship-to">
             <small>Địa chỉ nhận hàng</small>
-            <strong>{order.customer_name} • {order.customer_phone}</strong>
+            <strong>
+              {order.customer_name} • {order.customer_phone}
+            </strong>
             <span>{addressText(order.shipping_address)}</span>
           </div>
           <Totals
@@ -104,8 +112,12 @@ export function OrderDone({ order, buyer, lines }: Props) {
             label={wording.total}
           />
           <div className="cc-done-actions">
-            <Link className="shop-button cc-go" to={`/my-orders/${order.id}`}><Truck size={18} /> Theo dõi đơn hàng</Link>
-            <Link className="shop-button outline cc-go" to="/products">Tiếp tục mua sắm</Link>
+            <Link className="shop-button cc-go" to={`/my-orders/${order.id}`}>
+              <Truck size={18} /> Theo dõi đơn hàng
+            </Link>
+            <Link className="shop-button outline cc-go" to="/products">
+              Tiếp tục mua sắm
+            </Link>
           </div>
           <p className="cc-hint cc-after">Cần đổi hoặc hủy? Mở trang theo dõi đơn hàng.</p>
         </aside>
@@ -133,7 +145,9 @@ function OrderCode({ code }: { code: string }) {
       <small>Mã đơn hàng của bạn</small>
       <div>
         <strong ref={text}>{code}</strong>
-        <button type="button" onClick={copy} aria-live="polite">{label}</button>
+        <button type="button" onClick={copy} aria-live="polite">
+          {label}
+        </button>
       </div>
     </div>
   );

@@ -103,9 +103,7 @@ export function DashboardPanel() {
               },
               {
                 title: "Yêu cầu đang chờ",
-                value: String(
-                  pendingRequests.filter((r) => r.author === actor).length,
-                ),
+                value: String(pendingRequests.filter((r) => r.author === actor).length),
                 icon: ClipboardCheck,
                 note: "Đề xuất sản phẩm của bạn",
                 color: "blue",
@@ -136,11 +134,7 @@ export function DashboardPanel() {
           <div className="mg-card-heading">
             <div>
               <h2>{admin ? "Doanh thu theo ngày" : "Công việc cần ưu tiên"}</h2>
-              <p>
-                {admin
-                  ? "Chỉ tính đơn hoàn thành, đã thanh toán"
-                  : "Danh sách đơn được giao cho bạn"}
-              </p>
+              <p>{admin ? "Chỉ tính đơn hoàn thành, đã thanh toán" : "Danh sách đơn được giao cho bạn"}</p>
             </div>
             <span className="mg-subtle">Tháng 12/2026</span>
           </div>
@@ -180,38 +174,17 @@ export function DashboardPanel() {
           <div className="mg-card-heading">
             <div>
               <h2>{admin ? "Tình hình cửa hàng" : "Quyền làm việc của bạn"}</h2>
-              <p>
-                {admin
-                  ? "Dữ liệu tổng hợp từ bản demo"
-                  : "Thao tác theo phạm vi được cấp"}
-              </p>
+              <p>{admin ? "Dữ liệu tổng hợp từ bản demo" : "Thao tác theo phạm vi được cấp"}</p>
             </div>
             <ShieldCheck size={19} />
           </div>
           <div className="mg-summary-list">
             {(admin
               ? [
-                  [
-                    "Sản phẩm đang bán",
-                    String(state.products.filter((p) => p.active).length),
-                  ],
-                  [
-                    "Khách hàng",
-                    String(
-                      state.people.filter((p) => p.role === "CUSTOMER").length,
-                    ),
-                  ],
-                  [
-                    "Đơn đang giao",
-                    String(
-                      state.orders.filter((o) => o.status === "shipping")
-                        .length,
-                    ),
-                  ],
-                  [
-                    "Mã giảm giá đang bật",
-                    String(state.coupons.filter((c) => c.active).length),
-                  ],
+                  ["Sản phẩm đang bán", String(state.products.filter((p) => p.active).length)],
+                  ["Khách hàng", String(state.people.filter((p) => p.role === "CUSTOMER").length)],
+                  ["Đơn đang giao", String(state.orders.filter((o) => o.status === "shipping").length)],
+                  ["Mã giảm giá đang bật", String(state.coupons.filter((c) => c.active).length)],
                 ]
               : [
                   ["Sản phẩm", "Gửi yêu cầu, không tự duyệt"],
@@ -227,10 +200,7 @@ export function DashboardPanel() {
               </div>
             ))}
           </div>
-          <Link
-            className="mg-panel-link"
-            to={base + (admin ? "/reports" : "/approvals")}
-          >
+          <Link className="mg-panel-link" to={base + (admin ? "/reports" : "/approvals")}>
             {admin ? "Xem báo cáo chi tiết" : "Theo dõi yêu cầu của tôi"}
             <ArrowRight size={16} />
           </Link>
