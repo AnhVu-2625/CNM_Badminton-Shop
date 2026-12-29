@@ -1,91 +1,65 @@
+import { isAxiosError } from "axios";
 import { useEffect, useState, type FormEvent } from "react";
-import { Dialog, SearchBox, Thumb } from "../../../shared/admin/AdminKit";
+import { Link } from "react-router-dom";
+import { Dialog, Thumb } from "../../../shared/admin/AdminKit";
 import { problemOf } from "../../../shared/admin/adminLogic";
 import { dateTime } from "../../orders/services/orderLogic";
-import { fetchMovements, findStock, receive, type Movement, type StockItem } from "../services/stockApi";
-import { MOVEMENTS, receiptProblem, sellable, signed, type ReceiptLine } from "../services/stockLogic";
+import { correct, fetchMovements, type Movement, type StockItem } from "../services/stockApi";
+import { countProblem, MOVEMENTS, REASONS, sellable, signed } from "../services/stockLogic";
 import "../inventory.css";
 
 const detail = (item: StockItem) => [item.variant.name, item.variant.sku].filter(Boolean).join(" • ");
-const lineOf = (item: StockItem): ReceiptLine => ({
-  variant_id: item.variant_id, name: item.variant.product.name, detail: detail(item),
-  quantity: String(Math.max(1, item.min_stock * 2 - sellable(item))),
-});
-
-export function ReceiptDialog({ first, onClose, onSaved }: { first: StockItem | null; onClose: () => void; onSaved: (message: string) => void }) {
-  const [lines, setLines] = useState<ReceiptLine[]>(() => (first ? [lineOf(first)] : []));
-  const [search, setSearch] = useState("");
-  const [found, setFound] = useState<StockItem[]>([]);
+/** Staff type what is really on the shelf; the difference goes to the stock history with its reason. */
+export function CorrectionDialog({ item, onClose, onSaved }: { item: StockItem; onClose: () => void; onSaved: (message: string) => void }) {
+  const [recorded, setRecorded] = useState(item.quantity);
+  const [counted, setCounted] = useState(String(item.quantity));
+  const [reason, setReason] = useState("");
   const [note, setNote] = useState("");
   const [problem, setProblem] = useState("");
   const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    const text = search.trim();
-    let current = true;
-    const timer = setTimeout(() => {
-      if (!text) return setFound([]);
-      findStock(text).then((items) => { if (current) setFound(items); }).catch((e) => { if (current) setProblem(problemOf(e)); });
-    }, 300);
-    return () => { current = false; clearTimeout(timer); };
-  }, [search]);
+  const wrong = countProblem(counted, item.reserved_quantity);
+  const change = wrong ? 0 : Number(counted) - recorded;
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    const wrong = receiptProblem(lines);
-    if (wrong || busy) return setProblem(wrong ?? "");
+    if (busy) return;
+    const missing = wrong ?? (!change ? "Số lượng chưa thay đổi." : !reason ? "Chọn lý do sửa số lượng." : null);
+    if (missing) return setProblem(missing);
     setBusy(true);
     setProblem("");
     try {
-      onSaved(await receive(lines.map(({ variant_id, quantity }) => ({ variant_id, quantity: Number(quantity) })), note));
+      onSaved(`${item.variant.product.name}: ${await correct(item.variant_id, change, recorded, [reason, note.trim()].filter(Boolean).join(". "))}`);
     } catch (error) {
+      const latest = isAxiosError(error) && error.response?.status === 409 ? error.response.data.quantity : undefined;
+      if (typeof latest === "number") setRecorded(latest);
       setProblem(problemOf(error));
       setBusy(false);
     }
   };
 
   return (
-    <Dialog title="Tạo phiếu nhập" onClose={onClose}>
+    <Dialog title="Sửa số lượng" onClose={onClose}>
       <form onSubmit={submit} noValidate>
         <div className="ak-form">
-          <SearchBox value={search} onChange={setSearch} placeholder="Tìm tên hoặc mã SKU để thêm…" />
-          {search.trim() && (
-            <ul className="iv-found">
-              {found.map((item) => {
-                const added = lines.some((line) => line.variant_id === item.variant_id);
-                return (
-                  <li key={item.id}>
-                    <button type="button" disabled={added} onClick={() => { setLines((now) => [...now, lineOf(item)]); setSearch(""); }}>
-                      <Thumb product={item.variant.product} /><span><strong>{item.variant.product.name}</strong><small>{detail(item)}</small></span><b>{added ? "Đã thêm" : `Còn ${sellable(item)}`}</b>
-                    </button>
-                  </li>
-                );
-              })}
-              {!found.length && <li><small>Chưa thấy mã nào khớp.</small></li>}
-            </ul>
-          )}
-          <ul className="iv-lines">
-            {lines.map((line) => (
-              <li key={line.variant_id}>
-                <span><strong>{line.name}</strong><small>{line.detail}</small></span>
-                <input inputMode="numeric" aria-label={`Số lượng nhập ${line.name} ${line.detail}`} value={line.quantity} onChange={(e) => setLines((now) => now.map((row) => (row.variant_id === line.variant_id ? { ...row, quantity: e.target.value.replace(/\D/g, "").slice(0, 5) } : row)))} />
-                <button type="button" className="ak-button is-small" aria-label={`Bỏ ${line.name} ${line.detail}`} onClick={() => setLines((now) => now.filter((row) => row.variant_id !== line.variant_id))}>Bỏ</button>
-              </li>
-            ))}
-          </ul>
-          <label>Ghi chú (nếu có)<input maxLength={500} placeholder="Nhà cung cấp, số phiếu giao" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+          <div className="ak-item"><Thumb product={item.variant.product} /><span><strong>{item.variant.product.name}</strong><small> {detail(item)}</small></span></div>
+          <p>Hệ thống đang ghi <strong>{recorded}</strong>{item.reserved_quantity > 0 && `, trong đó giữ cho đơn ${item.reserved_quantity}`}.</p>
+          <label>Số lượng thực tế trong kho<input inputMode="numeric" autoFocus value={counted} onFocus={(e) => e.target.select()} onChange={(e) => setCounted(e.target.value.replace(/\D/g, "").slice(0, 5))} /></label>
+          {change !== 0 && <p role="status">{change > 0 ? "Tăng" : "Giảm"} <strong>{Math.abs(change).toLocaleString("vi-VN")}</strong> so với hệ thống.</p>}
+          <label>Lý do<select value={reason} onChange={(e) => setReason(e.target.value)}><option value="">Chọn lý do</option>{REASONS.map((text) => <option key={text}>{text}</option>)}</select></label>
+          {reason === REASONS[1] && <p className="iv-hint">Sửa ở đây không ghi doanh thu. Để có doanh thu, hãy <Link to="/admin/counter">tạo đơn tại quầy</Link>, kho sẽ tự trừ và bạn không cần sửa số lượng nữa.</p>}
+          <label>Ghi chú (nếu có)<input maxLength={400} value={note} onChange={(e) => setNote(e.target.value)} /></label>
           {problem && <p className="ak-alert" role="alert">{problem}</p>}
         </div>
         <div className="ak-actions">
           <button type="button" className="ak-button" onClick={onClose}>Đóng</button>
-          <button type="submit" className="ak-button is-primary" disabled={busy || !lines.length}>{busy ? "Đang nhập…" : "Nhập kho"}</button>
+          <button type="submit" className="ak-button is-primary" disabled={busy}>{busy ? "Đang lưu…" : "Lưu số lượng"}</button>
         </div>
       </form>
     </Dialog>
   );
 }
 
-export function StockDialog({ item, canReceive, onClose, onReceive }: { item: StockItem; canReceive: boolean; onClose: () => void; onReceive: () => void }) {
+export function StockDialog({ item, canReceive, onClose, onReceive, onCorrect }: { item: StockItem; canReceive: boolean; onClose: () => void; onReceive: () => void; onCorrect: () => void }) {
   const [moves, setMoves] = useState<Movement[] | null>(null);
   const [problem, setProblem] = useState("");
   useEffect(() => { fetchMovements(item.id).then((data) => setMoves(data.movements)).catch((e) => setProblem(problemOf(e))); }, [item.id]);
@@ -106,6 +80,7 @@ export function StockDialog({ item, canReceive, onClose, onReceive }: { item: St
       </div>
       <div className="ak-actions">
         <button type="button" className="ak-button" onClick={onClose}>Đóng</button>
+        {canReceive && <button type="button" className="ak-button" onClick={onCorrect}>Sửa số lượng</button>}
         {canReceive && <button type="button" className="ak-button is-primary" onClick={onReceive}>Nhập thêm</button>}
       </div>
     </Dialog>

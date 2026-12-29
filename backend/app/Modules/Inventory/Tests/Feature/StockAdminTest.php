@@ -39,6 +39,19 @@ class StockAdminTest extends TestCase
             ->assertJsonPath('data.movements.0.actor', User::where('username', 'admin')->value('name'));
     }
 
+    public function test_a_receipt_sent_twice_is_counted_once_and_a_refused_one_can_be_sent_again(): void
+    {
+        $before = $this->row->quantity;
+        $send = fn (int $quantity, string $key) => $this->as('admin')->postJson('/api/v1/admin/inventory/receipts',
+            ['items' => [['variant_id' => $this->row->variant_id, 'quantity' => $quantity], ...($quantity === 7 ? [['variant_id' => 999999, 'quantity' => 1]] : [])]], ['Idempotency-Key' => $key]);
+        $send(7, 'receipt-key-1')->assertUnprocessable();
+        $send(5, 'receipt-key-1')->assertCreated();
+        $send(5, 'receipt-key-1')->assertOk();
+        $this->assertSame($before + 5, $this->row->refresh()->quantity);
+        $send(5, 'receipt-key-2')->assertCreated();
+        $this->assertSame($before + 10, $this->row->refresh()->quantity);
+    }
+
     public function test_an_invalid_receipt_changes_nothing(): void
     {
         $before = $this->row->quantity;
@@ -62,6 +75,42 @@ class StockAdminTest extends TestCase
         $role->permissions()->detach($permission->id);
         $this->as('staff')->postJson('/api/v1/admin/inventory/receipts', $body)->assertForbidden();
         $this->as('staff')->getJson('/api/v1/admin/inventory')->assertOk()->assertJsonPath('can_receive', false);
+    }
+
+    public function test_a_correction_sets_the_real_quantity_and_says_who_and_why(): void
+    {
+        $this->row->update(['quantity' => 20, 'reserved_quantity' => 3]);
+        $this->correct('staff', -4, 20)->assertCreated();
+        $this->assertSame(16, $this->row->refresh()->quantity);
+        $this->as('admin')->getJson('/api/v1/admin/inventory/'.$this->row->id)->assertOk()
+            ->assertJsonPath('data.movements.0.type', 'adjust')->assertJsonPath('data.movements.0.quantity', -4)
+            ->assertJsonPath('data.movements.0.note', 'Đếm lại kho')
+            ->assertJsonPath('data.movements.0.actor', User::where('username', 'staff')->value('name'));
+        $this->correct('admin', 5, 16)->assertCreated();
+        $this->assertSame(21, $this->row->refresh()->quantity);
+    }
+
+    public function test_a_wrong_correction_changes_nothing(): void
+    {
+        $this->row->update(['quantity' => 20, 'reserved_quantity' => 3]);
+        $this->correct('staff', -2, 22)->assertConflict()->assertJsonPath('code', 'STOCK_CHANGED')->assertJsonPath('quantity', 20);
+        $this->correct('staff', -18, 20)->assertUnprocessable(); // 3 are kept for orders
+        $this->correct('staff', 0, 20)->assertUnprocessable();
+        $this->correct('staff', -1, 20, '')->assertUnprocessable();
+        $this->row->update(['reserved_quantity' => 0]);
+        $this->correct('staff', -21, 20)->assertUnprocessable();
+        $this->correct('customer', -1, 20)->assertForbidden();
+        Role::where('name', 'EMPLOYEE')->firstOrFail()->permissions()->detach(Permission::where('name', 'manage_inventory')->value('id'));
+        $this->correct('staff', -1, 20)->assertForbidden();
+        $this->assertSame(20, $this->row->refresh()->quantity);
+        $this->assertSame(0, StockTransaction::where('type', 'adjust')->where('inventory_id', $this->row->id)->count());
+    }
+
+    private function correct(string $username, int $change, int $expected, string $note = 'Đếm lại kho')
+    {
+        return $this->as($username)->postJson('/api/v1/admin/inventory/transactions', [
+            'variant_id' => $this->row->variant_id, 'type' => 'adjust', 'quantity' => $change, 'expected_quantity' => $expected, 'note' => $note,
+        ]);
     }
 
     public function test_states_count_what_can_still_be_sold(): void

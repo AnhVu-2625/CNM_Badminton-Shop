@@ -37,6 +37,25 @@ class CatalogLookupTest extends TestCase
             ->assertOk()->assertJsonPath('total', 1)->assertJsonPath('data.0.id', $product->id);
     }
 
+    public function test_sold_out_products_come_last_in_every_order(): void
+    {
+        [$category, , $first] = $this->fixture();
+        $stock = function (Product $product, int $quantity, int $reserved = 0, bool $active = true): void {
+            $product->variants()->create(['sku' => uniqid('V'), 'name' => 'x', 'price' => 1, 'is_active' => $active])
+                ->inventory()->create(['quantity' => $quantity, 'reserved_quantity' => $reserved]);
+        };
+        $soldOut = Product::create(['name' => 'A sold out', 'slug' => 'sold-out', 'sku' => 'SO', 'category_id' => $category->id, 'base_price' => 1, 'status' => 'active']);
+        $stock($first, 0);
+        $stock($first, 4);
+        $stock($soldOut, 0);
+        $stock($soldOut, 3, reserved: 3);
+        $stock($soldOut, 9, active: false);
+        foreach (['newest', 'price_asc', 'price_desc', 'name'] as $sort) {
+            $this->getJson("/api/v1/products?category=vot-cau-long&sort=$sort")->assertOk()
+                ->assertJsonPath('data.0.id', $first->id)->assertJsonPath('data.1.id', $soldOut->id);
+        }
+    }
+
     public function test_numeric_ids_remain_supported_for_filters_and_details(): void
     {
         [$category, $brand, $product] = $this->fixture();

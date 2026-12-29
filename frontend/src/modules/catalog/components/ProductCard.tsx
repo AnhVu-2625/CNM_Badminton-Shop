@@ -3,13 +3,15 @@ import { Link } from "react-router-dom";
 import "../../../shared/styles/storefront.css";
 import { money } from "../../../shared/ui/format";
 import type { Product } from "../../../types/index";
+import { isSoldOut } from "../services/stock";
 import { ProductIllustration } from "./ProductIllustration";
 export function ModernProductCard({ p }: { p: Product }) {
+  const soldOut = isSoldOut(p);
   return (
-    <article className="modern-product">
+    <article className={soldOut ? "modern-product is-sold-out" : "modern-product"}>
       <Link to={"/products/" + p.slug} className="modern-product-visual">
         <span className="modern-product-tag">
-          {p.is_featured ? "NỔI BẬT" : "SHOP & PLAY"}
+          {soldOut ? "HẾT HÀNG" : p.is_featured ? "NỔI BẬT" : "SHOP & PLAY"}
         </span>
         <ProductIllustration product={p} />
         <span className="product-arrow">
@@ -28,9 +30,7 @@ export function ModernProductCard({ p }: { p: Product }) {
           <strong>{money(p.base_price)}</strong>
           <span>
             <span />{" "}
-            {p.variants.some((v) => (v.inventory?.quantity || 0) > 0)
-              ? "Còn hàng"
-              : "Xem chi tiết"}
+            {soldOut ? "Hết hàng" : "Còn hàng"}
           </span>
         </div>
       </div>

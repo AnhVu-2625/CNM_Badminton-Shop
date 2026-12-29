@@ -1,10 +1,20 @@
-.iv-found, .iv-lines, .iv-moves { display: grid; }
+.iv-found, .iv-moves { display: grid; }
 .iv-found { max-height: 260px; overflow-y: auto; border: 1px solid #d7e1e2; border-radius: 9px; }
 .iv-found li > small { display: block; padding: 12px; }
 .iv-found button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; border: 0; background: none; color: inherit; font-size: 13px; text-align: left; }
 .iv-found button:not(:disabled):hover { background: #f3f7f7; }
 .iv-found b { margin-left: auto; font-size: 12px; white-space: nowrap; }
-.iv-found small, .iv-lines small, .iv-moves small { display: block; }
-.iv-lines li, .iv-moves li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e5ecec; }
-.iv-lines li > span { flex: 1; min-width: 0; }
-.ak-form .iv-lines input { width: 84px; text-align: right; }
+.iv-found small, .iv-moves small { display: block; }
+.iv-moves li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid #e5ecec; }
+.iv-actions { display: inline-flex; gap: 6px; }
+.ak-form p.iv-hint { padding: 10px 12px; border-radius: 9px; background: #fff4df; color: #6f3806; }
+.iv-hint a { text-decoration: underline; }
+.iv-group { display: grid; gap: 10px; padding: 12px; border: 1px solid #d7e1e2; border-radius: 10px; }
+.iv-group header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.iv-group ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 8px; }
+.iv-group li { padding: 8px 10px; border: 1px solid #d7e1e2; border-radius: 9px; }
+.iv-group li.is-filled { border-color: #0b6e76; background: #eef7f7; }
+.ak-form .iv-group li label { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.iv-group li small { display: block; font-weight: 400; }
+.ak-form .iv-group li input { width: 68px; text-align: right; }
+.iv-group > small a { text-decoration: underline; }

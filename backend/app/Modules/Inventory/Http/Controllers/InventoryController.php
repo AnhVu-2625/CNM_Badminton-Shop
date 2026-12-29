@@ -6,10 +6,13 @@ use App\Http\Controllers\Controller;
 use App\Modules\Authentication\Models\User;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Inventory\Models\StockTransaction;
+use App\Modules\Inventory\Services\StockCorrection;
 use App\Modules\Inventory\Services\StockReceipt;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Throwable;
 
 class InventoryController extends Controller
 {
@@ -72,9 +75,40 @@ class InventoryController extends Controller
             'items.*.quantity.*' => 'Số lượng nhập phải từ 1 đến 10.000.',
             'items.*.variant_id.distinct' => 'Mỗi mã chỉ nhập một dòng.',
         ]);
-        $total = $receipt->record($request->user(), $data['items'], $data['note'] ?? null);
+        // Sent again after a lost answer: the goods arrived once, so they are counted once.
+        $key = $request->header('Idempotency-Key');
+        $seen = $key ? 'stock-receipt:'.$request->user()->id.':'.hash('sha256', $key) : null;
+        if ($seen && ! Cache::add($seen, true, now()->addDay())) {
+            return response()->json(['message' => 'Phiếu này đã được ghi nhận trước đó, kho không cộng thêm lần nữa.']);
+        }
+        try {
+            $total = $receipt->record($request->user(), $data['items'], $data['note'] ?? null);
+        } catch (Throwable $e) {
+            $seen && Cache::forget($seen);
+            throw $e;
+        }
 
         return response()->json(['message' => 'Đã nhập '.$total.' sản phẩm vào kho.'], 201);
+    }
+
+    /** The shelf holds more or less than the system says: counted again, broken, or sold without an order. */
+    public function correct(Request $request, StockCorrection $correction): JsonResponse
+    {
+        abort_unless(StockReceipt::allows($request->user()), 403, 'Bạn chưa được cấp quyền sửa số lượng tồn kho.');
+        $data = $request->validate([
+            'variant_id' => 'required|integer',
+            'type' => 'required|in:adjust',
+            'quantity' => 'required|integer|not_in:0|between:-100000,100000',
+            'expected_quantity' => 'nullable|integer',
+            'note' => 'required|string|max:500',
+        ], [
+            'quantity.*' => 'Số lượng thay đổi không hợp lệ.',
+            'note.required' => 'Chọn lý do sửa số lượng.',
+        ]);
+        $expected = isset($data['expected_quantity']) ? (int) $data['expected_quantity'] : null;
+        $row = $correction->record($request->user(), (int) $data['variant_id'], (int) $data['quantity'], $expected, $data['note']);
+
+        return response()->json(['message' => "Đã sửa số lượng trong kho thành {$row->quantity}."], 201);
     }
 
     private function tracked(): Builder

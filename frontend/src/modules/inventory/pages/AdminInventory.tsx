@@ -8,7 +8,8 @@ import listIcon from "../../../shared/admin/icons/list-grey.svg";
 import plusIcon from "../../../shared/admin/icons/plus.svg";
 import { saveCsv, useAdminList } from "../../../shared/admin/useAdminList";
 import { useLookups } from "../../../shared/admin/useLookups";
-import { ReceiptDialog, StockDialog } from "../components/StockDialogs";
+import { ReceiptDialog } from "../components/ReceiptDialog";
+import { CorrectionDialog, StockDialog } from "../components/StockDialogs";
 import type { StockItem, StockPage } from "../services/stockApi";
 import { sellable, stockState } from "../services/stockLogic";
 
@@ -18,6 +19,7 @@ export function AdminInventory() {
   const { categories } = useLookups();
   const [receiving, setReceiving] = useState<StockItem | "new" | null>(null);
   const [viewing, setViewing] = useState<StockItem | null>(null);
+  const [correcting, setCorrecting] = useState<StockItem | null>(null);
   const [notice, setNotice] = useState("");
   const counts = result?.counts ?? {};
   const canReceive = !!result?.can_receive;
@@ -45,7 +47,7 @@ export function AdminInventory() {
       <section className="ak-card" aria-label="Danh sách tồn kho">
         <div className="ak-title">
           <h2>Tồn kho sản phẩm</h2>
-          <p>Theo dõi số lượng còn bán được và bổ sung hàng dưới ngưỡng an toàn.</p>
+          <p>Nhập thêm hàng, hoặc sửa số lượng khi kho thực tế khác hệ thống.</p>
           <Pills label="Lọc theo mức tồn" value={params.get("state") || (params.get("low") ? "low" : "")} onChange={(state) => filter({ state, low: "" })} items={[
             { id: "", label: "Tất cả", count: counts.all },
             { id: "low", label: "Dưới ngưỡng", count: counts.low },
@@ -61,7 +63,7 @@ export function AdminInventory() {
         <ListState list={list} unit="SKU" empty="Chưa có mã nào trong kho.">
           <div className="ak-scroll" tabIndex={0} role="region" aria-label="Bảng tồn kho, cuộn ngang được">
             <table className="ak-table">
-              <thead><tr><th>Sản phẩm / Mã SKU</th><th>Khả dụng</th><th>Ngưỡng an toàn</th><th>Đang giữ cho đơn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
+              <thead><tr><th>Sản phẩm / Mã SKU</th><th>Trong kho</th><th>Khả dụng</th><th>Ngưỡng an toàn</th><th>Đang giữ cho đơn</th><th>Trạng thái</th><th>Thao tác</th></tr></thead>
               <tbody>
                 {result?.data.map((item) => {
                   const state = stockState(item);
@@ -69,13 +71,17 @@ export function AdminInventory() {
                   return (
                     <tr key={item.id} className={state.low ? "is-new" : undefined}>
                       <td><span className="ak-item"><Thumb product={product} /><span><strong>{product.name}</strong><small>{[item.variant.name, item.variant.sku].filter(Boolean).join(" • ")}</small></span></span></td>
+                      <td>{item.quantity}</td>
                       <td className={state.low ? "is-low" : undefined}><strong>{sellable(item)}</strong></td>
                       <td>{item.min_stock}</td>
                       <td>{item.reserved_quantity}</td>
                       <td><Tag tone={state.tone}>{state.label}</Tag></td>
-                      <td>{state.low && canReceive
+                      <td><span className="iv-actions">
+                        {canReceive && <button type="button" className="ak-button is-small" aria-label={`Sửa số lượng ${product.name} ${item.variant.name ?? ""}`} onClick={() => setCorrecting(item)}>Sửa số lượng</button>}
+                        {state.low && canReceive
                         ? <button type="button" className="ak-button is-primary is-small" aria-label={`Nhập thêm ${product.name} ${item.variant.name ?? ""}`} onClick={() => setReceiving(item)}>Nhập thêm</button>
-                        : <button type="button" className="ak-button is-small" aria-label={`Chi tiết ${product.name} ${item.variant.name ?? ""}`} onClick={() => setViewing(item)}>Chi tiết</button>}</td>
+                        : <button type="button" className="ak-button is-small" aria-label={`Chi tiết ${product.name} ${item.variant.name ?? ""}`} onClick={() => setViewing(item)}>Chi tiết</button>}
+                      </span></td>
                     </tr>
                   );
                 })}
@@ -84,7 +90,8 @@ export function AdminInventory() {
           </div>
         </ListState>
       </section>
-      {viewing && <StockDialog item={viewing} canReceive={canReceive} onClose={() => setViewing(null)} onReceive={() => { setReceiving(viewing); setViewing(null); }} />}
+      {viewing && <StockDialog item={viewing} canReceive={canReceive} onClose={() => setViewing(null)} onReceive={() => { setReceiving(viewing); setViewing(null); }} onCorrect={() => { setCorrecting(viewing); setViewing(null); }} />}
+      {correcting && <CorrectionDialog item={correcting} onClose={() => setCorrecting(null)} onSaved={(message) => { setCorrecting(null); setNotice(message); void list.load(); }} />}
       {receiving && <ReceiptDialog first={receiving === "new" ? null : receiving} onClose={() => setReceiving(null)} onSaved={(message) => { setReceiving(null); setNotice(message); void list.load(); }} />}
     </AdminPage>
   );

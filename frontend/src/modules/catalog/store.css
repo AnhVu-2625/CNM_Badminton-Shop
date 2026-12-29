@@ -1711,3 +1711,37 @@
     font-size: 13px;
   }
 }
+
+/* Sold out: still readable, clearly not for sale */
+.modern-product.is-sold-out .modern-product-visual > :not(.modern-product-tag),
+.modern-product.is-sold-out .modern-product-info {
+  opacity: 0.5;
+}
+.modern-product.is-sold-out .modern-product-visual {
+  filter: grayscale(1);
+}
+.modern-product.is-sold-out .modern-product-tag {
+  background: #52606d;
+  color: #fff;
+}
+.modern-product.is-sold-out .modern-product-price > span > span {
+  background: #829ab1;
+}
+.detail-variant:disabled {
+  border-style: dashed;
+  background: #f0f4f8 !important;
+  color: #627d98;
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+.detail-layout :is(.btn-primary, .btn-outline):disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.detail-sold-out {
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #f0f4f8;
+  color: #334e68;
+}

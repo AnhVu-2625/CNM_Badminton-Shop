@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
+use App\Modules\Catalog\Models\ProductVariant;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
@@ -42,6 +43,7 @@ class CatalogController extends Controller
         if ($max = $request->query('max_price')) {
             $q->where('base_price', '<=', $max);
         }
+        $this->soldOutLast($q);
         $sort = $request->query('sort', 'newest');
         match ($sort) {
             'price_asc' => $q->orderBy('base_price', 'asc'),
@@ -61,6 +63,17 @@ class CatalogController extends Controller
         $p = $this->whereSlugOrId($query, $slug)->firstOrFail();
 
         return response()->json(['data' => $p]);
+    }
+
+    /** Products nobody can buy right now sink below the others, whatever the sorting. */
+    private function soldOutLast(Builder $products): void
+    {
+        $sellable = ProductVariant::query()->selectRaw('1')
+            ->join('inventories', 'inventories.variant_id', '=', 'product_variants.id')
+            ->whereColumn('product_variants.product_id', 'products.id')
+            ->where('product_variants.is_active', true)
+            ->whereRaw('inventories.quantity > inventories.reserved_quantity');
+        $products->orderByRaw("case when exists ({$sellable->toSql()}) then 0 else 1 end", $sellable->getBindings());
     }
 
     private function whereSlugOrId(Builder $query, string $value): Builder

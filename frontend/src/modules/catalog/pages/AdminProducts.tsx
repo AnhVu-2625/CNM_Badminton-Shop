@@ -79,7 +79,7 @@ export function AdminProducts() {
                       <td><span className="ak-item"><Thumb product={product} /><span><strong>{product.name}</strong><small>{product.sku}</small></span></span></td>
                       <td>{product.category?.name}</td>
                       <td><strong>{money(Number(product.base_price))}</strong></td>
-                      <td className={stock.low ? "is-low" : undefined}>{stock.sellable}{stock.low > 0 && <small>{stock.low} phân loại sắp hết</small>}</td>
+                      <td className={stock.low ? "is-low" : undefined}>{stock.sellable} <Link className="ak-button is-small" to={`/admin/inventory?q=${encodeURIComponent(product.name)}`} aria-label={`Tồn kho ${product.name}: ${stock.sellable}, xem và sửa`}>Sửa</Link>{stock.low > 0 && <small>{stock.low} phân loại sắp hết</small>}</td>
                       <td>
                         <Tag tone={TONES[product.status] ?? "grey"}>{PRODUCT_STATUS[product.status] ?? product.status}</Tag>
                         {product.has_pending_request && <small><Link to={`/admin/approvals?q=${encodeURIComponent(product.sku)}`}>Có yêu cầu chờ duyệt</Link></small>}

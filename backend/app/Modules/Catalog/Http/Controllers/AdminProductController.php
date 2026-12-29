@@ -6,16 +6,20 @@ use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
-use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Catalog\Services\VariantSync;
 use App\Modules\ProductApprovals\Models\ProductApprovalHistory;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 class AdminProductController extends Controller
 {
+    public function __construct(private VariantSync $variants) {}
+
     public function index(Request $request)
     {
         $pending = fn ($query) => $query->where('status', 'pending');
@@ -69,7 +73,7 @@ class AdminProductController extends Controller
         if ($user->hasRole('ADMIN')) {
             $product = DB::transaction(function () use ($data, $user) {
                 $product = Product::create($this->productFields($data) + ['created_by' => $user->id, 'approved_by' => $user->id, 'published_at' => now(), 'status' => $data['status'] ?? 'active']);
-                $this->syncVariants($product, $data['variants'] ?? []);
+                $this->variants->apply($product, $data['variants'] ?? [], $user->id);
 
                 return $product->load(['variants.inventory', 'category', 'brand']);
             });
@@ -89,10 +93,12 @@ class AdminProductController extends Controller
         $this->requireFreeCodes($data, $product->id);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
-            $product = DB::transaction(function () use ($product, $data) {
+            $product = DB::transaction(function () use ($product, $data, $user) {
+                $product = Product::whereKey($product->id)->lockForUpdate()->firstOrFail();
+                $this->requireUnchanged($product, $data['seen_updated_at'] ?? null);
                 $product->update($this->productFields($data) + ['status' => $data['status'] ?? $product->status]);
                 if (isset($data['variants'])) {
-                    $this->syncVariants($product, $data['variants']);
+                    $this->variants->apply($product, $data['variants'], $user->id);
                 }
 
                 return $product->load(['variants.inventory', 'category', 'brand']);
@@ -100,6 +106,8 @@ class AdminProductController extends Controller
 
             return response()->json(['data' => $product, 'message' => 'Cập nhật sản phẩm thành công.']);
         }
+        $this->requireUnchanged($product, $data['seen_updated_at'] ?? null);
+        unset($data['seen_updated_at']);
         $old = $product->toArray();
         $old['variants'] = $product->variants->toArray();
         $req = $this->makeRequest($product->id, 'update', $data, $request->user()->id, $old);
@@ -141,6 +149,7 @@ class AdminProductController extends Controller
             'is_featured' => 'boolean',
             'thumbnail' => 'nullable|string',
             'specs' => 'nullable|array',
+            'seen_updated_at' => 'nullable|date',
             'variants' => 'nullable|array',
             'variants.*.id' => 'nullable|integer',
             'variants.*.sku' => 'required_with:variants|string|max:100',
@@ -154,6 +163,17 @@ class AdminProductController extends Controller
             'variants.*.quantity' => 'nullable|integer|min:0',
             'variants.*.is_active' => 'boolean',
         ]);
+    }
+
+    /** Two people editing at once: the second one must look at the first one's changes instead of undoing them. */
+    private function requireUnchanged(Product $product, ?string $seen): void
+    {
+        if ($seen !== null && ! $product->updated_at->isSameSecond(Carbon::parse($seen))) {
+            throw new HttpResponseException(response()->json([
+                'code' => 'PRODUCT_CHANGED',
+                'message' => 'Sản phẩm vừa được người khác sửa. Hãy đóng, tải lại trang rồi sửa lại để không ghi đè thay đổi của họ.',
+            ], 409));
+        }
     }
 
     /** SKUs are unique in the database, deleted products included. */
@@ -177,32 +197,6 @@ class AdminProductController extends Controller
         $fields['slug'] = $data['slug'] ?? Str::slug($data['name']).'-'.Str::lower(Str::random(5));
 
         return $fields;
-    }
-
-    private function syncVariants(Product $product, array $variants): void
-    {
-        $keep = [];
-        foreach ($variants as $v) {
-            $payload = [
-                'sku' => $v['sku'], 'name' => $v['name'] ?? null, 'price' => $v['price'],
-                'compare_at_price' => $v['compare_at_price'] ?? null, 'color' => $v['color'] ?? null, 'size' => $v['size'] ?? null,
-                'weight_grams' => $v['weight_grams'] ?? null, 'grip_size' => $v['grip_size'] ?? null, 'is_active' => $v['is_active'] ?? true,
-            ];
-            $variant = ! empty($v['id']) ? ProductVariant::where('product_id', $product->id)->find($v['id']) : null;
-            if ($variant) {
-                $variant->update($payload);
-            } else {
-                $variant = $product->variants()->create($payload);
-            }
-            $keep[] = $variant->id;
-            $inv = Inventory::firstOrCreate(['variant_id' => $variant->id], ['quantity' => 0, 'min_stock' => 5]);
-            if (array_key_exists('quantity', $v)) {
-                $inv->update(['quantity' => (int) $v['quantity']]);
-            }
-        }
-        if (! empty($keep)) {
-            $product->variants()->whereNotIn('id', $keep)->delete();
-        }
     }
 
     private function makeRequest(?int $productId, string $type, array $proposed, int $userId, ?array $old = null)

@@ -6,7 +6,7 @@ Mọi route `admin/*` cần đăng nhập với vai trò Admin hoặc Nhân viê
 | --- | --- | --- |
 | GET | `/admin/products` | Lọc `q` (tên, SKU), `category` (slug), `status` (`active`, `inactive` là mọi trạng thái không bán, `pending` là có yêu cầu chờ duyệt, hoặc một trạng thái cụ thể), `sort` (`updated`, `name`, `price_asc`, `price_desc`), `page`, `per_page` tối đa 50. Kèm `counts` theo ô tìm và danh mục, `summary` của toàn shop, `has_pending_request` ở từng sản phẩm |
 | POST | `/admin/products` | Admin tạo ngay (201). Nhân viên gửi yêu cầu duyệt (202) |
-| PUT | `/admin/products/{id}` | Gửi `slug` để giữ đường dẫn. Phải gửi đủ `variants` kèm `id` và mọi thuộc tính: phân loại không có trong danh sách bị xóa, thuộc tính không gửi bị đặt trống |
+| PUT | `/admin/products/{id}` | Gửi `slug` để giữ đường dẫn. Phải gửi đủ `variants` kèm `id` và mọi thuộc tính: phân loại không có trong danh sách bị xóa, thuộc tính không gửi bị đặt trống. `quantity` chỉ dùng cho phân loại mới, tồn của phân loại cũ đổi qua M07. Gửi `seen_updated_at` để nhận 409 `PRODUCT_CHANGED` khi người khác vừa sửa |
 | DELETE | `/admin/products/{id}` | Xóa mềm. Nhân viên gửi yêu cầu duyệt |
 
 SKU sản phẩm hoặc phân loại đã được dùng (kể cả ở sản phẩm đã xóa) trả về 422 có thông báo.
@@ -29,3 +29,4 @@ docker compose --profile tools run --rm php php artisan db:seed --force --class=
 ```
 
 `db:seed` đầy đủ cũng nạp dữ liệu này. Khi chạy test thì bỏ qua, vì test dựa vào bộ dữ liệu mẫu nhỏ.
+- Hết hàng: `GET /products` luôn xếp sản phẩm hết hàng (mọi phân loại đang bán có `quantity <= reserved_quantity`) xuống cuối, với mọi kiểu `sort`. Cửa hàng làm mờ các sản phẩm này; trang chi tiết khóa phân loại đã hết và khóa nút mua khi hết toàn bộ.

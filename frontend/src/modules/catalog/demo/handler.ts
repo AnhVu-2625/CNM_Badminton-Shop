@@ -1,3 +1,4 @@
+import { isSoldOut } from "../services/stock";
 import type { DemoHandler } from "../../../shared/api/demoTypes";
 import { brands, catalog, categories } from "../../catalog/demo/catalog";
 
@@ -27,6 +28,7 @@ export const handler: DemoHandler = async ({
       products.sort((a, b) => a.base_price - b.base_price);
     if (params.get("sort") === "price_desc")
       products.sort((a, b) => b.base_price - a.base_price);
+    products.sort((a, b) => Number(isSoldOut(a)) - Number(isSoldOut(b)));
     const total = products.length,
       perPage = Math.max(1, Math.min(50, Number(params.get("per_page") || 12))),
       page = Math.max(1, Number(params.get("page") || 1));

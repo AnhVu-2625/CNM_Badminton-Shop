@@ -15,9 +15,17 @@ export const MOVEMENTS: Record<string, string> = {
 };
 export const signed = (quantity: number) => `${quantity > 0 ? "+" : quantity < 0 ? "−" : ""}${Math.abs(quantity).toLocaleString("vi-VN")}`;
 
-export type ReceiptLine = { variant_id: number; name: string; detail: string; quantity: string };
+export const REASONS = ["Đếm lại kho", "Đã bán trực tiếp, chưa lập đơn", "Hàng hỏng hoặc mất", "Trả nhà cung cấp", "Nhập nhầm số lượng"];
+/** Why a counted quantity cannot be saved, or null. */
+export function countProblem(counted: string, reserved: number): string | null {
+  if (!/^\d{1,5}$/.test(counted)) return "Nhập số lượng thực tế, từ 0 đến 99.999.";
+  return Number(counted) < reserved ? `Đang giữ ${reserved} sản phẩm cho đơn hàng, không thể sửa xuống thấp hơn.` : null;
+}
+
+export type ReceiptLine = { variant_id: number; name: string; quantity: string };
 export function receiptProblem(lines: ReceiptLine[]): string | null {
-  if (!lines.length) return "Chọn ít nhất một sản phẩm để nhập.";
+  if (!lines.length) return "Nhập số lượng cho ít nhất một size hoặc phân loại.";
+  if (lines.length > 50) return "Mỗi phiếu nhập tối đa 50 phân loại.";
   const wrong = lines.find((line) => !(Number(line.quantity) >= 1 && Number(line.quantity) <= 10000));
   return wrong ? `Số lượng nhập của ${wrong.name} phải từ 1 đến 10.000.` : null;
 }

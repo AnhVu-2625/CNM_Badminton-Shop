@@ -54,6 +54,28 @@ class AdminCatalogTest extends TestCase
         $this->putJson("/api/v1/admin/products/$id", $body)->assertUnprocessable();
     }
 
+    public function test_editing_a_product_keeps_sales_and_other_peoples_changes(): void
+    {
+        $product = Product::where('slug', 'yonex-astrox-100zz')->with('variants.inventory')->firstOrFail();
+        $variants = $product->variants->map(fn ($v) => [...$v->only(['id', 'sku', 'name', 'price']), 'quantity' => 999])->all();
+        $stock = fn () => $product->variants()->with('inventory')->orderBy('id')->get()->pluck('inventory.quantity')->all();
+        $before = $stock();
+        $body = ['category_id' => $product->category_id, 'name' => $product->name, 'slug' => $product->slug, 'sku' => $product->sku, 'base_price' => 1000,
+            'variants' => $variants, 'seen_updated_at' => $product->updated_at->toJSON()];
+        $this->travel(5)->seconds();
+        $this->putJson("/api/v1/admin/products/{$product->id}", $body)->assertOk();
+        $this->assertSame($before, $stock()); // an old form never overwrites stock
+
+        $this->putJson("/api/v1/admin/products/{$product->id}", ['base_price' => 2000] + $body)->assertStatus(409)->assertJsonPath('code', 'PRODUCT_CHANGED');
+        $this->assertSame(1000, (int) $product->refresh()->base_price);
+
+        $body['variants'][] = ['sku' => 'MOI-1', 'name' => 'Mới', 'price' => 1000, 'quantity' => 4];
+        $this->putJson("/api/v1/admin/products/{$product->id}", ['seen_updated_at' => $product->updated_at->toJSON()] + $body)->assertOk();
+        $new = $product->variants()->where('sku', 'MOI-1')->firstOrFail();
+        $this->assertSame(4, $new->inventory->quantity);
+        $this->assertDatabaseHas('stock_transactions', ['variant_id' => $new->id, 'type' => 'import', 'quantity' => 4]);
+    }
+
     public function test_product_list_filters_sorts_and_counts(): void
     {
         $product = Product::where('slug', 'yonex-astrox-100zz')->firstOrFail();

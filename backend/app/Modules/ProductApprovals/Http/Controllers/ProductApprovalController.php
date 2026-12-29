@@ -5,15 +5,18 @@ namespace App\Modules\ProductApprovals\Http\Controllers;
 use App\Http\Controllers\Controller;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Catalog\Models\ProductVariant;
-use App\Modules\Inventory\Models\Inventory;
+use App\Modules\Catalog\Services\VariantSync;
 use App\Modules\ProductApprovals\Models\ProductApprovalHistory;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class ProductApprovalController extends Controller
 {
+    public function __construct(private VariantSync $variants) {}
+
     public function index(Request $request)
     {
         $user = $request->user();
@@ -81,12 +84,10 @@ class ProductApprovalController extends Controller
     public function approve(Request $request, $id)
     {
         $this->ensureAdmin($request);
-        $req = ProductApprovalRequest::with('product')->findOrFail($id);
-        if ($req->status !== 'pending') {
-            return response()->json(['message' => 'Yêu cầu không ở trạng thái chờ duyệt.'], 422);
-        }
-        DB::transaction(function () use ($req, $request) {
+        $req = DB::transaction(function () use ($id, $request) {
+            $req = $this->lockPending($id);
             $data = $req->proposed_data ?? [];
+            $this->requireUsable($req, $data);
             if ($req->type === 'create') {
                 $product = Product::create([
                     'category_id' => $data['category_id'], 'brand_id' => $data['brand_id'] ?? null, 'name' => $data['name'],
@@ -96,7 +97,7 @@ class ProductApprovalController extends Controller
                     'thumbnail' => $data['thumbnail'] ?? null, 'specs' => $data['specs'] ?? null, 'created_by' => $req->submitted_by,
                     'approved_by' => $request->user()->id, 'published_at' => now(),
                 ]);
-                $this->syncVariants($product, $data['variants'] ?? []);
+                $this->variants->apply($product, $data['variants'] ?? [], $request->user()->id);
                 $req->product_id = $product->id;
             } elseif ($req->type === 'update') {
                 $product = Product::findOrFail($req->product_id);
@@ -107,7 +108,7 @@ class ProductApprovalController extends Controller
                 $fields['approved_by'] = $request->user()->id;
                 $product->update($fields);
                 if (isset($data['variants'])) {
-                    $this->syncVariants($product, $data['variants']);
+                    $this->variants->apply($product, $data['variants'], $request->user()->id);
                 }
             } elseif ($req->type === 'delete') {
                 $product = Product::findOrFail($req->product_id);
@@ -116,6 +117,8 @@ class ProductApprovalController extends Controller
             }
             $req->update(['status' => 'approved', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
             ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'approved', 'actor_id' => $request->user()->id, 'note' => $request->input('note')]);
+
+            return $req;
         });
 
         return response()->json(['message' => 'Đã phê duyệt yêu cầu.', 'data' => $req->fresh(['product', 'submitter', 'reviewer'])]);
@@ -125,12 +128,13 @@ class ProductApprovalController extends Controller
     {
         $this->ensureAdmin($request);
         $data = $request->validate(['reason' => 'required|string|max:1000']);
-        $req = ProductApprovalRequest::findOrFail($id);
-        if ($req->status !== 'pending') {
-            return response()->json(['message' => 'Yêu cầu không ở trạng thái chờ duyệt.'], 422);
-        }
-        $req->update(['status' => 'rejected', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'reason' => $data['reason']]);
-        ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'rejected', 'actor_id' => $request->user()->id, 'note' => $data['reason']]);
+        $req = DB::transaction(function () use ($id, $request, $data) {
+            $req = $this->lockPending($id);
+            $req->update(['status' => 'rejected', 'reviewed_by' => $request->user()->id, 'reviewed_at' => now(), 'reason' => $data['reason']]);
+            ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'rejected', 'actor_id' => $request->user()->id, 'note' => $data['reason']]);
+
+            return $req;
+        });
 
         return response()->json(['message' => 'Đã từ chối yêu cầu.', 'data' => $req->fresh()]);
     }
@@ -142,13 +146,41 @@ class ProductApprovalController extends Controller
         if (! $user->hasRole('ADMIN') && $req->submitted_by !== $user->id) {
             return response()->json(['message' => 'Forbidden'], 403);
         }
-        if ($req->status !== 'pending') {
-            return response()->json(['message' => 'Chỉ có thể hủy yêu cầu đang chờ.'], 422);
-        }
-        $req->update(['status' => 'cancelled']);
-        ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'cancelled', 'actor_id' => $user->id]);
+        DB::transaction(function () use ($id, $user) {
+            $req = $this->lockPending($id);
+            $req->update(['status' => 'cancelled']);
+            ProductApprovalHistory::create(['request_id' => $req->id, 'action' => 'cancelled', 'actor_id' => $user->id]);
+        });
 
         return response()->json(['message' => 'Đã hủy yêu cầu.']);
+    }
+
+    /** Read under a lock, so two admins (or an admin and the sender) cannot both answer the same request. */
+    private function lockPending($id): ProductApprovalRequest
+    {
+        $req = ProductApprovalRequest::whereKey($id)->lockForUpdate()->firstOrFail();
+        abort_if($req->status !== 'pending', 422, 'Yêu cầu này đã được xử lý hoặc đã rút. Tải lại trang để xem kết quả.');
+
+        return $req;
+    }
+
+    /** The shop may have changed since the request was sent. */
+    private function requireUsable(ProductApprovalRequest $req, array $data): void
+    {
+        if ($req->type === 'create') {
+            abort_if(blank($data['name'] ?? null) || blank($data['sku'] ?? null) || blank($data['category_id'] ?? null), 422, 'Yêu cầu thiếu tên, SKU hoặc danh mục. Hãy từ chối để nhân viên gửi lại.');
+        } else {
+            $product = Product::whereKey($req->product_id)->lockForUpdate()->first();
+            abort_if(! $product, 422, 'Sản phẩm đã bị xóa. Hãy từ chối yêu cầu này.');
+            $seen = $req->old_data['updated_at'] ?? null;
+            abort_if($req->type === 'update' && $seen && ! $product->updated_at->isSameSecond(Carbon::parse($seen)), 409,
+                'Sản phẩm đã được sửa sau khi gửi yêu cầu, duyệt sẽ ghi đè thay đổi đó. Hãy từ chối để nhân viên gửi lại.');
+        }
+        $skuTaken = isset($data['sku']) && Product::withTrashed()->where('sku', $data['sku'])->when($req->product_id, fn ($q, $id) => $q->whereKeyNot($id))->exists();
+        foreach ($data['variants'] ?? [] as $variant) {
+            $skuTaken = $skuTaken || ProductVariant::withTrashed()->where('sku', $variant['sku'] ?? '')->when($variant['id'] ?? null, fn ($q, $id) => $q->whereKeyNot($id))->exists();
+        }
+        abort_if($skuTaken, 422, 'Mã SKU trong yêu cầu đã được sản phẩm khác dùng. Hãy từ chối để nhân viên đổi mã.');
     }
 
     private function ensureAdmin(Request $request): void
@@ -163,27 +195,5 @@ class ProductApprovalController extends Controller
             return;
         }
         abort_unless($req->submitted_by === $u->id, 403);
-    }
-
-    private function syncVariants(Product $product, array $variants): void
-    {
-        $keep = [];
-        foreach ($variants as $v) {
-            $payload = ['sku' => $v['sku'], 'name' => $v['name'] ?? null, 'price' => $v['price'] ?? 0, 'compare_at_price' => $v['compare_at_price'] ?? null, 'color' => $v['color'] ?? null, 'size' => $v['size'] ?? null, 'weight_grams' => $v['weight_grams'] ?? null, 'grip_size' => $v['grip_size'] ?? null, 'is_active' => $v['is_active'] ?? true];
-            $variant = ! empty($v['id']) ? ProductVariant::where('product_id', $product->id)->find($v['id']) : null;
-            if ($variant) {
-                $variant->update($payload);
-            } else {
-                $variant = $product->variants()->create($payload);
-            }
-            $keep[] = $variant->id;
-            $inv = Inventory::firstOrCreate(['variant_id' => $variant->id], ['quantity' => 0, 'min_stock' => 5]);
-            if (array_key_exists('quantity', $v)) {
-                $inv->update(['quantity' => (int) $v['quantity']]);
-            }
-        }
-        if (! empty($keep)) {
-            $product->variants()->whereNotIn('id', $keep)->delete();
-        }
     }
 }

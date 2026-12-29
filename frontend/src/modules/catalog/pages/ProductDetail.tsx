@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { bySize, isSoldOut, stockLeft } from "../services/stock";
 import { DetailPhoto } from "../components/DetailPhoto";
 import { api } from "../../../services/api";
 import type { Product } from "../../../types/index";
 import { addToCart, buyNow, toProblem } from "../../cart-checkout/services/cartApi";
+import { checkoutPath } from "../../cart-checkout/services/cartLogic";
 
 import { money } from "../../../shared/ui/format";
 export function ProductDetail() {
@@ -20,9 +22,10 @@ export function ProductDetail() {
     api.get(`/products/${slug}`).then((r) => {
       const product: Product = r.data.data;
       // Shoe sizes were not all added in order.
-      product.variants?.sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", "vi", { numeric: true }));
+      product.variants?.sort(bySize);
       setP(product);
-      setVariantId(product.variants?.[0]?.id || null);
+      setVariantId((product.variants?.find((x) => stockLeft(x) > 0) ?? product.variants?.[0])?.id || null);
+      setQty(1);
     });
   }, [slug]);
 
@@ -41,7 +44,7 @@ export function ProductDetail() {
     setBusy(false);
   };
   const add = () => send(addToCart, () => setMsg("Đã thêm vào giỏ hàng."));
-  const buy = () => send(buyNow, () => navigate("/checkout"));
+  const buy = () => send(buyNow, () => navigate(checkoutPath([variantId!])));
 
   if (!p)
     return (
@@ -51,6 +54,8 @@ export function ProductDetail() {
     );
 
   const v = p.variants?.find((x) => x.id === variantId) || p.variants?.[0];
+  const left = stockLeft(v);
+  const soldOut = isSoldOut(p);
 
   return (
     <div className="container-page" style={{ padding: "28px 20px" }}>
@@ -86,14 +91,21 @@ export function ProductDetail() {
               {p.variants?.map((x) => (
                 <button
                   key={x.id}
-                  onClick={() => setVariantId(x.id)}
-                  className="btn-outline"
+                  type="button"
+                  disabled={stockLeft(x) === 0}
+                  aria-pressed={variantId === x.id}
+                  onClick={() => {
+                    setVariantId(x.id);
+                    setQty((n) => Math.min(n, stockLeft(x)));
+                    setMsg("");
+                  }}
+                  className="btn-outline detail-variant"
                   style={{
                     borderColor: variantId === x.id ? "#087E8B" : "#d7dde3",
                     background: variantId === x.id ? "#e8f6f7" : "white",
                   }}
                 >
-                  {x.name || x.sku} - {money(x.price)}
+                  {x.name || x.sku} - {stockLeft(x) ? money(x.price) : "Hết hàng"}
                 </button>
               ))}
             </div>
@@ -115,25 +127,33 @@ export function ProductDetail() {
               className="input"
               type="number"
               min={1}
+              max={Math.max(1, left)}
+              disabled={left === 0}
               value={qty}
-              onChange={(e) => setQty(Number(e.target.value) || 1)}
+              onChange={(e) => setQty(Math.min(Math.max(1, Math.floor(Number(e.target.value)) || 1), Math.max(1, left)))}
               style={{ width: 100 }}
             />
 
             <span style={{ color: "#627d98", fontSize: 14 }}>
-              Tồn kho: {v?.inventory?.quantity ?? 0}
+              {left ? `Còn ${left} sản phẩm` : "Hết hàng"}
             </span>
           </div>
 
           <div style={{ display: "flex", gap: 12 }}>
-            <button className="btn-primary" disabled={busy} onClick={add}>
-              Thêm vào giỏ hàng
+            <button className="btn-primary" disabled={busy || left === 0} onClick={add}>
+              {left ? "Thêm vào giỏ hàng" : "Hết hàng"}
             </button>
 
-            <button className="btn-outline" disabled={busy} onClick={buy}>
+            <button className="btn-outline" disabled={busy || left === 0} onClick={buy}>
               Mua hàng
             </button>
           </div>
+
+          {soldOut && (
+            <p className="detail-sold-out" role="status">
+              Sản phẩm này đã hết ở mọi phân loại. Bạn xem thử mẫu khác nhé.
+            </p>
+          )}
 
           {msg && (
             <div role={failed ? "alert" : "status"} style={{ marginTop: 12, color: failed ? "#b42318" : "#087E8B", fontWeight: 600 }}>

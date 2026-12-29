@@ -28,7 +28,7 @@ export function ProductDialog({ product, categories, brands, isAdmin, onClose, o
     e.preventDefault();
     const wrong = formProblem(form);
     if (wrong) return setProblem(wrong);
-    void run(() => (product ? api.put(`/admin/products/${product.id}`, payloadOf(form)) : api.post("/admin/products", payloadOf(form))));
+    void run(() => (product ? api.put(`/admin/products/${product.id}`, { ...payloadOf(form), seen_updated_at: product.updated_at }) : api.post("/admin/products", payloadOf(form))));
   };
 
   return (
