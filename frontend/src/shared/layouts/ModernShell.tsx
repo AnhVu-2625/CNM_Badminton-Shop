@@ -147,6 +147,7 @@ export function ModernShell({
               <NavLink end to="/">
                 Trang chủ
               </NavLink>
+              {!demoMode && <NavLink to="/utilities">Tiện ích</NavLink>}
               <NavLink to="/products">Tất cả sản phẩm</NavLink>
               {categories.slice(0, 3).map((c) => (
                 <Link key={c.slug} to={"/products?category=" + c.slug}>
@@ -175,6 +176,7 @@ export function ModernShell({
               </button>
             </form>
             <Link to="/">Trang chủ</Link>
+            {!demoMode && <Link to="/utilities">Tiện ích</Link>}
             <Link to="/products">Tất cả sản phẩm</Link>
             {categories.map((c) => (
               <Link key={c.slug} to={"/products?category=" + c.slug}>

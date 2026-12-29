@@ -1,0 +1,149 @@
+.mu {
+  color: #102a43;
+  line-height: 1.55;
+  min-width: 0;
+}
+main.mu {
+  padding: 24px 16px 64px;
+}
+.mu section.card,
+.mu-box {
+  padding: clamp(14px, 3vw, 26px);
+  margin: 18px 0;
+  background: white;
+  border: 1px solid #dae6ea;
+  border-radius: 16px;
+  scroll-margin-top: 105px;
+}
+.mu-box {
+  background: #f1f9f9;
+}
+.mu h2 {
+  margin: 0 0 16px;
+  font-size: 1.3rem;
+}
+.mu-grid {
+  display: grid;
+  gap: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  align-items: end;
+}
+.mu-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 12px 0;
+}
+.mu select,
+.mu input:not([type="checkbox"]) {
+  display: block;
+  background: white;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid #a8c3cc;
+  padding: 10px;
+  border-radius: 8px;
+  font: inherit;
+  color: inherit;
+}
+.mu label {
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.mu article {
+  border-top: 1px solid #dfe9ec;
+  padding: 15px 0;
+  margin-top: 12px;
+}
+.mu article a,
+.mu-link {
+  color: #066b75;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.mu button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+.mu-scroll {
+  overflow-x: auto;
+  margin: 16px 0;
+}
+.mu-scroll th,
+.mu-scroll td {
+  text-align: left;
+  min-width: 110px;
+}
+.mu [role="alert"],
+.mu-error {
+  color: #972d19;
+  background: #fff1eb;
+  padding: 10px;
+  border-radius: 8px;
+}
+.mu-error {
+  position: sticky;
+  bottom: 12px;
+  z-index: 2;
+}
+.mu-line {
+  font-size: 13px;
+  white-space: normal;
+  min-width: 175px;
+  color: #11626c;
+}
+.mu-line input[type="number"] {
+  max-width: 90px;
+}
+@media (max-width: 560px) {
+  .mu .recharts-wrapper {
+    font-size: 11px;
+  }
+  .mu .recharts-polar-angle-axis text {
+    font-size: 9px;
+  }
+  .mu-box {
+    padding: 12px;
+  }
+  .mu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.mu-list {
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: white;
+  box-shadow: 0 10px 30px #102a4333;
+  border: 1px solid #dbe6ea;
+  max-height: 260px;
+  overflow: auto;
+  z-index: 20;
+  padding: 6px;
+  border-radius: 10px;
+}
+.mu-list button {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 8px;
+  text-align: left;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.mu-list [aria-selected="true"],
+.mu-list button:hover {
+  background: #def3f2;
+}
+.mu-list svg,
+.mu-row svg {
+  width: 100%;
+  height: 100%;
+}
+.mu #compare,
+.mu #shoes {
+  overflow: visible;
+}

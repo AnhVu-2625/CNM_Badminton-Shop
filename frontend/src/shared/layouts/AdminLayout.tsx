@@ -68,6 +68,7 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
       icon: <ShoppingCart size={18} />,
     },
 
+    ...(isAdmin ? [{ to: "/admin/utilities", label: "Tiện ích cầu lông", icon: <CheckSquare size={18} /> }] : []),
     { to: "/admin/inventory", label: "Tồn kho", icon: <Boxes size={18} /> },
   ];
 
