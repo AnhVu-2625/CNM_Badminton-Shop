@@ -54,6 +54,7 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .shop .shop-navigation nav :is(a, a.active) { padding-block: 15px; font-size: 13px; color: #526b75; font-weight: 600; }
 .shop .shop-navigation nav a.active { color: #087e83; box-shadow: inset 0 -2px #087e83; }
 .shop .shop-navigation nav a:hover { color: #087e83; }
+.shop .mobile-shop-menu a.active { color: #087e83; background: #edf6f3; font-weight: 700; }
 .nav-caption { font-size: 13px; color: #81918e; }
 .shop-account-menu { position: relative; font-size: 13px; }
 .shop-account-menu summary { display: flex; list-style: none; align-items: center; gap: 9px; max-width: 180px; }

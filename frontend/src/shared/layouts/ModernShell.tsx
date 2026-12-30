@@ -85,6 +85,9 @@ export function ModernShell({
 
   const accountPath = user ? (demoMode ? demoHome(user) : "/account") : "/login";
   const canManage = user?.roles.some((role) => role === "ADMIN" || role === "EMPLOYEE");
+  const inCatalog = location.pathname === "/products" || location.pathname.startsWith("/products/");
+  const selectedCategory = inCatalog ? new URLSearchParams(location.search).get("category") : null;
+  const storeActive = inCatalog && !selectedCategory;
 
   return (
     <div className="shop">
@@ -103,8 +106,8 @@ export function ModernShell({
             <button className="mobile-nav-toggle" aria-label={open ? "Đóng menu" : "Mở menu"} aria-expanded={open} aria-controls="mobile-shop-menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
           </div>
         </div>
-        <div className="shop-navigation"><div className="container-page"><nav aria-label="Điều hướng chính"><NavLink end to="/">Trang chủ</NavLink><NavLink to="/products">Cửa hàng</NavLink>{categories.slice(0, 3).map((c) => <Link key={c.slug} to={"/products?category=" + c.slug}>{c.name}</Link>)}<NavLink to="/utilities">Tiện ích cầu lông</NavLink></nav><span className="nav-caption">Chọn đúng dụng cụ. Chơi hết mình.</span></div></div>
-        {open && <div className="mobile-shop-menu" id="mobile-shop-menu"><form onSubmit={submit}><input className="input" aria-label="Tìm kiếm trên điện thoại" placeholder="Tìm sản phẩm…" value={q} onChange={(e) => setQ(e.target.value)} /><button aria-label="Tìm kiếm"><Search size={19} /></button></form><Link to="/">Trang chủ</Link><Link to="/products">Tất cả sản phẩm</Link>{categories.map((c) => <Link key={c.slug} to={"/products?category=" + c.slug}>{c.name}<ChevronRight size={15} /></Link>)}<Link to="/utilities">Tiện ích cầu lông</Link><Link to={accountPath}>Tài khoản của tôi</Link></div>}
+        <div className="shop-navigation"><div className="container-page"><nav aria-label="Điều hướng chính"><NavLink end to="/">Trang chủ</NavLink><Link to="/products" className={storeActive ? "active" : undefined} aria-current={storeActive ? "page" : undefined}>Cửa hàng</Link>{categories.slice(0, 3).map((c) => <Link key={c.slug} to={"/products?category=" + c.slug} className={selectedCategory === c.slug ? "active" : undefined} aria-current={selectedCategory === c.slug ? "page" : undefined}>{c.name}</Link>)}<NavLink to="/utilities">Tiện ích cầu lông</NavLink></nav><span className="nav-caption">Chọn đúng dụng cụ. Chơi hết mình.</span></div></div>
+        {open && <div className="mobile-shop-menu" id="mobile-shop-menu"><form onSubmit={submit}><input className="input" aria-label="Tìm kiếm trên điện thoại" placeholder="Tìm sản phẩm…" value={q} onChange={(e) => setQ(e.target.value)} /><button aria-label="Tìm kiếm"><Search size={19} /></button></form><Link to="/">Trang chủ</Link><Link to="/products" className={storeActive ? "active" : undefined} aria-current={storeActive ? "page" : undefined}>Tất cả sản phẩm</Link>{categories.map((c) => <Link key={c.slug} to={"/products?category=" + c.slug} className={selectedCategory === c.slug ? "active" : undefined} aria-current={selectedCategory === c.slug ? "page" : undefined}>{c.name}<ChevronRight size={15} /></Link>)}<Link to="/utilities">Tiện ích cầu lông</Link><Link to={accountPath}>Tài khoản của tôi</Link></div>}
       </header>
       {demoMode && <div className="shop-demo"><span /> Bạn đang xem dữ liệu mẫu</div>}
       <main id="shop-main">{children}</main>
