@@ -10,7 +10,7 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 5173,
       proxy: {
-        '/storage': new URL(apiUrl).origin,
+        '/storage': new URL(apiUrl, 'http://127.0.0.1:8000').origin,
       },
     },
   }

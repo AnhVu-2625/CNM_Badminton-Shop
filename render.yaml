@@ -3,7 +3,7 @@ services:
   - type: web
     name: badminton-shop
     runtime: docker
-    branch: my
+    branch: main
     plan: free
     region: singapore
     dockerfilePath: ./docker/web/Dockerfile

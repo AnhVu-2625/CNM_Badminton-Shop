@@ -28,3 +28,7 @@ Ghép các cập nhật mới vào `main` từ nền `ced343a`:
 - Không reset hay seed lại database local hoặc production. Các kiểm thử gửi thư dùng mailer giả; không gửi OTP hay tạo giao dịch thật trong lượt merge này.
 
 [Kết quả trình duyệt](browser-results.json) · [Kết quả kiểm thử chạy lại](backend-rerun.log). Nguồn commit đầy đủ: [manifest](../../../config/team-integration-2026-12-30.json).
+
+## Kiểm tra cấu hình dịch vụ thật
+
+[Kết quả đối chiếu cấu hình](CONFIGURATION.md) phân biệt các kiểm thử giả lập đã đạt với khóa API, tài khoản ngân hàng, lưu media và lịch chạy còn cần bổ sung ở môi trường thật. Không coi kết quả kiểm thử tích hợp là xác nhận toàn bộ dịch vụ ngoài đã hoạt động.

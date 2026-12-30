@@ -1,0 +1,73 @@
+{
+  "application": {
+    "app.key": "configured",
+    "app.url": "configured",
+    "cors.allowed_origins": "configured",
+    "database.default": "configured"
+  },
+  "email": {
+    "mail.default": "configured",
+    "mail.mailers.smtp.host": "configured",
+    "mail.mailers.smtp.port": "configured",
+    "mail.mailers.smtp.username": "configured",
+    "mail.mailers.smtp.password": "configured",
+    "mail.from.address": "configured",
+    "queue.default": "configured"
+  },
+  "google": {
+    "services.google.client_id": "configured",
+    "services.google.client_secret": "configured",
+    "services.google.redirect": "configured"
+  },
+  "facebook": {
+    "services.facebook.client_id": "missing",
+    "services.facebook.client_secret": "missing",
+    "services.facebook.redirect": "missing"
+  },
+  "chatbot": {
+    "services.chatbot.api_key": "missing",
+    "services.chatbot.provider": "configured",
+    "services.chatbot.base_url": "configured",
+    "services.chatbot.model": "configured"
+  },
+  "stripe": {
+    "services.stripe.key": "missing",
+    "services.stripe.secret": "missing",
+    "services.stripe.webhook_secret": "missing"
+  },
+  "bank_transfer": {
+    "bank_transfer.bank": "missing",
+    "bank_transfer.account_number": "missing",
+    "bank_transfer.account_name": "missing"
+  },
+  "selected_drivers": {
+    "mail.default": "smtp",
+    "queue.default": "sync",
+    "database.default": "pgsql",
+    "services.chatbot.provider": "openai"
+  },
+  "database_connection": "ok",
+  "storage": {
+    "public_storage_link_exists": true,
+    "public_storage_link": true,
+    "uploads_writable": true,
+    "logs_writable": true
+  },
+  "payment_options": [
+    {
+      "id": "cod",
+      "available": true,
+      "reason": null
+    },
+    {
+      "id": "bank_transfer",
+      "available": false,
+      "reason": "Shop ch\u01b0a c\u1eadp nh\u1eadt t\u00e0i kho\u1ea3n nh\u1eadn chuy\u1ec3n kho\u1ea3n."
+    },
+    {
+      "id": "stripe",
+      "available": false,
+      "reason": "Thanh to\u00e1n th\u1ebb \u0111ang \u0111\u01b0\u1ee3c ho\u00e0n thi\u1ec7n."
+    }
+  ]
+}
