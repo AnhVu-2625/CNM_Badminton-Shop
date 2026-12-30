@@ -144,13 +144,18 @@ class SocialController extends Controller
                 default => 'social_failed',
             };
             // Exception messages/objects may contain OAuth codes, tokens or personal data.
-            Log::channel('stderr')->warning('Social login callback failed', [
+            $supportCode = $this->supportCode($exception, $provider, $stage);
+            $context = [
                 'provider' => $provider, 'stage' => $stage, 'reason' => $error,
                 'exception_type' => get_class($exception), 'http_status' => $status,
                 'sqlstate' => $exception instanceof QueryException ? (string) $exception->getCode() : null,
-            ]);
+                'support_code' => $supportCode,
+            ];
+            Log::channel('stderr')->error('Social login callback failed', $context);
+            // Apache's error log also captures this when php://stderr is not forwarded.
+            error_log('Social login callback failed '.json_encode($context));
 
-            return $this->failed($error);
+            return $this->failed($error, $supportCode);
         }
     }
 
@@ -182,8 +187,41 @@ class SocialController extends Controller
         return in_array($provider, ['google', 'facebook'], true) && config('services.'.$provider.'.client_id') && config('services.'.$provider.'.client_secret') && config('services.'.$provider.'.redirect');
     }
 
-    private function failed(string $error)
+    private function supportCode(Throwable $exception, string $provider, string $stage): string
     {
-        return redirect(config('app.frontend_url').'/login?error='.$error);
+        $detail = 'UNEXPECTED';
+        if ($exception instanceof QueryException) {
+            $state = (string) $exception->getCode();
+            $detail = 'DB-'.(preg_match('/^[A-Z0-9]{5}$/', $state) ? $state : 'UNKNOWN');
+        } elseif ($exception instanceof \GuzzleHttp\Exception\RequestException && method_exists($exception, 'getResponse') && $exception->getResponse() !== null) {
+            $response = $exception->getResponse();
+            $detail = 'HTTP-'.$response->getStatusCode();
+            $body = json_decode((string) $response->getBody(), true);
+            $error = $body['error'] ?? null;
+            if (is_array($error) && isset($error['code']) && is_int($error['code'])) {
+                $detail .= '-CODE-'.$error['code'];
+            } elseif (is_string($error) && in_array($error, ['invalid_client', 'invalid_grant', 'redirect_uri_mismatch', 'access_denied', 'invalid_request'], true)) {
+                $detail .= '-'.strtoupper(str_replace('_', '-', $error));
+            }
+        } elseif ($exception instanceof \GuzzleHttp\Exception\ConnectException) {
+            $handler = method_exists($exception, 'getHandlerContext') ? $exception->getHandlerContext() : [];
+            $detail = 'NETWORK-'.(int) ($handler['errno'] ?? 0);
+        } elseif ($exception instanceof InvalidStateException) {
+            $detail = 'STATE';
+        } elseif ($exception instanceof HttpExceptionInterface) {
+            $detail = 'HTTP-'.$exception->getStatusCode();
+        }
+
+        return strtoupper($provider.'-'.$stage).'-'.$detail;
+    }
+
+    private function failed(string $error, ?string $supportCode = null)
+    {
+        $query = ['error' => $error];
+        if ($supportCode !== null) {
+            $query['support'] = $supportCode;
+        }
+
+        return redirect(config('app.frontend_url').'/login?'.http_build_query($query));
     }
 }

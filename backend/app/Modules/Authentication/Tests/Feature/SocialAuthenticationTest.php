@@ -12,6 +12,28 @@ use Mockery;
 
 class SocialAuthenticationTest extends Tv1TestCase
 {
+    public function test_database_and_provider_failures_return_only_safe_support_codes(): void
+    {
+        $this->provider();
+        $pdo = new class extends \PDOException {
+            public function __construct() { $this->code = '42P01'; }
+        };
+        $databaseError = new \Illuminate\Database\QueryException('pgsql', 'PRIVATE_SQL_TEXT', [], $pdo);
+        $httpError = new \GuzzleHttp\Exception\ClientException(
+            'PRIVATE_TOKEN', new \GuzzleHttp\Psr7\Request('POST', 'https://provider.example/token'),
+            new \GuzzleHttp\Psr7\Response(400, [], json_encode(['error' => ['code' => 190, 'message' => 'PRIVATE_TOKEN']])),
+        );
+        $driver = Mockery::mock();
+        $driver->shouldReceive('user')->twice()->andThrowExceptions([$databaseError, $httpError]);
+        Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($driver);
+        foreach (['DB-42P01', 'HTTP-400-CODE-190'] as $code) {
+            $location = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+                ->get('/api/v1/auth/google/callback')->headers->get('Location');
+            $this->assertStringContainsString('support=GOOGLE-PROVIDER-'.$code, $location);
+            $this->assertStringNotContainsString('PRIVATE_', $location);
+        }
+    }
+
     public function test_missing_provider_email_explains_failure_without_creating_an_account(): void
     {
         $this->provider();
@@ -31,7 +53,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         Socialite::shouldReceive('driver')->with('google')->once()->andReturn($driver);
         $logger = Mockery::mock(\Psr\Log\LoggerInterface::class);
         \Illuminate\Support\Facades\Log::shouldReceive('channel')->with('stderr')->once()->andReturn($logger);
-        $logger->shouldReceive('warning')->once()->withArgs(fn ($message, $context) =>
+        $logger->shouldReceive('error')->once()->withArgs(fn ($message, $context) =>
             $context['reason'] === 'social_provider_failed'
             && $context['stage'] === 'provider'
             && ! str_contains(json_encode([$message, $context]), 'DO_NOT_LOG_PROVIDER_SECRET')
