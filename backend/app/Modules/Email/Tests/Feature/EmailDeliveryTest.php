@@ -8,11 +8,53 @@ use App\Modules\Email\Mail\NotificationMail;
 use App\Modules\Email\Models\EmailDelivery;
 use App\Modules\Email\Services\EmailService;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Http;
 use RuntimeException;
 use Symfony\Component\Mailer\Transport\Smtp\EsmtpTransport;
 
 class EmailDeliveryTest extends Tv1TestCase
 {
+    public function test_mailtrap_live_api_sends_existing_template_and_clears_payload(): void
+    {
+        config(['mail.default' => 'mailtrap_api', 'services.mailtrap.token' => 'test-only-token',
+            'mail.from.address' => 'shop@example.test', 'mail.from.name' => 'Shop']);
+        Http::preventStrayRequests();
+        Http::fake(['send.api.mailtrap.io/*' => Http::response(['success' => true], 200)]);
+        $service = app(EmailService::class);
+        $row = $service->schedule('test:live-api', 'order', 'customer@example.test',
+            ['name' => '<script>unsafe</script>', 'code' => 'ORDER-TEST', 'total' => 100]);
+        $service->deliver($row->id);
+        $service->deliver($row->id);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request) => $request->url() === 'https://send.api.mailtrap.io/api/send'
+            && $request->hasHeader('Authorization', 'Bearer test-only-token')
+            && $request['to'][0]['email'] === 'customer@example.test'
+            && $request['from']['email'] === 'shop@example.test'
+            && str_contains($request['html'], 'ORDER-TEST')
+            && ! str_contains($request['html'], '<script>'));
+        $this->assertSame('sent', $row->fresh()->status);
+        $this->assertNull($row->fresh()->payload);
+    }
+
+    public function test_mailtrap_api_rejection_does_not_expose_provider_response(): void
+    {
+        config(['mail.default' => 'mailtrap_api', 'services.mailtrap.token' => 'test-only-token',
+            'mail.from.address' => 'shop@example.test']);
+        Http::preventStrayRequests();
+        Http::fake(['send.api.mailtrap.io/*' => Http::response(['error' => 'private-provider-data'], 401)]);
+        $service = app(EmailService::class);
+        $row = $service->schedule('test:api-rejected', 'order', 'customer@example.test',
+            ['name' => 'Customer', 'code' => 'ORDER-TEST', 'total' => 100]);
+        try {
+            $service->deliver($row->id);
+            $this->fail('Expected delivery failure');
+        } catch (RuntimeException $error) {
+            $this->assertStringNotContainsString('private-provider-data', $error->getMessage());
+        }
+        $this->assertSame('pending', $row->fresh()->status);
+        $this->assertSame('delivery_failed', $row->fresh()->error_code);
+    }
+
     public function test_duplicate_events_send_once_and_clear_encrypted_payload(): void
     {
         Mail::fake();

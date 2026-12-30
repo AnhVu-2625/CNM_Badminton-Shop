@@ -14,6 +14,7 @@ use App\Modules\Payments\Models\Payment;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Throwable;
@@ -114,7 +115,7 @@ class EmailService
             return;
         }
         try {
-            if (! app()->environment('testing') && config('mail.default') !== 'smtp') {
+            if (! app()->environment('testing') && ! in_array(config('mail.default'), ['smtp', 'mailtrap_api'], true)) {
                 throw new RuntimeException('transport_not_configured');
             }
             // A blank MAIL_URL must not override the individual SMTP settings.
@@ -145,7 +146,29 @@ class EmailService
                 'registration_otp' => new OtpMail($payload['otp'], $payload['name'], 'registration'),
                 default => new NotificationMail($row->kind, $payload),
             };
-            Mail::to($row->recipient)->send($mail);
+            if (config('mail.default') === 'mailtrap_api') {
+                $token = trim((string) config('services.mailtrap.token'));
+                $sender = trim((string) config('mail.from.address'));
+                if ($token === '' || ! filter_var($sender, FILTER_VALIDATE_EMAIL)) {
+                    throw new RuntimeException('transport_not_configured');
+                }
+                $mail->build();
+                $html = view($mail->view, $mail->buildViewData())->render();
+                // Never retry automatically: a timed-out request may already be accepted.
+                // Disable redirects so the bearer token cannot leave the provider endpoint.
+                $response = Http::withToken($token)->acceptJson()->connectTimeout(5)->timeout(15)
+                    ->withoutRedirecting()->post('https://send.api.mailtrap.io/api/send', [
+                        'from' => ['email' => $sender, 'name' => (string) config('mail.from.name')],
+                        'to' => [['email' => $row->recipient]],
+                        'subject' => $mail->subject,
+                        'html' => $html,
+                    ]);
+                if (! $response->successful() || $response->json('success') !== true) {
+                    throw new RuntimeException('provider_rejected');
+                }
+            } else {
+                Mail::to($row->recipient)->send($mail);
+            }
             $row->update(['status' => 'sent', 'sent_at' => now(), 'payload' => null]);
         } catch (Throwable $exception) {
             $row->update(['status' => $row->attempts >= 3 ? 'failed' : 'pending', 'error_code' => 'delivery_failed']);
