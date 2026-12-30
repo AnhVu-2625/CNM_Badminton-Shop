@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { ShoeAdvice } from "./ShoeAdvice";
+import { RacketAdvice } from "./RacketAdvice";
 import { Link } from "react-router-dom";
 import { api } from "../../../services/api";
 import { money } from "../../../shared/ui/format";
@@ -106,8 +108,10 @@ function Picker({
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") setOpen(false);
-            if (e.key === "Enter" && open && matches[active])
+            if (e.key === "Enter" && open && matches[active]) {
+              e.preventDefault();
               pick(matches[active]);
+            }
             if (["ArrowUp", "ArrowDown"].includes(e.key)) {
               e.preventDefault();
               setOpen(true);
@@ -218,6 +222,7 @@ export function ComparePicker({
   return (
     <section className="card" id={shoe ? "shoes" : "compare"}>
       <h2>So sánh {title} cầu lông</h2>
+      <p className="utilities-help">Bấm vào ô tìm kiếm bên dưới, chọn ít nhất 2 và tối đa 3 mẫu {title} để so sánh.</p>
       <fieldset
         className="mu-grid"
         style={{ alignItems: "start", border: 0, padding: 0 }}
@@ -248,6 +253,7 @@ export function ComparePicker({
       {err && <p role="alert">{err}</p>}
       {!!rows.length && (
         <>
+          {shoe ? <ShoeAdvice rows={rows} /> : <RacketAdvice rows={rows} />}
           <div className="mu-scroll">
             <table className="table">
               <thead>

@@ -11,6 +11,7 @@ import reportsIcon from "../admin/icons/reports.svg";
 import stockIcon from "../admin/icons/stock.svg";
 import storefrontIcon from "../admin/icons/storefront.svg";
 import { useAuth } from "../auth/AuthProvider";
+import { WorkspacePermissions, useWorkspacePermissions, workspacePermission } from "../auth/WorkspacePermissions";
 import "../styles/admin.css";
 
 const ITEMS = [
@@ -23,7 +24,7 @@ const ITEMS = [
   { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon, group: "VẬN HÀNH" },
   { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon, group: "VẬN HÀNH" },
   { to: "/admin/reviews", label: "Đánh giá", icon: approvalsIcon, adminOnly: true, group: "VẬN HÀNH" },
-  { to: "/admin/reports", label: "Báo cáo", icon: reportsIcon, adminOnly: true, group: "VẬN HÀNH" },
+  { to: "/admin/reports", label: "Báo cáo", icon: reportsIcon, group: "VẬN HÀNH" },
   { to: "/admin/users", label: "Người dùng", icon: overviewIcon, adminOnly: true, group: "QUẢN LÝ" },
   { to: "/employee/customers", label: "Khách hàng", icon: overviewIcon, employeeOnly: true, group: "QUẢN LÝ" },
   { to: "/admin/emails", label: "Nhật ký email", icon: ordersIcon, adminOnly: true, group: "QUẢN LÝ" },
@@ -47,7 +48,12 @@ function useWaiting(path: string) {
 }
 
 export function AdminLayout({ children }: { children: React.ReactNode }) {
+  return <WorkspacePermissions><AdminWorkspace>{children}</AdminWorkspace></WorkspacePermissions>;
+}
+
+function AdminWorkspace({ children }: { children: React.ReactNode }) {
   const { user, logout } = useAuth();
+  const { can, loading: permissionsLoading, failed: permissionsFailed } = useWorkspacePermissions();
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
@@ -55,7 +61,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const waiting = useWaiting(pathname);
   const isAdmin = !!user?.roles.includes("ADMIN");
   const items = ITEMS.filter((item) => (isAdmin || !item.adminOnly) && (!item.employeeOnly || !isAdmin))
-    .map((item) => !isAdmin && item.to === "/admin/approvals" ? { ...item, to: "/admin/product-requests", label: "Yêu cầu của tôi" } : item);
+    .map((item) => !isAdmin && item.to === "/admin/approvals" ? { ...item, to: "/admin/product-requests", label: "Yêu cầu của tôi" } : item)
+    .filter((item) => { const permission = workspacePermission(item.to); return !permission || can(permission); });
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1000px)");
@@ -130,7 +137,10 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <div className="admin-context"><span>Không gian quản lý</span><strong>{[...items].reverse().find((item) => here(item.to))?.label ?? "Chi tiết"}</strong></div>
           <Link className="admin-top-store" to="/">Xem cửa hàng ↗</Link>
         </div>
-        <main className="app-admin-content">{children}</main>
+        <main className="app-admin-content">{permissionsLoading ? <p role="status">Đang kiểm tra quyền truy cập…</p>
+          : permissionsFailed ? <div role="alert">Không tải được quyền truy cập. Vui lòng tải lại trang hoặc đăng nhập lại.</div>
+          : workspacePermission(pathname) && !can(workspacePermission(pathname)!) ? <section className="tv1-card" role="alert"><h2>Bạn chưa được cấp quyền truy cập mục này</h2><p>Liên hệ quản trị viên để được cấp quyền phù hợp.</p><Link to="/admin">Về tổng quan</Link></section>
+          : children}</main>
       </div>
     </div>
   );

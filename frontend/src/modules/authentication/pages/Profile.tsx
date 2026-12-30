@@ -1,5 +1,5 @@
 import { UserRound, MapPin, LockKeyhole, Link2, ArrowUpRight } from "lucide-react";
-import profileArtwork from "../assets/auth-court-heart-cutout.webp";
+const profileArtwork = "/images/products/large/yonex-astrox-100zz.webp";
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../services/api";

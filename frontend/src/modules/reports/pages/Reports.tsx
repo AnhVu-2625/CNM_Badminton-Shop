@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Navigate, useSearchParams } from "react-router-dom";
-import { useAuth } from "../../../shared/auth/AuthProvider";
+import { useWorkspacePermissions } from "../../../shared/auth/WorkspacePermissions";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import "../../orders/orders.css";
 import { toQuery } from "../../orders/services/orderLogic";
@@ -19,9 +19,8 @@ import { fetchSales, type SalesReport } from "../services/reportApi";
 import { presets, rangeProblem, shopToday, type Range } from "../services/reportLogic";
 
 export function Reports() {
-  const { user } = useAuth();
-  // Employees share the admin area but not the shop's revenue. The API refuses them as well.
-  return user?.roles.includes("ADMIN") ? <ReportPage /> : <Navigate to="/admin" replace />;
+  const { can } = useWorkspacePermissions();
+  return can("view_reports") ? <ReportPage /> : <Navigate to="/admin" replace />;
 }
 
 /** Shown on the page itself; the other presets are under "Tùy chọn". */

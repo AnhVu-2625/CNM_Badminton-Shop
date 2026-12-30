@@ -14,12 +14,11 @@ import type { Product } from "../../../types/index";
 import "../catalog-extra.css";
 import { ProductArt } from "../components/Art";
 import { ModernProductCard } from "../components/ProductCard";
-import { ProductIllustration } from "../components/ProductIllustration";
+import { HeroPhotos } from "../components/HeroPhotos";
+import { StoreLocation } from "../components/StoreLocation";
 import { Skeletons } from "../components/Skeletons";
 import {
-  type ShopInfo,
   fetchPublicBrands,
-  fetchShopInfo,
 } from "../services/catalogApi";
 import { categories } from "../services/categories";
 export function ModernHome() {
@@ -34,16 +33,10 @@ export function ModernHome() {
     ]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
-    [reload, setReload] = useState(0),
-    [shopInfo, setShopInfo] = useState<ShopInfo | null>(null);
+    [reload, setReload] = useState(0);
 
   useEffect(() => {
     let mounted = true;
-    fetchShopInfo()
-      .then((info) => {
-        if (mounted && info) setShopInfo(info);
-      })
-      .catch(() => {});
     fetchPublicBrands()
       .then((list) => {
         if (mounted && list.length > 0) {
@@ -81,25 +74,25 @@ export function ModernHome() {
 
   return (
     <>
-      <section className="container-page modern-hero">
+      <section className="modern-hero wide-sport-banner">
         <div className="hero-panel">
           <div className="hero-text">
             <span className="hero-kicker">
-              <span /> DỤNG CỤ CHO LỐI CHƠI CỦA BẠN
+              DỤNG CỤ CẦU LÔNG
             </span>
             <h1>
-              Đam mê dẫn lối.
+              Chọn đồ ra sân.
               <br />
-              <em>Bứt phá</em> trên sân.
+              Vừa tay, vừa sức.
             </h1>
             <p>
-              Vợt, giày và phụ kiện cho mọi trình độ.
+              Vợt, giày và phụ kiện cho buổi cầu tiếp theo.
               <br />
-              Chọn đúng dụng cụ. Tự tin ra sân.
+              Xem sản phẩm, so sánh và chọn món phù hợp với bạn.
             </p>
             <div className="hero-buttons">
               <Link className="shop-button lime" to="/products">
-                Khám phá cửa hàng <ArrowUpRight size={18} />
+                Xem sản phẩm <ArrowUpRight size={18} />
               </Link>
               <Link
                 className="hero-secondary"
@@ -112,7 +105,7 @@ export function ModernHome() {
           <div className="hero-showcase">
             <div className="hero-court" />
             <div className="hero-racket-wrap">
-              <ProductIllustration hero />
+              <HeroPhotos />
             </div>
           </div>
         </div>
@@ -264,19 +257,8 @@ export function ModernHome() {
         </div>
       </section>
 
-      {shopInfo && (
-        <section className="container-page" style={{ paddingBottom: 28 }}>
-          <div className="catalog-shop-strip" aria-label="Thông tin cửa hàng">
-            <span>
-              <strong>{shopInfo.name}</strong> · {shopInfo.address}
-            </span>
-            <span>
-              Hotline: <strong>{shopInfo.phone}</strong> · {shopInfo.hours}
-            </span>
-            {shopInfo.shipping_note && <span>{shopInfo.shipping_note}</span>}
-          </div>
-        </section>
-      )}
+      <StoreLocation />
+
     </>
   );
 }

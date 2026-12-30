@@ -1,0 +1,89 @@
+/* Compact management workspace, scoped away from the storefront and auth forms. */
+.app-admin.app-admin { background: #f4f6f8; color: #203441; font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif; font-size: 14px; line-height: 1.55; }
+.app-admin .app-admin-sidebar { width: 224px; padding: 20px 12px 12px; gap: 18px; background: #132c36; scrollbar-width: thin; scrollbar-color: #43606a transparent; }
+.app-admin .admin-brand { padding-inline: 8px; }
+.app-admin .admin-brand strong { font-size: 14px; }
+.app-admin .admin-brand strong b { color: #ff9363; }
+.app-admin .admin-logo { width: 28px; height: 28px; }
+.app-admin .admin-nav-label { padding: 18px 12px 6px; color: #8faab3; font-size: 10px; letter-spacing: 1.5px; font-weight: 750; }
+.app-admin .app-admin-sidebar nav a { min-height: 40px; padding: 9px 12px; gap: 10px; font-size: 13px; font-weight: 600; border-radius: 6px; }
+.app-admin .app-admin-sidebar nav a[aria-current] { background: #29434c; box-shadow: inset 3px 0 #ff7540; }
+.app-admin .app-admin-sidebar nav a span { background: #ffdfc9; color: #752a0a; font-size: 11px; }
+.app-admin .admin-account { padding: 12px 8px 0; }
+.app-admin .admin-account p { padding: 10px; margin-bottom: 8px; }
+.app-admin .app-admin-topbar { min-height: 66px; height: auto; padding: 12px 26px; background: #fff; border-color: #e0e6eb; }
+.app-admin .admin-context > span { color: #657987; font-size: 11px; }
+.app-admin .admin-context > strong { font-size: 15px; font-weight: 750; }
+.app-admin .admin-top-store { font-size: 12px; padding: 8px 12px; border-radius: 6px; }
+.app-admin .app-admin-content { padding: 24px 26px 40px; max-width: 1680px; }
+.app-admin .app-admin-content :is(h1,h2,h3) { color: #1b3442; }
+.app-admin .tv1-card { padding: 22px; border: 1px solid #e0e6eb; border-radius: 10px; background: #fff; }
+.app-admin .tv1-card h2 { font-size: 20px; letter-spacing: -.5px; margin: 0 0 20px; }
+.app-admin :is(.tv1-actions button,.tv1-toolbar input,.tv1-toolbar select) { font: inherit; font-size: 13px; min-height: 38px; border-radius: 6px; border: 1px solid #ccd9e1; padding: 8px 12px; }
+.app-admin .tv1-actions { gap: 8px; margin-block: 14px; align-items: center; }
+.app-admin .tv1-actions button { background: #fff; color: #294554; }
+.app-admin .tv1-actions button:hover:not(:disabled) { background: #f0f5f7; border-color: #8daab7; }
+.app-admin .people-panel > .tv1-actions:first-of-type button:first-child,
+.app-admin .people-panel > .tv1-toolbar + .tv1-actions button:first-child { background: #153e4c; border-color: #153e4c; color: white; font-weight: 700; }
+.app-admin .tv1-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-bottom: 12px; }
+.app-admin .tv1-toolbar input { flex: 1 1 280px; max-width: 480px; min-width: 0; width: auto; }
+.app-admin .tv1-toolbar select { width: auto; min-width: 150px; }
+.app-admin .tv1-toolbar > span { margin-left: auto; color: #617783; font-size: 12px; white-space: nowrap; }
+.app-admin .tv1-table { overflow: auto; border: 1px solid #e4eaee; border-radius: 8px; margin-top: 16px; }
+.app-admin .tv1-table table { width: 100%; min-width: 850px; border-collapse: collapse; }
+.app-admin .tv1-table :is(th,td) { padding: 14px 16px; font-size: 13px; line-height: 1.5; border-bottom: 1px solid #e9eef1; vertical-align: middle; }
+.app-admin .tv1-table th { background: #f5f7f9; color: #536b79; font-size: 12px; font-weight: 750; white-space: nowrap; }
+.app-admin .tv1-table tbody tr:last-child td { border-bottom: 0; }
+.app-admin .tv1-table tbody tr:hover { background: #fafcfd; }
+.app-admin .tv1-table td > strong { display: block; font-weight: 750; }
+.app-admin .tv1-table small { display: block; margin-top: 4px; font-size: 11px; color: #657d8a; }
+.app-admin .tv1-table td .tv1-actions { display: flex; flex-wrap: wrap; gap: 5px; margin: 0; }
+.app-admin .tv1-table .tv1-actions button { min-height: 32px; padding: 5px 9px; font-size: 12px; white-space: nowrap; }
+.app-admin .tv1-table .tv1-actions button:last-child { color: #b33135; border-color: #ecd7d8; }
+.app-admin .people-role, .app-admin .people-status { display: inline-flex; padding: 4px 8px; border-radius: 5px; white-space: nowrap; font-size: 11px; font-weight: 650; }
+.app-admin .people-role { background: #edf2f6; color: #476274; }
+.app-admin .people-role--admin { background: #fff0e4; color: #9b420d; }
+.app-admin .people-role--employee { background: #e9edff; color: #4057a2; }
+.app-admin .people-status.is-active { background: #e7f5ed; color: #206a43; }
+.app-admin .people-status.is-locked { background: #fcecee; color: #aa3447; }
+.app-admin .tv1-form { gap: 16px; }
+.app-admin .tv1-form :is(input,select) { min-height: 40px; padding: 9px 11px; font-size: 14px; border-radius: 6px; }
+@media (max-width: 1000px) {
+ .app-admin .app-admin-sidebar { width: 248px; }
+ .app-admin .app-admin-topbar > button { display: inline-flex; }
+ .app-admin .app-admin-content { padding: 20px; }
+}
+@media (max-width: 600px) {
+ .app-admin .app-admin-topbar { padding: 12px 16px; gap: 10px; }
+ .app-admin .app-admin-content { padding: 16px 12px 30px; }
+ .app-admin .tv1-card { padding: 16px; }
+ .app-admin .tv1-toolbar :is(input,select) { width: 100%; max-width: none; flex-basis: 100%; font-size: 16px; }
+ .app-admin .tv1-toolbar > span { margin-left: 0; }
+ .app-admin .tv1-actions button { min-height: 40px; }
+}
+.app-admin .tv1-actions button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font-weight: 650; transition: background .15s, border-color .15s; }
+.app-admin .tv1-actions button svg { flex-shrink: 0; }
+.app-admin .tv1-table .tv1-actions { gap: 7px; }
+.app-admin .tv1-table .tv1-actions .people-action { min-height: 34px; padding: 7px 10px; border-radius: 6px; font-size: 12px; line-height: 1.2; box-shadow: none; }
+.app-admin .tv1-table .people-action--history { color: #496174; border-color: #e1e8ee; background: #f3f6f9; }
+.app-admin .tv1-table .people-action--edit { color: #236096; border-color: #dce9f5; background: #edf5fc; }
+.app-admin .tv1-table .people-action--lock { color: #905917; border-color: #f1e3c6; background: #fff7e8; }
+.app-admin .tv1-table .people-action--unlock { color: #26714c; border-color: #cfe8da; background: #ecf8f1; }
+.app-admin .tv1-table .tv1-actions .people-action--delete { color: #b33342; border-color: #f0d9de; background: #fff1f3; }
+.app-admin .tv1-table .tv1-actions .people-action:hover:not(:disabled) { filter: brightness(.96); border-color: currentColor; }
+@media (pointer: coarse) { .app-admin .tv1-table .tv1-actions .people-action { min-height: 44px; } }
+/* Keep each account's actions together without increasing row height. */
+.app-admin .people-panel .tv1-table table { min-width: 1060px; }
+.app-admin .people-panel .tv1-table td:last-child { width: 1%; white-space: nowrap; }
+.app-admin .people-panel .tv1-table td .tv1-actions { display: flex; flex-wrap: nowrap; width: max-content; gap: 6px; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action { flex: 0 0 auto; min-height: 34px; padding: 7px 9px; transition: transform .16s ease, background-color .16s ease, box-shadow .16s ease, border-color .16s ease; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 4px 9px #17334218; filter: none; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action--history:hover:not(:disabled) { background: #e1eaf2; border-color: #a6bbc9; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action--edit:hover:not(:disabled) { background: #d6eaff; border-color: #78acd9; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action--lock:hover:not(:disabled) { background: #ffebc3; border-color: #d8ae65; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action--unlock:hover:not(:disabled) { background: #d4f0e0; border-color: #80b798; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action--delete:hover:not(:disabled) { background: #ffe0e5; border-color: #de8c9a; }
+.app-admin .people-panel .tv1-table .tv1-actions .people-action:active:not(:disabled) { transform: translateY(0) scale(.97); box-shadow: none; }
+.app-admin .people-panel .tv1-actions button:focus-visible { outline: 3px solid #237caa; outline-offset: 3px; }
+@media (pointer: coarse) { .app-admin .people-panel .tv1-table .tv1-actions .people-action { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .app-admin .people-panel .tv1-table .tv1-actions .people-action { transition: none; } .app-admin .people-panel .tv1-table .tv1-actions .people-action:hover:not(:disabled), .app-admin .people-panel .tv1-table .tv1-actions .people-action:active:not(:disabled) { transform: none; } }

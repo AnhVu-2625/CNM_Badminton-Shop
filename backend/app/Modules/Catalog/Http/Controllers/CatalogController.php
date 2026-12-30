@@ -26,8 +26,8 @@ class CatalogController extends Controller
         return response()->json([
             'data' => config('shop.info', [
                 'name' => 'Badminton Shop',
-                'address' => '123 Nguyễn Văn Linh, TP.HCM',
-                'phone' => '0900 000 000',
+                'address' => '105 đường 3/2, Hải Châu, Đà Nẵng',
+                'phone' => '0345678989',
                 'email' => 'support@badminton.local',
                 'hours' => '08:00 - 21:00 (Thứ 2 - Chủ nhật)',
                 'shipping_note' => 'Giao hàng toàn quốc, miễn phí cho đơn từ 1.000.000đ.',

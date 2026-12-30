@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { useAuth } from "../../../shared/auth/AuthProvider";
+import { useWorkspacePermissions } from "../../../shared/auth/WorkspacePermissions";
 import { money } from "../../../shared/ui/format";
 import {
   addCouponToPromotion,
@@ -35,8 +35,8 @@ function toInputDateTime(iso: string | null): string {
 }
 
 export function AdminPromotions() {
-  const { user } = useAuth();
-  const isAdmin = Boolean(user?.roles.includes("ADMIN"));
+  const { can } = useWorkspacePermissions();
+  const canManage = can("manage_promotions");
 
   const [items, setItems] = useState<PromotionRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,7 +55,7 @@ export function AdminPromotions() {
     try {
       const res = await fetchAdminPromotions({
         q: search.trim() || undefined,
-        status: isAdmin && statusFilter ? statusFilter : undefined,
+        status: canManage && statusFilter ? statusFilter : undefined,
         per_page: 30,
       });
       setItems(res.data || []);
@@ -167,9 +167,9 @@ export function AdminPromotions() {
         }}
       >
         <h1 style={{ margin: 0, color: "#102A43" }}>
-          {isAdmin ? "Quản lý khuyến mãi" : "Tra cứu khuyến mãi đang áp dụng"}
+          {canManage ? "Quản lý khuyến mãi" : "Tra cứu khuyến mãi đang áp dụng"}
         </h1>
-        {isAdmin && (
+        {canManage && (
           <button
             type="button"
             className="btn-primary"
@@ -184,7 +184,7 @@ export function AdminPromotions() {
         )}
       </div>
 
-      {!isAdmin && (
+      {!canManage && (
         <div
           className="card"
           style={{
@@ -217,7 +217,7 @@ export function AdminPromotions() {
         </div>
       )}
 
-      {isAdmin && showForm && (
+      {canManage && showForm && (
         <form
           onSubmit={handleSubmit}
           className="card"
@@ -400,7 +400,7 @@ export function AdminPromotions() {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Tìm theo tên chương trình hoặc mã coupon..."
         />
-        {isAdmin && (
+        {canManage && (
           <select
             className="input"
             style={{ width: "auto", minWidth: 160, fontSize: 16 }}
@@ -441,7 +441,7 @@ export function AdminPromotions() {
                 <th>Lượt dùng</th>
                 <th>Mã coupon</th>
                 <th>Trạng thái</th>
-                {isAdmin && <th>Thao tác</th>}
+                {canManage && <th>Thao tác</th>}
               </tr>
             </thead>
             <tbody>
@@ -487,7 +487,7 @@ export function AdminPromotions() {
                             {c.is_active ? "Bật" : "Tắt"} ({c.used_count}/
                             {c.usage_limit ?? "∞"})
                           </span>
-                          {isAdmin && (
+                          {canManage && (
                             <button
                               type="button"
                               className="btn-outline"
@@ -502,7 +502,7 @@ export function AdminPromotions() {
                           )}
                         </div>
                       ))}
-                      {isAdmin && (
+                      {canManage && (
                         <div style={{ display: "flex", gap: 6 }}>
                           <input
                             className="input"
@@ -543,7 +543,7 @@ export function AdminPromotions() {
                       {p.is_active ? "Đang áp dụng" : "Tạm dừng"}
                     </span>
                   </td>
-                  {isAdmin && (
+                  {canManage && (
                     <td>
                       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
                         <button

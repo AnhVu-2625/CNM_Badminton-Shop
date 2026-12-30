@@ -19,6 +19,7 @@ import { api } from "../../services/api";
 import { demoMode } from "../../services/demo";
 import type { User } from "../../types/index";
 import "../styles/storefront.css";
+import { store, storeDirections } from "../store";
 export function ModernShell({
   children,
   user,
@@ -92,7 +93,7 @@ export function ModernShell({
   return (
     <div className="shop">
       <a className="skip-content" href="#shop-main">Đến nội dung chính</a>
-      <div className="shop-topbar"><div className="container-page"><span><Truck size={14} /> Miễn phí vận chuyển từ 1.000.000₫</span><Link to="/utilities">Tìm dụng cụ phù hợp với bạn <ArrowUpRight size={13} /></Link></div></div>
+      <div className="shop-topbar"><div className="container-page"><span><Truck size={14} /> Miễn phí vận chuyển từ 1.000.000₫</span><a href={`tel:${store.phone}`}>Hotline: {store.phone}</a></div></div>
       <header className="shop-header">
         <div className="container-page shop-header-main">
           <Link className="shop-logo" to="/" aria-label="Badminton Shop - Trang chủ"><span className="original-wordmark">Badminton<span>Shop</span></span></Link>
@@ -106,13 +107,13 @@ export function ModernShell({
             <button className="mobile-nav-toggle" aria-label={open ? "Đóng menu" : "Mở menu"} aria-expanded={open} aria-controls="mobile-shop-menu" onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
           </div>
         </div>
-        <div className="shop-navigation"><div className="container-page"><nav aria-label="Điều hướng chính"><NavLink end to="/">Trang chủ</NavLink><Link to="/products" className={storeActive ? "active" : undefined} aria-current={storeActive ? "page" : undefined}>Cửa hàng</Link>{categories.slice(0, 3).map((c) => <Link key={c.slug} to={"/products?category=" + c.slug} className={selectedCategory === c.slug ? "active" : undefined} aria-current={selectedCategory === c.slug ? "page" : undefined}>{c.name}</Link>)}<NavLink to="/utilities">Tiện ích cầu lông</NavLink></nav><span className="nav-caption">Chọn đúng dụng cụ. Chơi hết mình.</span></div></div>
+        <div className="shop-navigation"><div className="container-page"><nav aria-label="Điều hướng chính"><NavLink end to="/">Trang chủ</NavLink><Link to="/products" className={storeActive ? "active" : undefined} aria-current={storeActive ? "page" : undefined}>Cửa hàng</Link>{categories.slice(0, 3).map((c) => <Link key={c.slug} to={"/products?category=" + c.slug} className={selectedCategory === c.slug ? "active" : undefined} aria-current={selectedCategory === c.slug ? "page" : undefined}>{c.name}</Link>)}<NavLink to="/utilities">Tiện ích cầu lông</NavLink></nav><a className="nav-caption" href="/#cua-hang">Địa chỉ cửa hàng ↗</a></div></div>
         {open && <div className="mobile-shop-menu" id="mobile-shop-menu"><form onSubmit={submit}><input className="input" aria-label="Tìm kiếm trên điện thoại" placeholder="Tìm sản phẩm…" value={q} onChange={(e) => setQ(e.target.value)} /><button aria-label="Tìm kiếm"><Search size={19} /></button></form><Link to="/">Trang chủ</Link><Link to="/products" className={storeActive ? "active" : undefined} aria-current={storeActive ? "page" : undefined}>Tất cả sản phẩm</Link>{categories.map((c) => <Link key={c.slug} to={"/products?category=" + c.slug} className={selectedCategory === c.slug ? "active" : undefined} aria-current={selectedCategory === c.slug ? "page" : undefined}>{c.name}<ChevronRight size={15} /></Link>)}<Link to="/utilities">Tiện ích cầu lông</Link><Link to={accountPath}>Tài khoản của tôi</Link></div>}
       </header>
       {demoMode && <div className="shop-demo"><span /> Bạn đang xem dữ liệu mẫu</div>}
       <main id="shop-main">{children}</main>
       <footer className="shop-footer"><div className="container-page footer-columns">
-        <div><Link className="shop-logo" to="/"><span className="original-wordmark">Badminton<span>Shop</span></span></Link><p>Dụng cụ phù hợp cho từng lối chơi.<br />Đồng hành cùng bạn trên sân cầu.</p></div>
+        <div><Link className="shop-logo" to="/"><span className="original-wordmark">Badminton<span>Shop</span></span></Link><p>Dụng cụ phù hợp cho từng lối chơi.</p><address>{store.address}</address><a href={`tel:${store.phone}`}>Hotline: {store.phone}</a><a href={storeDirections} target="_blank" rel="noopener noreferrer">Xem bản đồ & chỉ đường ↗</a></div>
         <div><h3>Cửa hàng</h3>{categories.slice(0, 4).map((c) => <Link key={c.slug} to={"/products?category=" + c.slug}>{c.name}</Link>)}</div>
         <div><h3>Tài khoản</h3><Link to={accountPath}>Hồ sơ của tôi</Link><Link to="/my-orders">Đơn hàng của tôi</Link><Link to="/cart">Giỏ hàng</Link>{!user && <Link to="/register">Tạo tài khoản</Link>}</div>
         <div><h3>Hỗ trợ chọn đồ</h3><Link to="/utilities">Tư vấn chọn vợt & size</Link><p>Thông tin phí vận chuyển và thanh toán được hiển thị khi đặt hàng.</p><div className="footer-payment"><span>COD</span><span>Stripe</span><ShieldCheck size={20} /></div></div>

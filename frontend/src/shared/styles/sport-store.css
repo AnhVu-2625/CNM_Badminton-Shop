@@ -1,0 +1,126 @@
+/* Storefront palette and type scale; management screens keep their own layout. */
+.shop.shop {
+  --sport-ink: #102d36;
+  --sport-muted: #526873;
+  --sport-teal: #087b80;
+  --sport-lime: #c4ec58;
+  --sport-edge: #dce5e7;
+  color: var(--sport-ink);
+  background: #f6f8f9;
+  font-size: 15px;
+  line-height: 1.65;
+}
+.shop :is(h1, h2, h3) { color: var(--sport-ink); }
+.shop > .shop-topbar { background: #102d36; color: #edf5f5; }
+.shop .original-wordmark { font-weight: 800; }
+.shop .shop-navigation nav :is(a, a.active) { font-size: 14px; font-weight: 650; }
+.shop .shop-navigation nav a.active { color: #086c72; box-shadow: inset 0 -3px var(--sport-lime); }
+.shop .nav-caption, .shop .modern-breadcrumb { color: #5b7079; }
+.shop :is(.btn-primary, .btn-outline, .shop-button) { min-height: 44px; border-radius: 8px; font-size: 14px; font-weight: 700; box-shadow: none; }
+.shop .btn-primary { color: white; background: var(--sport-teal); }
+.shop .btn-primary:hover { background: #06646a; }
+.shop .btn-outline { background: white; border: 1px solid #cbdadc; }
+.shop .btn-outline:hover { border-color: #087b80; background: #eff7f6; }
+.shop :is(input, select, textarea) { font-size: 15px; }
+.shop :is(a, button, input, select, textarea, summary):focus-visible { outline: 3px solid #087b80; outline-offset: 3px; }
+.shop .hero-panel { border-color: #d8e3e4; background: #eaf0f1; border-radius: 12px; }
+.shop .hero-photos > img { filter: none; box-shadow: none; transform: none; }
+.shop .hero-text h1 { font-weight: 800; letter-spacing: -1.4px; }
+.shop .hero-kicker { color: #3e6268; font-weight: 750; }
+.shop .hero-text > p { color: #425f69; font-size: 15px; }
+.shop .hero-buttons .shop-button { background: var(--sport-ink); color: white; border-left: 4px solid var(--sport-lime); }
+.shop .hero-buttons .shop-button:hover { background: #17434d; }
+.shop .shop-benefits { border-radius: 10px; border-color: var(--sport-edge); background: white; box-shadow: none; }
+.shop .shop-benefits strong { font-size: 14px; }
+.shop .shop-benefits span { color: var(--sport-muted); font-size: 13px; }
+.shop .shop-eyebrow { color: #326069; font-size: 11px; font-weight: 750; letter-spacing: 1.2px; }
+.shop .modern-heading h2 { font-size: clamp(23px, 2.2vw, 30px); letter-spacing: -.8px; }
+.shop .modern-category-tile { background: white; border-color: var(--sport-edge); border-radius: 10px; box-shadow: none; }
+.shop .modern-category-tile:hover { border-color: #709a9e; transform: translateY(-2px); }
+.shop .modern-product { border: 1px solid var(--sport-edge); border-radius: 10px; overflow: hidden; background: white; box-shadow: none; }
+.shop .modern-product:hover { border-color: #82a5a8; box-shadow: 0 5px 16px #102d360a; }
+.shop .modern-product-info { padding: 16px; }
+.shop .modern-product-info h3 { font-size: 15px; line-height: 1.5; font-weight: 700; min-height: 45px; letter-spacing: -.2px; }
+.shop .modern-brand, .shop .modern-category { color: #536b74; }
+.shop .modern-product-price { gap: 8px; flex-wrap: wrap; }
+.shop .modern-product-price strong { color: #102d36; font-size: 18px; font-weight: 800; }
+.shop .modern-product-tag { background: var(--sport-lime); color: #213608; font-size: 11px; font-weight: 750; }
+.shop .modern-catalog-intro, .shop .utilities-photo-header { background: #eaf0f1; border-color: #d8e3e4; border-radius: 12px; }
+.shop .modern-catalog-intro p, .shop .utilities-photo-header p { color: #425f69; font-size: 15px; }
+.shop .catalog-filter-panel { border-color: var(--sport-edge); border-radius: 10px; }
+.shop .catalog-category-tabs button { border-radius: 7px; font-size: 14px; }
+.shop .catalog-category-tabs button.active { color: white; background: #102d36; border-color: #102d36; box-shadow: inset 0 -3px var(--sport-lime); }
+.shop .product-detail-grid h1 { font-weight: 750; }
+.shop .product-purchase-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.shop .product-purchase-actions > * { padding: 12px; min-width: 0; white-space: normal; text-align: center; }
+.shop .mu h2 { font-weight: 700; }
+.shop .shop-footer { background: #102d36; }
+@media (max-width: 700px) {
+  .shop.shop { font-size: 14px; }
+  .shop .hero-text h1 { font-size: 32px; letter-spacing: -1px; }
+  .shop .hero-text > p, .shop .modern-catalog-intro p, .shop .utilities-photo-header p { font-size: 14px; }
+  .shop .modern-product-info { padding: 12px; }
+  .shop .modern-product-info h3 { font-size: 14px; min-height: 42px; }
+  .shop .modern-product-price strong { font-size: 16px; }
+  .shop :is(input, select, textarea) { font-size: 16px; }
+}
+/* Athletic orange storefront and full-width campaign banner. */
+.shop.shop { --sport-teal: #c83d13; --sport-lime: #ffb526; --ui-teal: #c83d13; --teal: #c83d13; background: #fafafa; }
+.shop .original-wordmark > span { color: #d74113; }
+.shop .shop-navigation { background: #d83d12; border-top: 0; }
+.shop .shop-navigation nav :is(a, a.active) { color: white; text-transform: uppercase; font-weight: 800; font-size: 13px; letter-spacing: .1px; }
+.shop .shop-navigation nav a:hover, .shop .shop-navigation nav a.active { color: white; background: #b8310c; box-shadow: inset 0 -3px #ffcc70; }
+.shop .shop-navigation .nav-caption { color: white; font-size: 12px; }
+.shop .shop-search button { background: #c83d13; }
+.shop .modern-hero.wide-sport-banner { width: 100%; max-width: none; padding: 0; margin: 0 0 24px; }
+.shop .wide-sport-banner .hero-panel { grid-template-columns: 1fr 1fr; min-height: clamp(390px, 32vw, 580px); border: 0; border-radius: 0; background: linear-gradient(115deg, #13252c 0%, #173640 55%, #203e43 100%); }
+.shop .wide-sport-banner .hero-text { align-self: center; padding: 48px clamp(24px, 6vw, 110px); }
+.shop .wide-sport-banner .hero-kicker { color: #ffbc68; font-size: 12px; letter-spacing: 1.8px; }
+.shop .wide-sport-banner .hero-text h1 { font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif; font-size: clamp(34px, 4.1vw, 68px); font-style: italic; font-weight: 850; line-height: 1.08; letter-spacing: -1.8px; text-transform: uppercase; color: white; }
+.shop .wide-sport-banner .hero-text > p { color: #e0eaeb; font-size: 15px; }
+.shop .wide-sport-banner .hero-buttons { margin-top: 28px; flex-wrap: wrap; }
+.shop .wide-sport-banner .hero-buttons .shop-button { background: #ed4a18; border: 0; color: white; border-radius: 4px; text-transform: uppercase; font-weight: 800; }
+.shop .wide-sport-banner .hero-secondary { color: white; }
+.shop .wide-sport-banner .hero-showcase { background: transparent; min-height: 390px; }
+.shop .wide-sport-banner .hero-racket-wrap { inset: 24px clamp(20px, 4vw, 70px) 24px 12px; border-radius: 6px; }
+.shop .wide-sport-banner .hero-photos { background: #fff; }
+.shop .wide-sport-banner .hero-photos > img { padding: 22px; transition: opacity .35s ease; }
+.shop .modern-heading h2, .shop .modern-catalog-intro h1, .shop .utilities-photo-header h1 { font-weight: 800; }
+.shop .modern-product-tag { color: #702500; background: #fff0dd; }
+.shop .catalog-category-tabs button.active { background: #c83d13; border-color: #c83d13; box-shadow: none; }
+.shop .modern-catalog-intro, .shop .utilities-photo-header { background: #fff4ed; border-color: #f0ded2; }
+.shop .shop-eyebrow { color: #a23816; }
+.shop .store-location { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.4fr); gap: 32px; margin-block: 24px 48px; align-items: stretch; scroll-margin-top: 180px; }
+.store-location-info { padding: 28px 0; }
+.store-location-info h2 { font-size: clamp(25px, 2.5vw, 34px); font-weight: 800; margin: 10px 0 16px; }
+.store-location-info p { color: #526873; }
+.store-location-info address { display: flex; gap: 12px; font-style: normal; margin-block: 22px 14px; }
+.store-location-info address svg { flex-shrink: 0; margin-top: 3px; color: #c83d13; }
+.store-location-phone { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; font-size: 22px; font-weight: 800; color: #b33611 !important; }
+.store-location iframe { width: 100%; height: 360px; border: 1px solid #dce5e7; border-radius: 10px; background: #eef1f2; }
+.shop .shop-footer address { font-style: normal; font-size: 13px; line-height: 1.8; margin-block: 12px; }
+@media (max-width: 1000px) { .shop .shop-navigation .nav-caption { display: none; } }
+@media (max-width: 700px) {
+ .shop .wide-sport-banner .hero-panel { display: grid; grid-template-columns: 1fr; min-height: 0; }
+ .shop .wide-sport-banner .hero-text { padding: 30px 24px; }
+ .shop .wide-sport-banner .hero-text h1 { font-size: clamp(32px, 8.8vw, 46px); }
+ .shop .wide-sport-banner .hero-showcase { height: 250px; min-height: 250px; }
+ .shop .wide-sport-banner .hero-racket-wrap { inset: 0 20px 20px; }
+ .shop .store-location { grid-template-columns: minmax(0, 1fr); gap: 8px; margin-block: 8px 32px; scroll-margin-top: 140px; }
+ .store-location-info { padding: 12px 0; }
+ .store-location iframe { height: 280px; }
+}
+@media (prefers-reduced-motion: reduce) { .shop .wide-sport-banner .hero-photos > img { transition: none; } }
+.shop .utilities-data-note { padding: 12px 16px; margin: 0 0 20px; border-left: 3px solid #c83d13; background: #fff4ed; color: #6c3c29; font-size: 13px; line-height: 1.7; }
+.shop .utilities-recommendations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
+.shop .mu article.utilities-recommendation { margin: 0; padding: 0; border: 1px solid #dce5e7; border-radius: 10px; overflow: hidden; min-width: 0; background: white; }
+.shop .utilities-recommendation-photo { display: flex; align-items: center; justify-content: center; width: 100%; height: 210px; background: #fff; border-bottom: 1px solid #eef1f2; }
+.shop .utilities-recommendation-photo img { width: 100%; height: 100%; padding: 16px; object-fit: contain; }
+.shop .utilities-recommendation-copy { padding: 16px; }
+.shop .utilities-recommendation-copy h3 { font-size: 16px; font-weight: 750; line-height: 1.5; margin: 0 0 8px; letter-spacing: -.3px; }
+.shop .utilities-recommendation-copy > a { text-decoration: none; }
+.shop .utilities-recommendation-price { color: #b33611; font-size: 17px; }
+.shop .utilities-recommendation-copy p { font-size: 13px; color: #526873; line-height: 1.7; margin: 10px 0 14px; }
+@media (max-width: 700px) { .shop .utilities-recommendations { grid-template-columns: minmax(0, 1fr); gap: 12px; } .shop .utilities-recommendation-photo { height: 190px; } }
+.shop .shoe-advice { padding: 20px; margin: 20px 0; background: #fff4ed; border: 1px solid #f0ded2; border-radius: 10px; } .shop .shoe-advice h3 { font-size: 20px; font-weight: 800; margin-bottom: 10px; } .shop .shoe-advice h4 { font-weight: 750; margin-top: 16px; } .shop .shoe-advice small { display: block; color: #684a3d; line-height: 1.7; margin-top: 16px; }
+.shoe-advice-choice { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 20px; padding: 16px; margin-block: 16px; background: white; border-radius: 10px; } .shoe-advice-photo { display: block; height: 150px; background: white; } .shoe-advice-photo img { width: 100%; height: 100%; object-fit: contain; } .shoe-advice-filters { margin-top: 18px; } .shoe-advice-filters summary { font-weight: 700; padding-block: 10px; } @media(max-width:600px) { .shoe-advice-choice { grid-template-columns: minmax(0,1fr); } }

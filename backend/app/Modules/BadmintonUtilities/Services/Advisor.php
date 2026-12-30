@@ -32,7 +32,7 @@ class Advisor
                     $p->radar = $this->radar($p);
                 }
 
-                return $p->only(['id', 'name', 'slug', 'price', 'brand', 'category', 'images', 'thumbnail', 'sizes', 'colors', 'stock', 'weights', 'weight', 'balance', 'stiffness', 'max_kg', 'radar']);
+                return $p->only(['id', 'name', 'slug', 'price', 'brand', 'category', 'images', 'thumbnail', 'variants', 'sizes', 'colors', 'stock', 'weights', 'weight', 'balance', 'stiffness', 'max_kg', 'radar']);
             });
     }
 

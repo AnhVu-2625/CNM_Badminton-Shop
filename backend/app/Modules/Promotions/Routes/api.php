@@ -7,7 +7,7 @@ Route::middleware(['auth:sanctum', 'role:CUSTOMER'])->group(function () {
     Route::post('coupons/validate', [PromotionController::class, 'validateCoupon']);
 });
 
-Route::middleware(['auth:sanctum', 'role:ADMIN,EMPLOYEE'])->prefix('admin')->group(function () {
+Route::middleware(['auth:sanctum', 'role:ADMIN,EMPLOYEE', \App\Modules\UserManagement\Http\Middleware\EnsurePermission::class.':manage_promotions'])->prefix('admin')->group(function () {
     Route::get('promotions', [PromotionController::class, 'index']);
     Route::get('promotions/{id}', [PromotionController::class, 'show']);
     Route::post('promotions', [PromotionController::class, 'store']);

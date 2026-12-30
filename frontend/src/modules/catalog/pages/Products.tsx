@@ -6,7 +6,7 @@ import "../../../shared/styles/storefront.css";
 import type { Brand, Category, Product } from "../../../types/index";
 import "../catalog-extra.css";
 import { ModernProductCard } from "../components/ProductCard";
-import { ProductIllustration } from "../components/ProductIllustration";
+import { HeroPhotos } from "../components/HeroPhotos";
 import { Skeletons } from "../components/Skeletons";
 import {
   fetchPublicBrands,
@@ -147,16 +147,11 @@ export function ModernProducts() {
       </div>
       <div className="modern-catalog-intro">
         <div>
-          <span className="shop-eyebrow">CỬA HÀNG CẦU LÔNG</span>
-          <h1>
-            Dụng cụ đúng chất.
-            <br />
-            <span>Phong độ đúng tầm.</span>
-          </h1>
+          <h1>Dụng cụ cầu lông</h1>
           <p>Lọc theo danh mục, thương hiệu và ngân sách của bạn.</p>
         </div>
         <div className="catalog-intro-art">
-          <ProductIllustration hero />
+          <HeroPhotos />
         </div>
       </div>
 

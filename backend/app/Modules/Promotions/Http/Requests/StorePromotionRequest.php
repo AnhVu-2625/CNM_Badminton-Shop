@@ -9,7 +9,7 @@ class StorePromotionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('ADMIN') ?? false;
+        return $this->user()?->hasPermission('manage_promotions') ?? false;
     }
 
     protected function prepareForValidation(): void

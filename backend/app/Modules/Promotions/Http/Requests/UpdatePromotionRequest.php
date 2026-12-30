@@ -9,7 +9,7 @@ class UpdatePromotionRequest extends FormRequest
 {
     public function authorize(): bool
     {
-        return $this->user()?->hasRole('ADMIN') ?? false;
+        return $this->user()?->hasPermission('manage_promotions') ?? false;
     }
 
     public function rules(): array

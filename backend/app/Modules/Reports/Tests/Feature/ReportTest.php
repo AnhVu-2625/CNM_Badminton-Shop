@@ -51,7 +51,7 @@ class ReportTest extends TestCase
         foreach (self::REPORTS as $path) {
             $this->report(null, $path)->assertUnauthorized();
             $this->report($this->customer, $path)->assertForbidden();
-            $this->report($this->staff, $path)->assertForbidden()->assertJsonPath('code', 'ADMIN_ONLY');
+            $this->report($this->staff, $path)->assertForbidden();
             $this->report($this->admin, $path)->assertOk();
         }
         // The refusal comes first, so wrong filters tell an outsider nothing.
@@ -60,10 +60,10 @@ class ReportTest extends TestCase
         $this->dashboard($this->customer)->assertForbidden();
     }
 
-    public function test_a_report_permission_on_the_employee_role_does_not_open_shop_revenue(): void
+    public function test_a_report_permission_on_the_employee_role_allows_reports(): void
     {
         Role::where('name', 'EMPLOYEE')->first()->permissions()->attach(Permission::where('name', 'view_reports')->value('id'));
-        $this->report($this->staff, 'sales')->assertForbidden();
+        $this->report($this->staff, 'sales')->assertOk();
     }
 
     public function test_locked_accounts_are_refused_even_with_a_valid_token(): void

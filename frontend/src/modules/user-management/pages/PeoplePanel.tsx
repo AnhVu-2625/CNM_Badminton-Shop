@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { Plus, RotateCw, History, ShieldCheck, Pencil, LockKeyhole, LockKeyholeOpen, Trash2 } from "lucide-react";
 import { api } from "../../../services/api";
 import { demoMode } from "../../../services/demo";
 import { useAuth } from "../../../shared/auth/AuthProvider";
@@ -103,7 +104,7 @@ function UsersApiPanel() {
     setMessage("");
   }
   return (
-    <section className="tv1-card">
+    <section className="tv1-card people-panel">
       <h2>{admin ? "Quản lý người dùng" : "Tra cứu khách hàng"}</h2>
       <div className="tv1-toolbar">
         <input
@@ -143,11 +144,11 @@ function UsersApiPanel() {
               setOpen(true);
             }}
           >
-            Thêm tài khoản
+            <Plus size={16} aria-hidden="true" /> Thêm tài khoản
           </button>
         )}
         <button disabled={loading || busy} onClick={() => void load()}>
-          Tải lại
+          <RotateCw size={15} aria-hidden="true" /> Tải lại
         </button>
       </div>
       {error && (
@@ -319,17 +320,18 @@ function UsersApiPanel() {
                     {p.email}
                     <small>{p.phone}</small>
                   </td>
-                  <td>{roles[roleOf(p)]}</td>
-                  <td>{p.status === "active" ? "Hoạt động" : "Đã khóa"}</td>
+                  <td><span className={`people-role people-role--${roleOf(p).toLowerCase()}`}>{roles[roleOf(p)]}</span></td>
+                  <td><span className={`people-status ${p.status === "active" ? "is-active" : "is-locked"}`}>{p.status === "active" ? "Hoạt động" : "Đã khóa"}</span></td>
                   {admin && (
                     <td>
                       <div className="tv1-actions">
-                        {roleOf(p) === "CUSTOMER" && <button disabled={busy} onClick={() => { setOpen(false); setDetail({ person: p, kind: "history" }); }}>Lịch sử mua</button>}
-                        {roleOf(p) === "EMPLOYEE" && <button disabled={busy} onClick={() => { setOpen(false); setDetail({ person: p, kind: "permissions" }); }}>Phân quyền</button>}
-                        <button disabled={busy} onClick={() => { setDetail(null); edit(p); }}>
-                          Sửa
+                        {roleOf(p) === "CUSTOMER" && <button className="people-action people-action--history" disabled={busy} onClick={() => { setOpen(false); setDetail({ person: p, kind: "history" }); }}><History size={14} aria-hidden="true" />Lịch sử mua</button>}
+                        {roleOf(p) === "EMPLOYEE" && <button className="people-action people-action--history" disabled={busy} onClick={() => { setOpen(false); setDetail({ person: p, kind: "permissions" }); }}><ShieldCheck size={14} aria-hidden="true" />Phân quyền</button>}
+                        <button className="people-action people-action--edit" disabled={busy} onClick={() => { setDetail(null); edit(p); }}>
+                          <Pencil size={14} aria-hidden="true" />Sửa
                         </button>
                         <button
+                          className={`people-action ${p.status === "active" ? "people-action--lock" : "people-action--unlock"}`}
                           disabled={busy}
                           onClick={() =>
                             void action(async () => {
@@ -346,9 +348,11 @@ function UsersApiPanel() {
                             })
                           }
                         >
+                          {p.status === "active" ? <LockKeyhole size={14} aria-hidden="true" /> : <LockKeyholeOpen size={14} aria-hidden="true" />}
                           {p.status === "active" ? "Khóa" : "Mở khóa"}
                         </button>
                         <button
+                          className="people-action people-action--delete"
                           disabled={busy}
                           onClick={() => {
                             if (window.confirm("Xóa tài khoản " + p.name + "?"))
@@ -363,7 +367,7 @@ function UsersApiPanel() {
                               });
                           }}
                         >
-                          Xóa
+                          <Trash2 size={14} aria-hidden="true" />Xóa
                         </button>
                       </div>
                     </td>

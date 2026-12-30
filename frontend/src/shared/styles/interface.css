@@ -459,3 +459,57 @@ button:disabled { cursor: not-allowed; opacity: .55; }
  .ak-dialog .catalog-image-drawer { padding: 16px; }
  .ak-dialog .catalog-image-drawer form .input { min-width: 0; width: 100%; flex-basis: 100% !important; }
 }
+
+/* Real catalog photography replaces decorative product drawings. */
+.shop .hero-racket-wrap { inset: 8%; width: 84%; height: 84%; background: #fff; border-radius: 24px; overflow: hidden; transform: none; }
+.shop .hero-racket-wrap .product-photo { width: 100%; height: 100%; max-width: 100%; max-height: 100%; object-fit: contain; transform: none; }
+.shop .category-art { background: #fff; border-radius: 14px; overflow: hidden; }
+.product-photo-missing { display: grid; place-items: center; width: 100%; height: 100%; min-height: 50px; color: #64748b; font-size: 12px; background: #f1f5f9; text-align: center; }
+.shop .tv1-profile-art img { object-fit: contain; background: #fff; border-radius: 24px; transform: none; filter: none; }
+.hero-photos { position: relative; width: 100%; height: 100%; min-height: 180px; background: white; }
+.hero-photos > img { position: absolute; inset: 0; width: 100%; height: 100%; padding: 20px; object-fit: contain; opacity: 0; transition: opacity .6s ease; }
+.hero-photos > img.is-current { opacity: 1; }
+.utilities-photo-header { display: grid; grid-template-columns: 1.4fr 1fr; gap: 24px; align-items: center; padding: 28px; margin-bottom: 24px; border: 1px solid #dde9e6; border-radius: 24px; background: #eaf3ef; }
+.utilities-photo-header h1 { margin: 10px 0; }
+.utilities-photo-header p { line-height: 1.7; color: #536b77; }
+.utilities-photo-pair { display: flex; gap: 12px; min-width: 0; }
+.utilities-photo-pair img { width: calc(50% - 6px); height: 200px; padding: 12px; background: white; object-fit: contain; border-radius: 16px; }
+@media (max-width: 600px) { .utilities-photo-header { grid-template-columns: 1fr; padding: 20px; gap: 12px; } .utilities-photo-pair img { height: 140px; } }
+@media (prefers-reduced-motion: reduce) { .hero-photos > img { transition: none; } }
+/* A simple two-column storefront banner. */
+.shop .hero-panel { min-height: 350px; grid-template-columns: 1.1fr 1fr; border: 1px solid #dde7e4; border-radius: 16px; background: #edf3ef; box-shadow: none; }
+.shop .hero-text { padding: clamp(28px, 4vw, 54px); color: #153d43; }
+.shop .hero-kicker { color: #52716b; font-size: 11px; letter-spacing: 1.2px; }
+.shop .hero-text h1 { color: #153d43; font-size: clamp(30px, 3.2vw, 46px); font-weight: 700; line-height: 1.2; letter-spacing: -1.3px; margin: 18px 0; }
+.shop .hero-text > p { color: #526b70; font-size: 14px; }
+.shop .hero-secondary { color: #244f54; font-size: 13px; }
+.shop .hero-buttons { gap: 20px; }
+.shop .hero-buttons .shop-button { background: #087e83; color: white; border-radius: 8px; box-shadow: none; }
+.shop .hero-showcase { background: #fff; min-height: 350px; clip-path: none; transform: none; border-radius: 0; }
+.shop .hero-showcase::before, .shop .hero-showcase::after, .shop .hero-court { display: none; }
+.shop .hero-racket-wrap { position: absolute; inset: 16px; width: auto; height: auto; border-radius: 0; box-shadow: none; clip-path: none; }
+@media (max-width: 700px) {
+ .shop .hero-panel { display: flex; flex-direction: column; min-height: 0; }
+ .shop .hero-text { padding: 28px 24px; }
+ .shop .hero-text h1 { font-size: 32px; }
+ .shop .hero-showcase { height: 260px; min-height: 260px; }
+ .shop .hero-racket-wrap { inset: 12px; width: auto; height: auto; }
+ .shop .hero-buttons { flex-wrap: wrap; gap: 16px; }
+}
+/* Compact page introductions match the storefront banner. */
+.shop .modern-breadcrumb { padding: 16px 0; }
+.shop .modern-catalog-intro { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 24px; padding: 20px 28px; min-height: 180px; border-radius: 12px; background: #edf3ef; }
+.shop .modern-catalog-intro h1, .shop .utilities-photo-header h1 { font-size: clamp(24px, 2.3vw, 32px); font-weight: 700; letter-spacing: -.8px; margin: 0 0 12px; line-height: 1.25; }
+.shop .modern-catalog-intro p, .shop .utilities-photo-header p { margin: 0; color: #526b70; font-size: 14px; line-height: 1.7; }
+.shop .catalog-intro-art { display: block; position: relative; top: auto; right: auto; width: 220px; height: 150px; opacity: 1; transform: none; border-radius: 8px; background: white; overflow: hidden; }
+.shop .catalog-intro-art .hero-photos { min-height: 0; }
+.shop .catalog-intro-art .hero-photos > img { padding: 10px; }
+.shop .utilities-photo-header { grid-template-columns: minmax(0, 1fr) 280px; padding: 20px 28px; gap: 24px; min-height: 180px; border-radius: 12px; background: #edf3ef; }
+.shop .utilities-photo-pair { gap: 10px; }
+.shop .utilities-photo-pair img { height: 150px; width: calc(50% - 5px); padding: 8px; border-radius: 8px; }
+@media (max-width: 600px) {
+ .shop .modern-catalog-intro, .shop .utilities-photo-header { grid-template-columns: minmax(0, 1fr); padding: 20px; gap: 16px; }
+ .shop .catalog-intro-art { width: 100%; height: 130px; }
+ .shop .utilities-photo-pair { max-width: 320px; width: 100%; }
+ .shop .utilities-photo-pair img { height: 110px; }
+}

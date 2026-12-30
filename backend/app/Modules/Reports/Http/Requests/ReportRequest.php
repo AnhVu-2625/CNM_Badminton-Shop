@@ -7,12 +7,13 @@ use App\Modules\Reports\Services\ReportPeriod;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 
-/** Shop-wide figures: admins only (specification, Module 13), checked before the filters are. */
+/** Reports require the effective view_reports permission, checked before filters. */
 class ReportRequest extends FormRequest
 {
     public function authorize(OrderAccess $access): bool
     {
-        $access->requireAdmin($this->user());
+        $access->requireActive($this->user());
+        abort_unless($this->user()->hasPermission('view_reports'), 403, 'Bạn chưa được cấp quyền xem báo cáo.');
 
         return true;
     }

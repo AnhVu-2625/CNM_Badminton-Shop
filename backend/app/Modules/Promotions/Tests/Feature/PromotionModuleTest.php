@@ -75,34 +75,16 @@ class PromotionModuleTest extends TestCase
         ])->assertStatus(422)->assertJson(['valid' => false, 'discount_amount' => 0]);
     }
 
-    public function test_employee_can_only_view_active_promotions_and_cannot_mutate_or_checkout_validate(): void
+    public function test_employee_requires_explicit_promotion_permission(): void
     {
-        [$activePromo] = $this->createPromoWithCoupon(['name' => 'Active Promo'], 'ACTIVE10');
-        [$pausedPromo] = $this->createPromoWithCoupon(['name' => 'Paused Promo', 'is_active' => false], 'PAUSED10');
-        [$expiredPromo] = $this->createPromoWithCoupon([
-            'name' => 'Expired Promo',
-            'ends_at' => now()->subDay(),
-        ], 'EXPIRED10');
-
         Sanctum::actingAs($this->employee);
-
-        // Employee index only returns currently valid active promotions
-        $res = $this->getJson('/api/v1/admin/promotions')->assertOk();
-        $ids = collect($res->json('data'))->pluck('id')->all();
-        $this->assertContains($activePromo->id, $ids);
-        $this->assertNotContains($pausedPromo->id, $ids);
-        $this->assertNotContains($expiredPromo->id, $ids);
-
-        // Employee can show active promo, but cannot inspect paused/expired promo
-        $this->getJson("/api/v1/admin/promotions/{$activePromo->id}")->assertOk();
-        $this->getJson("/api/v1/admin/promotions/{$pausedPromo->id}")->assertForbidden();
-        $this->getJson("/api/v1/admin/promotions/{$expiredPromo->id}")->assertForbidden();
-
-        // Employee cannot create, update, toggle, or validate at customer checkout
-        $this->postJson('/api/v1/admin/promotions', ['name' => 'Test', 'type' => 'fixed', 'value' => 10000])->assertForbidden();
-        $this->putJson("/api/v1/admin/promotions/{$activePromo->id}", ['name' => 'Edited'])->assertForbidden();
-        $this->patchJson("/api/v1/admin/promotions/{$activePromo->id}/status")->assertForbidden();
-        $this->postJson("/api/v1/admin/promotions/{$activePromo->id}/coupons", ['code' => 'NEWCODE'])->assertForbidden();
+        $this->getJson('/api/v1/admin/promotions')->assertForbidden();
+        $this->postJson('/api/v1/admin/promotions', [])->assertForbidden();
+        \App\Modules\UserManagement\Models\UserPermissionSetting::create([
+            'user_id' => $this->employee->id, 'permissions' => ['manage_promotions'],
+        ]);
+        $this->getJson('/api/v1/admin/promotions')->assertOk();
+        $this->postJson('/api/v1/admin/promotions', [])->assertUnprocessable();
         $this->postJson('/api/v1/coupons/validate', ['code' => 'ACTIVE10', 'subtotal' => 500000])->assertForbidden();
     }
 

@@ -15,7 +15,7 @@ class PromotionController extends Controller
 {
     public function index(Request $request)
     {
-        $isAdmin = $request->user()->hasRole('ADMIN');
+        $isAdmin = $request->user()->hasPermission('manage_promotions');
         $now = now();
 
         $query = Promotion::with([
@@ -61,7 +61,7 @@ class PromotionController extends Controller
 
     public function show(Request $request, $id)
     {
-        $isAdmin = $request->user()->hasRole('ADMIN');
+        $isAdmin = $request->user()->hasPermission('manage_promotions');
         $promo = Promotion::with(['coupons', 'conditions'])->findOrFail($id);
 
         if (! $isAdmin) {
@@ -80,7 +80,7 @@ class PromotionController extends Controller
 
     public function store(StorePromotionRequest $request)
     {
-        $this->ensureAdmin($request);
+        $this->ensurePromotionPermission($request);
         $data = $request->validated();
 
         $promo = DB::transaction(function () use ($data, $request) {
@@ -134,7 +134,7 @@ class PromotionController extends Controller
 
     public function update(UpdatePromotionRequest $request, $id)
     {
-        $this->ensureAdmin($request);
+        $this->ensurePromotionPermission($request);
         $promo = Promotion::with(['coupons', 'conditions'])->findOrFail($id);
         $data = $request->validated();
 
@@ -190,7 +190,7 @@ class PromotionController extends Controller
 
     public function toggleStatus(Request $request, $id)
     {
-        $this->ensureAdmin($request);
+        $this->ensurePromotionPermission($request);
         $promo = Promotion::findOrFail($id);
         $data = $request->validate(['is_active' => 'sometimes|boolean']);
 
@@ -208,7 +208,7 @@ class PromotionController extends Controller
 
     public function storeCoupon(Request $request, $id)
     {
-        $this->ensureAdmin($request);
+        $this->ensurePromotionPermission($request);
         $promo = Promotion::findOrFail($id);
 
         if ($request->has('code') && is_string($request->input('code'))) {
@@ -237,7 +237,7 @@ class PromotionController extends Controller
 
     public function toggleCouponStatus(Request $request, $couponId)
     {
-        $this->ensureAdmin($request);
+        $this->ensurePromotionPermission($request);
         $coupon = Coupon::findOrFail($couponId);
         $data = $request->validate(['is_active' => 'sometimes|boolean']);
 
@@ -295,10 +295,10 @@ class PromotionController extends Controller
         ]);
     }
 
-    private function ensureAdmin(Request $request): void
+    private function ensurePromotionPermission(Request $request): void
     {
-        if (! $request->user()?->hasRole('ADMIN')) {
-            abort(403, 'Chỉ quản trị viên mới có quyền chỉnh sửa khuyến mãi.');
+        if (! $request->user()?->hasPermission('manage_promotions')) {
+            abort(403, 'Bạn chưa được cấp quyền quản lý khuyến mãi.');
         }
     }
 

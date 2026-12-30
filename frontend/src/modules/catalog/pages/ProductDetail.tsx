@@ -1,6 +1,7 @@
 import { Star } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { checkoutPath } from "../../cart-checkout/services/cartLogic";
 import { api } from "../../../services/api";
 import { money } from "../../../shared/ui/format";
 import { isVideoMedia } from "../../../shared/media";
@@ -20,7 +21,10 @@ import { ProductTools } from "../../badminton-utilities/components/ProductTools"
 import type { Selection } from "../../badminton-utilities/services/shared";
 
 export function ProductDetail() {
+  const navigate = useNavigate();
   const { slug = "" } = useParams();
+  const [searchParams] = useSearchParams();
+  const requestedVariant = Number(searchParams.get("variant"));
   const [p, setP] = useState<Product | null>(null);
   const [ratingSummary, setRatingSummary] = useState<RatingSummary | null>(
     null,
@@ -51,7 +55,9 @@ export function ProductDetail() {
       setStringing(undefined);
       setRatingSummary(res.ratingSummary);
       setRelated(res.related);
-      setVariantId(res.product?.variants?.find((item) => (item.inventory?.quantity ?? 0) > 0)?.id ?? res.product?.variants?.[0]?.id ?? null);
+      setVariantId(res.product?.variants?.find((item) => item.id === requestedVariant)?.id
+        ?? res.product?.variants?.find((item) => (item.inventory?.quantity ?? 0) > 0)?.id
+        ?? res.product?.variants?.[0]?.id ?? null);
       setQty(1);
       setActiveImageIdx(0);
       setFailedImages({});
@@ -69,7 +75,7 @@ export function ProductDetail() {
     } finally {
       setLoading(false);
     }
-  }, [slug]);
+  }, [slug, requestedVariant]);
 
   useEffect(() => {
     loadProduct();
@@ -95,7 +101,7 @@ export function ProductDetail() {
   const v = p?.variants?.find((x) => x.id === variantId) || p?.variants?.[0];
   const stockQty = v?.inventory?.quantity ?? 0;
 
-  const add = async () => {
+  const add = async (checkout = false) => {
     if (!variantId || stockQty <= 0 || adding) return;
     if (!Number.isInteger(qty) || qty < 1 || qty > stockQty) {
       setCartErr("Số lượng phải là số nguyên từ 1 đến " + stockQty + ".");
@@ -111,6 +117,10 @@ export function ProductDetail() {
         localStorage.setItem("cart_token", r.data.cart_token);
       }
       window.dispatchEvent(new Event("shop-cart-change"));
+      if (checkout) {
+        navigate(checkoutPath([variantId]));
+        return;
+      }
       setMsg("Đã thêm vào giỏ hàng.");
     } catch (err) {
       setCartErr(extractCatalogError(err, "Không thể thêm vào giỏ hàng."));
@@ -360,7 +370,15 @@ export function ProductDetail() {
               type="button"
               className="btn-primary"
               disabled={adding || !variantId || stockQty <= 0}
-              onClick={add}
+              onClick={() => void add(true)}
+            >
+              {adding ? "Đang xử lý..." : "Mua ngay"}
+            </button>
+            <button
+              type="button"
+              className="btn-outline"
+              disabled={adding || !variantId || stockQty <= 0}
+              onClick={() => void add()}
             >
               {stockQty <= 0
                 ? "Hết hàng"

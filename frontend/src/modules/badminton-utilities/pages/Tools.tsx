@@ -1,4 +1,5 @@
 import { ComparePicker, type Choice } from "../components/ComparePicker";
+import { ProductArt } from "../../catalog/components/Art";
 import { useState, useEffect } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -97,13 +98,16 @@ export function Tools() {
   const [size, setSize] = useState("");
   const [busy, setBusy] = useState("options");
   const [err, setErr] = useState("");
+  const [errorSection, setErrorSection] = useState("");
   async function run(name: string, action: () => Promise<void>) {
     setBusy(name);
     setErr("");
+    setErrorSection("");
     try {
       await action();
     } catch (e) {
       setErr(problem(e));
+      setErrorSection(name);
     } finally {
       setBusy("");
     }
@@ -135,7 +139,16 @@ export function Tools() {
   }, [options]);
   return (
     <main className="mu container-page">
-      <h1>Tiện ích cầu lông</h1>
+      <header className="utilities-photo-header">
+        <div><h1>Tiện ích cầu lông</h1>
+          <p>Tìm cây vợt hợp lối chơi, so sánh dụng cụ và chọn size giày vừa chân.</p>
+        </div>
+        <div className="utilities-photo-pair">
+          <img src="/images/products/large/yonex-astrox-100zz.webp" alt="Vợt Yonex Astrox 100ZZ minh họa công cụ chọn và so sánh vợt" decoding="async" />
+          <img src="/images/products/large/kumpoo-kh-g712.webp" alt="Giày Kumpoo KH G712 minh họa công cụ so sánh và chọn size giày" decoding="async" />
+        </div>
+      </header>
+      <p className="utilities-data-note">Dữ liệu tham khảo để thử nghiệm: thông số vợt được quy đổi và bảng size mẫu chưa được đối chiếu đầy đủ với hãng. Hãy xác nhận thông số, giới hạn căng cước và thử size thực tế trước khi mua.</p>
       <nav className="mu-row">
         {["Chọn vợt", "So sánh vợt", "So sánh giày", "Size giày"].map(
           (name, i) => (
@@ -200,23 +213,33 @@ export function Tools() {
                   min="1"
                   required
                   placeholder="5.000.000"
+                  defaultValue={5000000}
                 />
               </label>
               <button className="btn-primary" disabled={!!busy}>
                 {busy === "quiz" ? "Đang tìm…" : "Gợi ý vợt"}
               </button>
             </form>
+            {err && errorSection === "quiz" && <p role="alert" className="mu-error">{err}</p>}
             {results?.length === 0 && (
               <p>Chưa có mẫu còn hàng trong ngân sách này.</p>
             )}
-            {results?.map((r) => (
-              <article key={r.id}>
-                <Link to={"/products/" + r.slug}>
-                  {r.name} · từ {money(r.price)}
-                </Link>
-                <div>{r.reason}</div>
-              </article>
-            ))}
+            {!!results?.length && <div className="utilities-recommendations" aria-label="Vợt được gợi ý">
+              {results.map((r) => {
+                const product = options.comparison.rackets.find((item) => item.id === r.id);
+                return <article key={r.id} className="utilities-recommendation">
+                  <Link to={"/products/" + r.slug} className="utilities-recommendation-photo" aria-label={`Xem ${r.name}`}>
+                    <ProductArt product={product ?? { name: r.name, slug: r.slug }} />
+                  </Link>
+                  <div className="utilities-recommendation-copy">
+                    <Link to={"/products/" + r.slug}><h3>{r.name}</h3></Link>
+                    <strong className="utilities-recommendation-price">Từ {money(r.price)}</strong>
+                    <p>{r.reason}</p>
+                    <Link to={"/products/" + r.slug} className="btn-outline">Xem sản phẩm</Link>
+                  </div>
+                </article>;
+              })}
+            </div>}
           </section>
           <ComparePicker
             items={options.comparison.rackets}
@@ -228,9 +251,11 @@ export function Tools() {
             <h2>Tìm size giày</h2>
             <form
               className="mu-grid"
-              onChange={() => setSize("")}
+              onChange={() => { setSize(""); setMatches([]); setErr(""); }}
               onSubmit={(e) => {
                 e.preventDefault();
+                setSize("");
+                setMatches([]);
                 const params = Object.fromEntries(
                   new FormData(e.currentTarget),
                 );
@@ -288,6 +313,7 @@ export function Tools() {
               </button>
             </form>
             <p aria-live="polite">{size}</p>
+            {err && errorSection === "size" && <p role="alert" className="mu-error">{err}</p>}
             {size &&
               (matches.length ? (
                 matches.map((p) => (
@@ -308,7 +334,7 @@ export function Tools() {
                 </p>
               ))}
           </section>
-          {err && (
+          {err && !errorSection && (
             <div className="mu-error" role="alert">
               {err}
             </div>
