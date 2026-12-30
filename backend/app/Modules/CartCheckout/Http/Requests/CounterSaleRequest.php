@@ -2,25 +2,22 @@
 
 namespace App\Modules\CartCheckout\Http\Requests;
 
+use App\Modules\CartCheckout\Http\Requests\Concerns\NormalizesPhone;
+use App\Modules\CartCheckout\Http\Requests\Concerns\ReadsIdempotencyKey;
 use App\Modules\CartCheckout\Services\CartService;
 use App\Modules\CartCheckout\Services\CounterSale;
 use Illuminate\Foundation\Http\FormRequest;
 
 class CounterSaleRequest extends FormRequest
 {
+    use NormalizesPhone, ReadsIdempotencyKey;
+
     /** Checked before the fields are, so an outsider learns nothing from the messages. */
     public function authorize(CounterSale $counter): bool
     {
         $counter->authorize($this->user());
 
         return true;
-    }
-
-    protected function prepareForValidation(): void
-    {
-        if (is_string($phone = $this->input('customer_phone'))) {
-            $this->merge(['customer_phone' => preg_replace(['/[\s.\-()]/', '/^\+?84/'], ['', '0'], $phone)]);
-        }
     }
 
     public function rules(): array

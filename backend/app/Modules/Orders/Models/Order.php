@@ -14,9 +14,46 @@ class Order extends Model
 {
     use SoftDeletes;
 
-    protected $fillable = ['code', 'user_id', 'customer_name', 'customer_email', 'customer_phone', 'shipping_address', 'billing_address', 'status', 'payment_status', 'payment_method', 'subtotal', 'discount_amount', 'shipping_fee', 'total', 'coupon_code', 'note', 'source', 'placed_at', 'confirmed_at', 'cancelled_at', 'completed_at', 'assigned_to', 'cancel_requested_at', 'cancel_reason'];
+    protected $fillable = [
+        'code',
+        'user_id',
+        'customer_name',
+        'customer_email',
+        'customer_phone',
+        'shipping_address',
+        'billing_address',
+        'status',
+        'payment_status',
+        'payment_method',
+        'subtotal',
+        'discount_amount',
+        'shipping_fee',
+        'total',
+        'coupon_code',
+        'note',
+        'source',
+        'placed_at',
+        'confirmed_at',
+        'cancelled_at',
+        'completed_at',
+        'assigned_to',
+        'cancel_requested_at',
+        'cancel_reason',
+    ];
 
-    protected $casts = ['shipping_address' => 'array', 'billing_address' => 'array', 'subtotal' => 'decimal:2', 'discount_amount' => 'decimal:2', 'shipping_fee' => 'decimal:2', 'total' => 'decimal:2', 'placed_at' => 'datetime', 'confirmed_at' => 'datetime', 'cancelled_at' => 'datetime', 'completed_at' => 'datetime', 'cancel_requested_at' => 'datetime'];
+    protected $casts = [
+        'shipping_address' => 'array',
+        'billing_address' => 'array',
+        'subtotal' => 'decimal:2',
+        'discount_amount' => 'decimal:2',
+        'shipping_fee' => 'decimal:2',
+        'total' => 'decimal:2',
+        'placed_at' => 'datetime',
+        'confirmed_at' => 'datetime',
+        'cancelled_at' => 'datetime',
+        'completed_at' => 'datetime',
+        'cancel_requested_at' => 'datetime',
+    ];
 
     /** Methods where the money has to arrive before the shop starts working on the order. */
     public const PREPAID = ['stripe', 'bank_transfer'];
@@ -56,6 +93,11 @@ class Order extends Model
         return $this->hasMany(OrderHistory::class)->orderBy('id');
     }
 
+    public function failedDeliveries()
+    {
+        return $this->hasMany(OrderHistory::class)->where('action', 'delivery_failed');
+    }
+
     public function assignee()
     {
         return $this->belongsTo(User::class, 'assigned_to')->withTrashed();
@@ -69,8 +111,14 @@ class Order extends Model
     /** When an unpaid bank transfer gives its stock back; null for every other order. */
     public function paymentDeadline(): ?Carbon
     {
-        return $this->payment_method === 'bank_transfer' && $this->payment_status === 'pending' && $this->status === 'pending'
-            ? ($this->placed_at ?? $this->created_at)->copy()->addHours(self::TRANSFER_HOURS) : null;
+        $isUnpaidTransfer = $this->payment_method === 'bank_transfer'
+            && $this->payment_status === 'pending'
+            && $this->status === 'pending';
+        if (! $isUnpaidTransfer) {
+            return null;
+        }
+
+        return ($this->placed_at ?? $this->created_at)->copy()->addHours(self::TRANSFER_HOURS);
     }
 
     public function stringReminder()

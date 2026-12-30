@@ -50,13 +50,19 @@ class SalesReport
     public function revenue(ReportPeriod $period): array
     {
         $sum = $this->revenueOrders($period)->toBase()
-            ->selectRaw('count(*) as orders, sum(total) as total, sum(subtotal) as goods, sum(discount_amount) as discount, sum(shipping_fee) as shipping')->first();
+            ->selectRaw('count(*) as orders, sum(total) as total, sum(subtotal) as goods')
+            ->selectRaw('sum(discount_amount) as discount, sum(shipping_fee) as shipping')
+            ->first();
         $orders = (int) $sum->orders;
         $total = $this->dong($sum->total);
 
         return [
-            'total' => $total, 'orders' => $orders, 'average' => $orders ? intdiv($total, $orders) : 0,
-            'goods' => $this->dong($sum->goods), 'discount' => $this->dong($sum->discount), 'shipping' => $this->dong($sum->shipping),
+            'total' => $total,
+            'orders' => $orders,
+            'average' => $orders ? intdiv($total, $orders) : 0,
+            'goods' => $this->dong($sum->goods),
+            'discount' => $this->dong($sum->discount),
+            'shipping' => $this->dong($sum->shipping),
         ];
     }
 
@@ -67,7 +73,11 @@ class SalesReport
         $day = ReportPeriod::shopDay('coalesce(completed_at, created_at)', $query->getConnection());
         $series = array_fill_keys($period->buckets(), ['revenue' => 0, 'orders' => 0]);
 
-        foreach ($query->toBase()->selectRaw("$day as day, sum(total) as revenue, count(*) as orders")->groupByRaw($day)->get() as $row) {
+        $rows = $query->toBase()
+            ->selectRaw("$day as day, sum(total) as revenue, count(*) as orders")
+            ->groupByRaw($day)
+            ->get();
+        foreach ($rows as $row) {
             $bucket = $period->bucket((string) $row->day);
             $series[$bucket]['revenue'] += $this->dong($row->revenue);
             $series[$bucket]['orders'] += (int) $row->orders;
@@ -79,10 +89,14 @@ class SalesReport
     /** @return list<array{from: string, to: string, revenue: int, orders: int}> the last weeks up to the end of the period, oldest first */
     public function weeks(ReportPeriod $period): array
     {
-        return array_map(fn ($days) => [
-            'from' => $days[0]['date'], 'to' => end($days)['date'],
-            'revenue' => array_sum(array_column($days, 'revenue')), 'orders' => array_sum(array_column($days, 'orders')),
-        ], array_chunk($this->series($period->lastWeeks(self::WEEKS)), 7));
+        $days = $this->series($period->lastWeeks(self::WEEKS));
+
+        return array_map(fn (array $week) => [
+            'from' => $week[0]['date'],
+            'to' => end($week)['date'],
+            'revenue' => array_sum(array_column($week, 'revenue')),
+            'orders' => array_sum(array_column($week, 'orders')),
+        ], array_chunk($days, 7));
     }
 
     /** @return list<list<int>> orders placed: one row per part of the day (see SLOTS), Monday to Sunday in each */
@@ -93,9 +107,15 @@ class SalesReport
         $hour = ReportPeriod::shopHour('created_at', $query->getConnection());
         $grid = array_fill(0, count(self::SLOTS), array_fill(0, 7, 0));
 
-        foreach ($query->toBase()->selectRaw("$day as day, $hour as hour, count(*) as orders")->groupByRaw("$day, $hour")->get() as $row) {
+        $rows = $query->toBase()
+            ->selectRaw("$day as day, $hour as hour, count(*) as orders")
+            ->groupByRaw("$day, $hour")
+            ->get();
+        foreach ($rows as $row) {
+            // The last slot that has already started at this hour.
             $slot = count(array_filter(self::SLOTS, fn ($start) => $start <= (int) $row->hour)) - 1;
-            $grid[$slot][(int) date('N', strtotime((string) $row->day)) - 1] += (int) $row->orders;
+            $weekday = (int) date('N', strtotime((string) $row->day)) - 1;
+            $grid[$slot][$weekday] += (int) $row->orders;
         }
 
         return $grid;
@@ -120,8 +140,13 @@ class SalesReport
 
         return [
             'total' => (int) $rows->sum('amount'),
-            'by_status' => collect(OrderWorkflow::LABELS)->map(fn ($label, $status) => (int) $rows->where('status', $status)->sum('amount'))->all(),
-            'by_payment' => $rows->groupBy('payment_method')->map(fn ($group) => (int) $group->sum('amount'))->sortDesc()->all(),
+            'by_status' => collect(OrderWorkflow::LABELS)
+                ->map(fn ($label, $status) => (int) $rows->where('status', $status)->sum('amount'))
+                ->all(),
+            'by_payment' => $rows->groupBy('payment_method')
+                ->map(fn ($orders) => (int) $orders->sum('amount'))
+                ->sortDesc()
+                ->all(),
             'excluded' => [
                 'cancelled' => $group($rows->where('status', 'cancelled')),
                 'needs_refund' => $group($rows->where('status', 'cancelled')->where('payment_status', 'paid')),
@@ -135,8 +160,11 @@ class SalesReport
     public function topProducts(ReportPeriod $period, int $limit = 10): array
     {
         return $this->productSales($period)->limit($limit)->get()->map(fn ($row) => [
-            'product_id' => $row->product_id === null ? null : (int) $row->product_id, 'name' => $row->name,
-            'quantity' => (int) $row->quantity, 'sales' => $this->dong($row->sales), 'orders' => (int) $row->orders,
+            'product_id' => $row->product_id === null ? null : (int) $row->product_id,
+            'name' => $row->name,
+            'quantity' => (int) $row->quantity,
+            'sales' => $this->dong($row->sales),
+            'orders' => (int) $row->orders,
         ])->all();
     }
 
@@ -152,17 +180,30 @@ class SalesReport
         $before = $this->productSales($period->previous())->get()->whereNotNull('product_id')->keyBy('product_id');
         $stock = $this->stock->ofProducts($ids);
 
-        return $sold->map(function ($row) use ($products, $before, $stock) {
+        $leaders = $sold->map(function ($row) use ($products, $before, $stock) {
             $product = $products[$row->product_id] ?? null;
             $category = $product?->category?->slug;
 
             return [
-                'product_id' => $product?->id, 'name' => $row->name, 'sku' => $product?->sku, 'thumbnail' => $product?->thumbnail,
-                'category' => $category, 'group' => in_array($category, self::GEAR) ? 'gear' : 'other',
-                'quantity' => (int) $row->quantity, 'orders' => (int) $row->orders, 'sales' => $this->dong($row->sales),
-                'previous_sales' => $this->dong($before[$row->product_id]->sales ?? 0), 'stock' => $stock[$row->product_id] ?? null,
+                'product_id' => $product?->id,
+                'name' => $row->name,
+                'sku' => $product?->sku,
+                'thumbnail' => $product?->thumbnail,
+                'category' => $category,
+                'group' => in_array($category, self::GEAR) ? 'gear' : 'other',
+                'quantity' => (int) $row->quantity,
+                'orders' => (int) $row->orders,
+                'sales' => $this->dong($row->sales),
+                'previous_sales' => $this->dong($before[$row->product_id]->sales ?? 0),
+                'stock' => $stock[$row->product_id] ?? null,
             ];
-        })->groupBy('group')->flatMap(fn ($group) => $group->take(self::LEADERS))->sortByDesc('sales')->values()->all();
+        });
+
+        return $leaders->groupBy('group')
+            ->flatMap(fn ($group) => $group->take(self::LEADERS))
+            ->sortByDesc('sales')
+            ->values()
+            ->all();
     }
 
     /** Best sellers from the same orders as the revenue. Line totals are before the order's coupon. */
@@ -172,8 +213,12 @@ class SalesReport
         $deletedName = 'case when product_id is null then product_name end';
 
         return OrderItem::query()->toBase()->whereIn('order_id', $this->revenueOrders($period)->select('id')->toBase())
-            ->selectRaw('product_id, max(product_name) as name, sum(quantity) as quantity, sum(line_total) as sales, count(distinct order_id) as orders')
-            ->groupByRaw("product_id, $deletedName")->orderByDesc('quantity')->orderByDesc('sales')->orderBy('name');
+            ->selectRaw('product_id, max(product_name) as name, count(distinct order_id) as orders')
+            ->selectRaw('sum(quantity) as quantity, sum(line_total) as sales')
+            ->groupByRaw("product_id, $deletedName")
+            ->orderByDesc('quantity')
+            ->orderByDesc('sales')
+            ->orderBy('name');
     }
 
     public function revenueOrders(ReportPeriod $period): Builder

@@ -9,7 +9,7 @@
 | M04 `CheckoutService::place()` | M06 `orders`, `order_items` | Tạo đơn, chụp lại tên, giá, địa chỉ; trừ tồn; tính lượt mã |
 | M06 `OrderWorkflow` | M04 `CheckoutService::release()` | Hủy đơn thì trả tồn và lượt mã đúng một lần |
 | M06 `UnpaidOrders` | M04, M06, M13 | Đơn chuyển khoản quá 24 giờ tự hủy khi mở giỏ, đặt hàng, đơn hàng, tổng quan hoặc báo cáo |
-| M06 `ListOrdersRequest::queue()` | M13 `DashboardReport` | Tổng quan và danh sách đơn dùng chung một cách lọc, nên số đếm luôn khớp trang mở ra |
+| M06 `OrderQueues::filter()` | M13 `DashboardReport` | Tổng quan và danh sách đơn dùng chung một cách lọc, nên số đếm luôn khớp trang mở ra |
 | M06 `status`, `payment_status`, `completed_at` | M13 `SalesReport` | Doanh thu chỉ gồm đơn hoàn thành và đã trả tiền |
 | M06 chi tiết đơn, "Mua lại" | M04 giỏ hàng | Thêm lại từng món, nêu lý do món không thêm được |
 | M13 báo cáo | M06 danh sách đơn | Bấm trạng thái để mở đúng các đơn trong kỳ |

@@ -31,8 +31,12 @@ class CounterSale
 
     public function allows(User $user): bool
     {
-        return $user->hasRole('ADMIN') || ($user->hasRole('EMPLOYEE')
-            && $user->roles()->whereHas('permissions', fn ($query) => $query->where('name', self::PERMISSION))->exists());
+        if ($user->hasRole('ADMIN')) {
+            return true;
+        }
+
+        return $user->hasRole('EMPLOYEE')
+            && $user->roles()->whereHas('permissions', fn ($query) => $query->where('name', self::PERMISSION))->exists();
     }
 
     public function authorize(User $user): void
@@ -48,8 +52,11 @@ class CounterSale
     {
         $words = preg_split('/\s+/u', mb_strtolower(trim((string) $search)), -1, PREG_SPLIT_NO_EMPTY);
         $variants = ProductVariant::query()->select('product_variants.*')
-            ->join('products', 'products.id', '=', 'product_variants.product_id')->whereNull('products.deleted_at')
-            ->where('products.status', 'active')->where('product_variants.is_active', true)
+            ->join('products', 'products.id', '=', 'product_variants.product_id')
+            ->leftJoin('inventories', 'inventories.variant_id', '=', 'product_variants.id')
+            ->whereNull('products.deleted_at')
+            ->where('products.status', 'active')
+            ->where('product_variants.is_active', true)
             ->with(['inventory', 'product.category:id,slug']);
         foreach ($words as $word) {
             $term = '%'.addcslashes($word, '%_\\').'%';
@@ -60,11 +67,19 @@ class CounterSale
             });
         }
 
-        return $variants->orderBy('products.name')->orderBy('product_variants.id')->limit(self::RESULTS)->get()
+        // Sold out variants cannot be picked, so they come last.
+        return $variants
+            ->orderByRaw('case when inventories.quantity > inventories.reserved_quantity then 0 else 1 end')
+            ->orderBy('products.name')->orderBy('product_variants.id')->limit(self::RESULTS)->get()
             ->map(fn (ProductVariant $variant) => [
-                'variant_id' => $variant->id, 'sku' => $variant->sku, 'name' => $variant->product->name, 'variant' => $variant->name,
-                'thumbnail' => $variant->product->thumbnail, 'category' => $variant->product->category?->slug,
-                'price' => $this->pricing->vnd($variant->price), 'available' => max(0, $this->carts->available($variant->inventory)),
+                'variant_id' => $variant->id,
+                'sku' => $variant->sku,
+                'name' => $variant->product->name,
+                'variant' => $variant->name,
+                'thumbnail' => $variant->product->thumbnail,
+                'category' => $variant->product->category?->slug,
+                'price' => $this->pricing->vnd($variant->price),
+                'available' => max(0, $this->carts->available($variant->inventory)),
             ]);
     }
 
@@ -74,11 +89,13 @@ class CounterSale
         [$order, $created] = DB::transaction(function () use ($staff, $data, $idempotencyKey) {
             // Makes one person's sales run one after another, so a double click finds the first sale below.
             User::whereKey($staff->id)->lockForUpdate()->first();
-            if ($idempotencyKey && $done = CheckoutAttempt::where('user_id', $staff->id)->where('idempotency_key', $idempotencyKey)->first()) {
-                return [$done->order, false];
+            if ($existing = CheckoutAttempt::findOrder($staff, $idempotencyKey)) {
+                return [$existing, false];
             }
 
-            $wanted = collect($data['items'])->mapWithKeys(fn ($item) => [(int) $item['variant_id'] => (int) $item['quantity']]);
+            /** @var Collection<int, int> $wanted quantity by variant id */
+            $wanted = collect($data['items'])
+                ->mapWithKeys(fn ($item) => [(int) $item['variant_id'] => (int) $item['quantity']]);
             // Same locking order as an online checkout, so the two cannot deadlock.
             $stock = Inventory::whereIn('variant_id', $wanted->keys())->orderBy('id')->lockForUpdate()->get()->keyBy('variant_id');
             $lines = $this->lines($wanted, $stock);
@@ -89,9 +106,7 @@ class CounterSale
             foreach ($wanted as $variantId => $quantity) {
                 $this->checkout->takeStock($stock[$variantId], $quantity, $order, $staff);
             }
-            if ($idempotencyKey) {
-                CheckoutAttempt::create(['user_id' => $staff->id, 'idempotency_key' => $idempotencyKey, 'order_id' => $order->id]);
-            }
+            CheckoutAttempt::remember($staff, $idempotencyKey, $order);
 
             return [$order, true];
         }, 3);
@@ -103,6 +118,12 @@ class CounterSale
         return [$order->load('items'), $created];
     }
 
+    /**
+     * Checks every wanted product and turns it into an order line.
+     *
+     * @param  Collection<int, int>  $wanted  quantity by variant id
+     * @param  Collection<int, Inventory>  $stock  locked rows by variant id
+     */
     private function lines(Collection $wanted, Collection $stock): Collection
     {
         $variants = ProductVariant::with('product')->findMany($wanted->keys())->keyBy('id');
@@ -110,7 +131,8 @@ class CounterSale
         return $wanted->map(function (int $quantity, int $id) use ($variants, $stock) {
             $variant = $variants->get($id);
             if (! $variant || ! $this->carts->isOnSale($variant)) {
-                throw new CartException('VARIANT_UNAVAILABLE', ($variant?->product?->name ?? 'Sản phẩm').' đã ngừng bán.', 409, ['variant_id' => $id, 'available' => 0]);
+                $name = $variant?->product?->name ?? 'Sản phẩm';
+                throw new CartException('VARIANT_UNAVAILABLE', "{$name} đã ngừng bán.", 409, ['variant_id' => $id, 'available' => 0]);
             }
             $available = max(0, $this->carts->available($stock->get($id)));
             if ($quantity > $available) {
@@ -124,9 +146,14 @@ class CounterSale
             $price = $this->pricing->vnd($variant->price);
 
             return [
-                'product_id' => $variant->product_id, 'variant_id' => $id, 'product_name' => $variant->product->name,
-                'variant_name' => $variant->name, 'sku' => $variant->sku, 'quantity' => $quantity,
-                'unit_price' => $price, 'line_total' => $price * $quantity,
+                'product_id' => $variant->product_id,
+                'variant_id' => $id,
+                'product_name' => $variant->product->name,
+                'variant_name' => $variant->name,
+                'sku' => $variant->sku,
+                'quantity' => $quantity,
+                'unit_price' => $price,
+                'line_total' => $price * $quantity,
             ];
         })->values();
     }
@@ -150,10 +177,17 @@ class CounterSale
             'source' => 'pos',
             // Employees only see their own and unassigned orders, so the seller keeps access to the sale.
             'assigned_to' => $staff->hasRole('ADMIN') ? null : $staff->id,
-            'placed_at' => $now, 'confirmed_at' => $now, 'completed_at' => $now,
+            'placed_at' => $now,
+            'confirmed_at' => $now,
+            'completed_at' => $now,
         ]);
         $order->items()->createMany($lines->all());
-        $order->payments()->create(['provider' => $data['payment_method'], 'amount' => $order->total, 'status' => 'paid', 'paid_at' => $now]);
+        $order->payments()->create([
+            'provider' => $data['payment_method'],
+            'amount' => $order->total,
+            'status' => 'paid',
+            'paid_at' => $now,
+        ]);
         $order->histories()->create(['actor_id' => $staff->id, 'action' => 'sold_at_counter', 'to_status' => 'completed']);
 
         return $order;

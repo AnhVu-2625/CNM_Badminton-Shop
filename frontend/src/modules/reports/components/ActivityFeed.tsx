@@ -21,7 +21,9 @@ export function ActivityFeed({ entries }: { entries: Activity[] }) {
             <li key={`${entry.at}-${entry.action}-${i}`}>
               <time dateTime={entry.at}>{clock(entry.at)}</time>
               <p>
-                {before} {entry.order ? <Link to={`/admin/orders/${entry.order.id}`}>{entry.order.code}</Link> : entry.subject}{after}
+                {before}{" "}
+                {entry.order ? <Link to={`/admin/orders/${entry.order.id}`}>{entry.order.code}</Link> : entry.subject}
+                {after}
                 {entry.note && <small>{entry.note}</small>}
               </p>
             </li>

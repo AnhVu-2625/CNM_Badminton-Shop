@@ -19,27 +19,44 @@ export function WeekCompare({ weeks }: { weeks: Week[] }) {
           <p>Chọn từng tuần để xem chi tiết doanh thu và số đơn hoàn tất.</p>
         </div>
         <div className="rp-switch is-teal" role="group" aria-label="Số liệu trên biểu đồ tuần">
-          <button type="button" aria-pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>Doanh thu</button>
-          <button type="button" aria-pressed={metric === "orders"} onClick={() => setMetric("orders")}>Số đơn</button>
+          <button type="button" aria-pressed={metric === "revenue"} onClick={() => setMetric("revenue")}>
+            Doanh thu
+          </button>
+          <button type="button" aria-pressed={metric === "orders"} onClick={() => setMetric("orders")}>
+            Số đơn
+          </button>
         </div>
       </header>
       <div className="rp-weeks">
         {weeks.map((item, i) => (
           <button
-            key={item.from} type="button" aria-pressed={i === picked} onClick={() => setPicked(i)}
+            key={item.from}
+            type="button"
+            aria-pressed={i === picked}
+            onClick={() => setPicked(i)}
             aria-label={`Tuần từ ${longDate(item.from)}: ${money(item.revenue)}, ${item.orders} đơn`}
           >
             {/* 34px is the label above the bar and its gap. */}
             <span>
               <b>{metric === "revenue" ? shortMoney(item.revenue) : `${item.orders} đơn`}</b>
-              <i className={values[i] > 0 && values[i] >= average ? "is-high" : undefined} style={{ height: `calc((100% - 34px) * ${values[i] / most})` }} />
+              <i
+                className={values[i] > 0 && values[i] >= average ? "is-high" : undefined}
+                style={{ height: `calc((100% - 34px) * ${values[i] / most})` }}
+              />
             </span>
-            <small>T{i + 1} ({shortDate(item.from)})</small>
+            <small>
+              T{i + 1} ({shortDate(item.from)})
+            </small>
           </button>
         ))}
       </div>
       <p className="rp-picked" aria-live="polite">
-        <span>Đang xem: <em>Tuần {picked + 1} ({shortDate(week.from)} đến {shortDate(week.to)})</em></span>
+        <span>
+          Đang xem:{" "}
+          <em>
+            Tuần {picked + 1} ({shortDate(week.from)} đến {shortDate(week.to)})
+          </em>
+        </span>
         <span>Doanh thu: {shortMoney(week.revenue)}</span>
         <em>Hoàn tất: {week.orders} đơn</em>
       </p>

@@ -31,3 +31,4 @@ __pycache__/
 
 # Private database backups
 /backups/
+frontend\_references

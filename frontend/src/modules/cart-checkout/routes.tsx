@@ -33,15 +33,17 @@ export const routes: RouteObject[] = [
   },
   // Counter sales need the real API; demo mode has its own management workspace.
   ...(!demoMode
-    ? [{
-        path: "/admin/counter",
-        element: (
-          <Guard roles={["ADMIN", "EMPLOYEE"]}>
-            <AdminLayout>
-              <CounterSale />
-            </AdminLayout>
-          </Guard>
-        ),
-      }]
+    ? [
+        {
+          path: "/admin/counter",
+          element: (
+            <Guard roles={["ADMIN", "EMPLOYEE"]}>
+              <AdminLayout>
+                <CounterSale />
+              </AdminLayout>
+            </Guard>
+          ),
+        },
+      ]
     : []),
 ];

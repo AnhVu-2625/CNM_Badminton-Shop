@@ -11,7 +11,11 @@ export function Steps({ current }: { current: 1 | 2 | 3 }) {
         const done = i + 1 < current;
         return (
           <Fragment key={label}>
-            {i > 0 && <li aria-hidden="true"><ChevronRight size={15} /></li>}
+            {i > 0 && (
+              <li aria-hidden="true">
+                <ChevronRight size={15} />
+              </li>
+            )}
             <li
               className={i + 1 === current ? "is-now" : done ? "is-done" : ""}
               aria-current={i + 1 === current ? "step" : undefined}

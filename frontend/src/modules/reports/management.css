@@ -136,13 +136,7 @@
   display: flex;
   gap: 16px;
   border-bottom: 1px solid #e5edf2;
-  background: repeating-linear-gradient(
-    to top,
-    transparent 0,
-    transparent 40px,
-    #edf2f6 41px,
-    #edf2f6 42px
-  );
+  background: repeating-linear-gradient(to top, transparent 0, transparent 40px, #edf2f6 41px, #edf2f6 42px);
 }
 .mg-chart-bars > div {
   flex: 1;

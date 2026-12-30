@@ -36,32 +36,38 @@ class ActivityLog
     {
         // Counter sales have a history entry that names the seller.
         return $orders->where('source', 'online')->orderByDesc('id')->limit(self::LIMIT)->get()
-            ->map(fn (Order $order) => $this->entry('order', 'placed', $order->placed_at ?? $order->created_at, $order->customer_name, $order));
+            ->map(fn (Order $order) => $this->entry(
+                'order', 'placed', $order->placed_at ?? $order->created_at, $order->customer_name, $order,
+            ));
     }
 
     private function handled(Builder $orders): Collection
     {
-        return OrderHistory::whereIn('order_id', $orders->select('id'))->with('actor:id,name,deleted_at')
-            ->orderByDesc('id')->limit(self::LIMIT)->get()
-            ->pipe(function (Collection $histories) {
-                $orders = Order::findMany($histories->pluck('order_id'))->keyBy('id');
+        $histories = OrderHistory::whereIn('order_id', $orders->select('id'))->with('actor:id,name,deleted_at')
+            ->orderByDesc('id')->limit(self::LIMIT)->get();
+        $orderOf = Order::findMany($histories->pluck('order_id'))->keyBy('id');
 
-                return $histories->map(fn (OrderHistory $history) => $this->entry(
-                    'order', $history->action, $history->created_at, $history->actor?->name, $orders[$history->order_id], note: $history->note,
-                ));
-            })->toBase();
+        return $histories->map(fn (OrderHistory $history) => $this->entry(
+            'order', $history->action, $history->created_at, $history->actor?->name,
+            $orderOf[$history->order_id], note: $history->note,
+        ))->toBase();
     }
 
     private function stock(): Collection
     {
-        $moves = StockTransaction::whereIn('type', self::STOCK_WORK)->with(['variant' => fn ($variant) => $variant->withTrashed()->with([
-            'product' => fn ($product) => $product->withTrashed(),
-        ])])->orderByDesc('created_at')->orderByDesc('id')->limit(self::LIMIT)->get();
+        $moves = StockTransaction::whereIn('type', self::STOCK_WORK)
+            ->with([
+                'variant' => fn ($variant) => $variant->withTrashed(),
+                'variant.product' => fn ($product) => $product->withTrashed(),
+            ])
+            ->orderByDesc('created_at')->orderByDesc('id')->limit(self::LIMIT)->get();
         $names = User::withTrashed()->whereIn('id', $moves->pluck('performed_by')->filter())->pluck('name', 'id');
 
         return $moves->map(fn (StockTransaction $move) => $this->entry(
             'stock', $move->type, $move->created_at, $names[$move->performed_by] ?? null,
-            subject: collect([$move->variant?->product?->name, $move->variant?->name])->filter()->implode(', '), quantity: $move->quantity, note: $move->note,
+            subject: collect([$move->variant?->product?->name, $move->variant?->name])->filter()->implode(', '),
+            quantity: $move->quantity,
+            note: $move->note,
         ))->toBase();
     }
 
@@ -80,11 +86,25 @@ class ActivityLog
             })->toBase();
     }
 
-    private function entry(string $type, string $action, mixed $at, ?string $actor, ?Order $order = null, ?string $subject = null, ?int $quantity = null, ?string $note = null): array
-    {
+    private function entry(
+        string $type,
+        string $action,
+        mixed $at,
+        ?string $actor,
+        ?Order $order = null,
+        ?string $subject = null,
+        ?int $quantity = null,
+        ?string $note = null,
+    ): array {
         return [
-            'type' => $type, 'action' => $action, 'at' => $at, 'actor' => $actor, 'order' => $order?->only(['id', 'code']),
-            'subject' => $subject, 'quantity' => $quantity, 'note' => $note,
+            'type' => $type,
+            'action' => $action,
+            'at' => $at,
+            'actor' => $actor,
+            'order' => $order?->only(['id', 'code']),
+            'subject' => $subject,
+            'quantity' => $quantity,
+            'note' => $note,
         ];
     }
 }

@@ -1,3 +1,4 @@
+import { matchesOrder } from "../services/orderLogic";
 import type { DemoHandler } from "../../../shared/api/demoTypes";
 import { managementKey, readManagement } from "../../../shared/demo/store";
 import { demoSession } from "../../authentication/demo/session";
@@ -63,8 +64,11 @@ export const handler: DemoHandler = async ({ path, method, params, body, respons
 
   if (!id) {
     const status = params.get("status");
-    const data = mine.filter((o) => !status || o.status === status).map(toCustomerOrder);
-    return response({ data, current_page: 1, last_page: 1, total: data.length });
+    const found = mine.map(toCustomerOrder).filter((o) => matchesOrder(o, params.get("q") ?? ""));
+    const counts: Record<string, number> = {};
+    for (const order of found) counts[order.status] = (counts[order.status] ?? 0) + 1;
+    const data = found.filter((o) => !status || o.status === status);
+    return response({ data, counts, current_page: 1, last_page: 1, total: data.length });
   }
   const order = mine.find((o) => o.id === Number(id));
   if (!order) return fail("Không tìm thấy đơn hàng.", 404);

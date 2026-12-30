@@ -3,7 +3,15 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 export type DialogField = { name: string; label: string; required?: boolean; multiline?: boolean };
 
 /** Asks for the details an action needs, keeps itself open and shows the reason when the server refuses. */
-export function ActionDialog({ title, children, fields, confirm, danger, onConfirm, onClose }: {
+export function ActionDialog({
+  title,
+  children,
+  fields,
+  confirm,
+  danger,
+  onConfirm,
+  onClose,
+}: {
   title: string;
   children?: ReactNode;
   fields: DialogField[];
@@ -49,14 +57,27 @@ export function ActionDialog({ title, children, fields, confirm, danger, onConfi
           };
           return (
             <div key={field.name}>
-              <label className="label" htmlFor={shared.id}>{field.label}{!field.required && " (nếu có)"}</label>
-              {field.multiline ? <textarea {...shared} rows={3} maxLength={500} /> : <input {...shared} maxLength={120} />}
+              <label className="label" htmlFor={shared.id}>
+                {field.label}
+                {!field.required && " (nếu có)"}
+              </label>
+              {field.multiline ? (
+                <textarea {...shared} rows={3} maxLength={500} />
+              ) : (
+                <input {...shared} maxLength={120} />
+              )}
             </div>
           );
         })}
-        {error && <p className="od-alert" role="alert">{error}</p>}
+        {error && (
+          <p className="od-alert" role="alert">
+            {error}
+          </p>
+        )}
         <div className="od-buttons">
-          <button type="button" className="btn-outline" onClick={onClose}>Đóng</button>
+          <button type="button" className="btn-outline" onClick={onClose}>
+            Đóng
+          </button>
           <button type="submit" className={danger ? "btn-primary is-danger" : "btn-primary"} disabled={busy}>
             {busy ? "Đang xử lý…" : confirm}
           </button>

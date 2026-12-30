@@ -22,7 +22,7 @@ Bán tại quầy (`/admin/counter/*`) dành cho Admin và nhân viên có quy�
 | PATCH | `/cart/items/{id}` | `{quantity}` từ 1 đến 99 |
 | DELETE | `/cart/items/{id}` | Bỏ một dòng |
 | DELETE | `/cart` | Xóa toàn bộ dòng (route mới) |
-| GET | `/checkout?coupon_code=` | Xem trước: giỏ, tổng tiền, mã giảm giá, địa chỉ đã lưu, phương thức thanh toán (route mới) |
+| GET | `/checkout?coupon_code=&variant_ids[]=` | Xem trước: giỏ, tổng tiền, mã giảm giá, mã gợi ý (`offers`), địa chỉ đã lưu, phương thức thanh toán (route mới) |
 | POST | `/checkout` | Đặt hàng |
 | GET | `/admin/counter/products?q=` | Phân loại đang bán để chọn tại quầy, tối đa 24 dòng. Tìm theo tên, phân loại, SKU, phải khớp mọi từ (route mới) |
 | POST | `/admin/counter/orders` | Tạo đơn tại quầy (route mới) |
@@ -31,6 +31,25 @@ Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 
 - `items[]`: `quantity`, `unit_price` (giá hiện tại), `previous_price` (giá lúc thêm, chỉ có khi giá đã đổi), `line_total`, `max_quantity`, `issue` (`unavailable`, `out_of_stock`, `insufficient_stock` hoặc `null`), `issue_message`, `variant.product`.
 - `summary`: `subtotal`, `discount`, `shipping_fee`, `total`, `free_shipping_remaining`, `item_count`, `has_issues`.
+
+### Mã gợi ý và giờ vàng
+
+`GET /checkout` trả `offers[]`, mã dùng được đứng trước, giảm nhiều nhất lên đầu:
+
+- `state`: `ready` (dùng được ngay), `locked` (cần mua thêm `missing` đồng), `upcoming` (chưa đến giờ vàng).
+- `code`, `name`, `percent`, `discount` (số tiền giảm), `min_order`.
+- `golden_hour`: `null` hoặc `{hours, is_open, starts, closes_in}`. `closes_in` là số giây còn lại.
+
+Mã khách không thể dùng (đã dùng, hết lượt, chỉ dành cho khách mới) không xuất hiện trong danh sách.
+
+Hai loại điều kiện trong bảng `promotion_conditions` do M04 kiểm tra:
+
+| `condition_type` | `condition_value` | Ý nghĩa |
+|---|---|---|
+| `time_window` | `{"from": "19:00", "to": "22:00", "days": [6, 7]}` | Chỉ dùng trong khung giờ Việt Nam. `days` từ 1 (thứ hai) đến 7, bỏ trống là mọi ngày. Khung giờ được qua nửa đêm. Mỗi tài khoản dùng một lần trong mỗi khung giờ |
+| `unlisted` | không cần | Mã vẫn dùng được khi nhập tay nhưng không được gợi ý |
+
+Giờ vàng được kiểm tra lại lúc đặt hàng, ngoài giờ trả 422 `COUPON_INVALID`. Mã mẫu: `GIOVANG50` (19:00–22:00), `TRUA30` (11:00–13:00), `SMASH100` (đơn từ 2.000.000₫).
 
 ### POST /checkout
 
@@ -50,6 +69,7 @@ Phản hồi giỏ: `{data: {id, items[], summary}, cart_token, merged_lines}`.
 ```
 
 - Gửi `address_id`, hoặc bộ `customer_name`, `customer_phone`, `shipping_address`.
+- `variant_ids` (tùy chọn, 1–200 mã phân loại): chỉ đặt các phân loại này trong giỏ, phần còn lại giữ nguyên. Không gửi thì đặt cả giỏ. Mã không có trong giỏ bị bỏ qua, không còn mã nào thì trả 422 `CART_EMPTY`.
 - Hàng đặt luôn lấy từ giỏ trên server. `items`, `total`, `payment_status` gửi từ trình duyệt bị bỏ qua.
 - `expected_total` là số tiền khách đang nhìn thấy. Chỉ dùng để so sánh, không dùng để tính tiền.
 - Header `Idempotency-Key` (8–64 ký tự): gửi lại cùng khóa trả về đúng đơn cũ với mã 200, đơn mới là 201.

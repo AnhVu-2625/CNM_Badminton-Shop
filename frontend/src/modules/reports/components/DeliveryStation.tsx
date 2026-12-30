@@ -12,16 +12,35 @@ export function DeliveryStation({ delivery: { waiting, moving, next, shipping } 
       <header>
         <div>
           <h2>Trạm đóng gói & giao hàng</h2>
-          <p>{moving} đơn đang giao • {waiting} đơn chờ gửi</p>
+          <p>
+            {moving} đơn đang giao • {waiting} đơn chờ gửi
+          </p>
         </div>
         <img src={station} alt="" />
       </header>
       <div>
         {shipping.map((parcel) => (
           <Link key={parcel.id} className="rp-parcel" to={`/admin/orders/${parcel.id}`}>
-            <p><strong>{parcel.carrier || "Đang giao"} • {parcel.customer_name}</strong><b>{step + 1}/{TRACK_LABELS.length}</b></p>
-            <span>{[parcel.code, parcel.tracking_code && `Vận đơn ${parcel.tracking_code}`, `gửi ${waitText(parcel.since)} trước`].filter(Boolean).join(" • ")}</span>
-            <i><i style={{ width: `${((step + 1) / TRACK_LABELS.length) * 100}%` }} /></i>
+            <p>
+              <strong>
+                {parcel.carrier || "Đang giao"} • {parcel.customer_name}
+              </strong>
+              <b>
+                {step + 1}/{TRACK_LABELS.length}
+              </b>
+            </p>
+            <span>
+              {[
+                parcel.code,
+                parcel.tracking_code && `Vận đơn ${parcel.tracking_code}`,
+                `gửi ${waitText(parcel.since)} trước`,
+              ]
+                .filter(Boolean)
+                .join(" • ")}
+            </span>
+            <i>
+              <i style={{ width: `${((step + 1) / TRACK_LABELS.length) * 100}%` }} />
+            </i>
           </Link>
         ))}
         {!shipping.length && <p className="rp-empty">Chưa có đơn nào đang giao.</p>}
@@ -31,8 +50,12 @@ export function DeliveryStation({ delivery: { waiting, moving, next, shipping } 
           <ol>
             {next.map((parcel) => (
               <li key={parcel.id}>
-                <Link to={`/admin/orders/${parcel.id}`}>{parcel.code} • {parcel.items} sản phẩm</Link>
-                <small className={parcel.cancel_requested ? "is-urgent" : undefined}>{parcel.cancel_requested ? "Khách yêu cầu hủy" : `Chờ ${waitText(parcel.since)}`}</small>
+                <Link to={`/admin/orders/${parcel.id}`}>
+                  {parcel.code} • {parcel.items} sản phẩm
+                </Link>
+                <small className={parcel.cancel_requested ? "is-urgent" : undefined}>
+                  {parcel.cancel_requested ? "Khách yêu cầu hủy" : `Chờ ${waitText(parcel.since)}`}
+                </small>
               </li>
             ))}
           </ol>

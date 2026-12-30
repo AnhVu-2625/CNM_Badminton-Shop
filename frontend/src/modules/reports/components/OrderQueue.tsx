@@ -3,8 +3,8 @@ import { Link } from "react-router-dom";
 import { money } from "../../../shared/ui/format";
 import { toProblem } from "../../cart-checkout/services/cartApi";
 import { fetchOrders, moveOrder, type StaffOrder, type StaffPage } from "../../orders/services/orderApi";
-import { queueLink, statusLabel } from "../../orders/services/orderLogic";
-import { deliveryText, itemsText, PAYMENT_SHORT } from "../services/reportLogic";
+import { deliveryText, queueLink, statusLabel } from "../../orders/services/orderLogic";
+import { itemsText, PAYMENT_SHORT } from "../services/reportLogic";
 
 type Tab = { id: string; label: string; filter: { queue?: string; status?: string }; empty: string };
 const TABS: Tab[] = [
@@ -24,8 +24,12 @@ export function OrderQueue({ version, onChanged }: { version: number; onChanged:
   const load = useCallback(() => {
     const ticket = ++latest.current;
     fetchOrders({ ...tab.filter, per_page: 5 })
-      .then((next) => { if (ticket === latest.current) setPage(next); })
-      .catch((e) => { if (ticket === latest.current) setNotice({ text: toProblem(e).message, failed: true }); });
+      .then((next) => {
+        if (ticket === latest.current) setPage(next);
+      })
+      .catch((e) => {
+        if (ticket === latest.current) setNotice({ text: toProblem(e).message, failed: true });
+      });
   }, [tab]);
   useEffect(load, [load, version]);
 
@@ -49,12 +53,31 @@ export function OrderQueue({ version, onChanged }: { version: number; onChanged:
         </div>
         <div className="rp-tabs" role="group" aria-label="Lọc đơn hàng">
           {TABS.map((item) => (
-            <button key={item.id} type="button" aria-pressed={item.id === tab.id} onClick={() => { setTab(item); setPage(null); setNotice(null); }}>{item.label}</button>
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={item.id === tab.id}
+              onClick={() => {
+                setTab(item);
+                setPage(null);
+                setNotice(null);
+              }}
+            >
+              {item.label}
+            </button>
           ))}
         </div>
       </header>
-      {notice && <p className={notice.failed ? "rp-alert" : "rp-ok"} role={notice.failed ? "alert" : "status"}>{notice.text}</p>}
-      {!page && !notice?.failed && <p className="rp-empty" role="status">Đang tải đơn hàng…</p>}
+      {notice && (
+        <p className={notice.failed ? "rp-alert" : "rp-ok"} role={notice.failed ? "alert" : "status"}>
+          {notice.text}
+        </p>
+      )}
+      {!page && !notice?.failed && (
+        <p className="rp-empty" role="status">
+          Đang tải đơn hàng…
+        </p>
+      )}
       {page && !page.data.length && <p className="rp-empty">{tab.empty}</p>}
       {page && page.data.length > 0 && (
         <ul>
@@ -65,25 +88,45 @@ export function OrderQueue({ version, onChanged }: { version: number; onChanged:
                   <code>{order.code}</code>
                   <OrderBadge order={order} />
                 </p>
-                <strong>{order.customer_name} • {itemsText(order.items)}</strong>
-                <small>{[deliveryText(order.shipping_address), order.payment_status === "paid" ? `Đã thanh toán (${PAYMENT_SHORT[order.payment_method]})` : PAYMENT_SHORT[order.payment_method]].filter(Boolean).join(" • ")}</small>
+                <strong>
+                  {order.customer_name} • {itemsText(order.items)}
+                </strong>
+                <small>{[deliveryText(order.shipping_address), paymentText(order)].filter(Boolean).join(" • ")}</small>
               </div>
               <span>{money(Number(order.total))}</span>
-              {order.next.includes("confirmed") ? (
-                <button type="button" className="rp-approve" disabled={busy !== null} aria-label={`Duyệt đơn ${order.code}`} onClick={() => approve(order)}>
+              {order.next.includes("confirmed") && (
+                <button
+                  type="button"
+                  className="rp-approve"
+                  disabled={busy !== null}
+                  aria-label={`Duyệt đơn ${order.code}`}
+                  onClick={() => approve(order)}
+                >
                   {busy === order.id ? "Đang duyệt…" : "Duyệt đơn"}
                 </button>
-              ) : null}
-              <Link className="rp-ghost" to={`/admin/orders/${order.id}`} aria-label={`Chi tiết đơn ${order.code}`}>Chi tiết</Link>
+              )}
+              <Link className="rp-ghost" to={`/admin/orders/${order.id}`} aria-label={`Chi tiết đơn ${order.code}`}>
+                Chi tiết
+              </Link>
             </li>
           ))}
         </ul>
       )}
       {page && page.total > page.data.length && (
-        <Link className="rp-more" to={tab.filter.queue ? queueLink(tab.filter.queue) : `/admin/orders?status=${tab.filter.status}`}>Xem tất cả {page.total} đơn</Link>
+        <Link
+          className="rp-more"
+          to={tab.filter.queue ? queueLink(tab.filter.queue) : `/admin/orders?status=${tab.filter.status}`}
+        >
+          Xem tất cả {page.total} đơn
+        </Link>
       )}
     </section>
   );
+}
+
+function paymentText(order: StaffOrder) {
+  const method = PAYMENT_SHORT[order.payment_method];
+  return order.payment_status === "paid" ? `Đã thanh toán (${method})` : method;
 }
 
 function OrderBadge({ order }: { order: StaffOrder }) {

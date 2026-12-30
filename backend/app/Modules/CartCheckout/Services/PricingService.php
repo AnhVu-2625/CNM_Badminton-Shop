@@ -23,7 +23,8 @@ class PricingService
     public function totals(int $subtotal, int $discount = 0): array
     {
         $discount = min($discount, $subtotal);
-        $shipping = $subtotal === 0 || $subtotal >= self::FREE_SHIPPING_FROM ? 0 : self::SHIPPING_FEE;
+        $isFree = $subtotal === 0 || $subtotal >= self::FREE_SHIPPING_FROM;
+        $shipping = $isFree ? 0 : self::SHIPPING_FEE;
 
         return [
             'subtotal' => $subtotal,

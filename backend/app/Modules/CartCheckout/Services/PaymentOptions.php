@@ -14,14 +14,18 @@ class PaymentOptions
 
     public function all(): array
     {
-        $transfer = $this->transfer->available();
         $stripe = Route::has(self::STRIPE_ROUTE) && filled(config('services.stripe.secret'));
 
         return [
-            ['id' => 'cod', 'available' => true, 'reason' => null],
-            ['id' => 'bank_transfer', 'available' => $transfer, 'reason' => $transfer ? null : 'Shop chưa cập nhật tài khoản nhận chuyển khoản.'],
-            ['id' => 'stripe', 'available' => $stripe, 'reason' => $stripe ? null : 'Thanh toán thẻ đang được hoàn thiện.'],
+            $this->option('cod', true),
+            $this->option('bank_transfer', $this->transfer->available(), 'Shop chưa cập nhật tài khoản nhận chuyển khoản.'),
+            $this->option('stripe', $stripe, 'Thanh toán thẻ đang được hoàn thiện.'),
         ];
+    }
+
+    private function option(string $id, bool $available, ?string $whyNot = null): array
+    {
+        return ['id' => $id, 'available' => $available, 'reason' => $available ? null : $whyNot];
     }
 
     public function accepts(string $method): bool

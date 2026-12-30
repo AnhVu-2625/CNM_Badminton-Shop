@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { activityText, axisTop, change, clock, countTop, deliveryText, exportName, heat, itemsText, labelStep, leadersOf, linePoints, longDate, percent, presets, rangeProblem, shopToday, shortDate, shortMoney, signedPercent, stockBadge, waitText } from "../services/reportLogic.ts";
+import { activityText, axisTop, change, clock, countTop, exportName, heat, itemsText, labelStep, leadersOf, linePoints, longDate, percent, presets, rangeProblem, shopToday, shortDate, shortMoney, signedPercent, stockBadge, waitText } from "../services/reportLogic.ts";
+import { deliveryText } from "../../orders/services/orderLogic.ts";
 
 const ranges = (today) => Object.fromEntries(presets(today).map((p) => [p.label, p.range]));
 

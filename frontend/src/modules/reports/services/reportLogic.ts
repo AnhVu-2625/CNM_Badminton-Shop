@@ -17,7 +17,10 @@ export function presets(today: string): { label: string; range: Range }[] {
   const quarter = Math.ceil(Number(today.slice(5, 7)) / 3);
   const lastMonthEnd = shift(monthStart, -1);
   return [
-    { label: `Quý ${quarter}/${today.slice(0, 4)}`, range: { from: `${today.slice(0, 5)}${String(quarter * 3 - 2).padStart(2, "0")}-01`, to: today } },
+    {
+      label: `Quý ${quarter}/${today.slice(0, 4)}`,
+      range: { from: `${today.slice(0, 5)}${String(quarter * 3 - 2).padStart(2, "0")}-01`, to: today },
+    },
     { label: "Hôm nay", range: { from: today, to: today } },
     { label: "7 ngày", range: { from: shift(today, -6), to: today } },
     { label: "30 ngày", range: { from: shift(today, -29), to: today } },
@@ -46,7 +49,8 @@ export const shortDate = (date: string) => {
 
 /** 4 690 000 → "4,7 tr". For the axis only; exact amounts are in the tooltip and the table. */
 export function shortMoney(amount: number) {
-  const [size, unit] = amount >= 1e9 ? [1e9, " tỷ"] : amount >= 1e6 ? [1e6, " tr"] : amount >= 1e3 ? [1e3, " k"] : [1, ""];
+  const [size, unit] =
+    amount >= 1e9 ? [1e9, " tỷ"] : amount >= 1e6 ? [1e6, " tr"] : amount >= 1e3 ? [1e3, " k"] : [1, ""];
   return (amount / size).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) + unit;
 }
 
@@ -94,7 +98,11 @@ export function stockBadge(stock: { sellable: number; variants: number; low: num
 }
 
 export const PAYMENT_SHORT: Record<string, string> = {
-  cod: "COD", bank_transfer: "Chuyển khoản", stripe: "Thẻ", pos_cash: "Tiền mặt", pos_transfer: "CK tại quầy",
+  cod: "COD",
+  bank_transfer: "Chuyển khoản",
+  stripe: "Thẻ",
+  pos_cash: "Tiền mặt",
+  pos_transfer: "CK tại quầy",
 };
 
 /** Shows at most `room` labels, evenly spaced. */
@@ -118,13 +126,6 @@ export function itemsText(items: { product_name: string; quantity: number }[]) {
   return `${first.product_name}${first.quantity > 1 ? ` x${first.quantity}` : ""}${others ? ` và ${others} sản phẩm khác` : ""}`;
 }
 
-/** Checkout stores "Sân cầu lông" in line2 when the customer chose delivery to a court. */
-export function deliveryText(address: Record<string, unknown> | null) {
-  const area = address?.district || address?.ward || address?.city;
-  if (address?.line2 === "Sân cầu lông") return `Giao tại sân ${address.line1 ?? ""}`.trim();
-  return area ? `Giao tới ${area}` : "";
-}
-
 /** How long ago, in the largest useful unit. A device clock running behind never gives a negative time. */
 export function waitText(since: string, now = Date.now()) {
   const minutes = Math.max(0, Math.floor((now - Date.parse(since)) / 60_000));
@@ -141,21 +142,51 @@ export function clock(at: string, now = new Date()) {
 }
 
 const ORDER_WORDS: Record<string, string> = {
-  placed: "đặt đơn", confirmed: "đã duyệt đơn", shipping: "đã gửi hàng cho đơn", completed: "đã hoàn thành đơn", cancelled: "đã hủy đơn",
-  cancel_requested: "yêu cầu hủy đơn", cancel_rejected: "đã từ chối hủy đơn", assigned: "đã cập nhật phân công đơn",
-  payment_received: "đã xác nhận nhận tiền đơn", refunded: "đã hoàn tiền đơn", sold_at_counter: "đã bán tại quầy đơn",
+  placed: "đặt đơn",
+  confirmed: "đã duyệt đơn",
+  shipping: "đã gửi hàng cho đơn",
+  completed: "đã hoàn thành đơn",
+  cancelled: "đã hủy đơn",
+  cancel_requested: "yêu cầu hủy đơn",
+  delivery_failed: "báo giao chưa thành công",
+  cancel_rejected: "đã từ chối hủy đơn",
+  assigned: "đã cập nhật phân công đơn",
+  payment_received: "đã xác nhận nhận tiền đơn",
+  refunded: "đã hoàn tiền đơn",
+  sold_at_counter: "đã bán tại quầy đơn",
 };
-const STOCK_WORDS: Record<string, string> = { import: "đã nhập kho", export: "đã xuất kho", adjust: "đã điều chỉnh tồn", stocktake: "đã kiểm kho" };
+const STOCK_WORDS: Record<string, string> = {
+  import: "đã nhập kho",
+  export: "đã xuất kho",
+  adjust: "đã điều chỉnh tồn",
+  stocktake: "đã kiểm kho",
+};
 const APPROVAL_WORDS: Record<string, string> = {
-  submitted: "gửi yêu cầu duyệt", approved: "đã duyệt sản phẩm", rejected: "đã từ chối sản phẩm", cancelled: "đã rút yêu cầu về",
+  submitted: "gửi yêu cầu duyệt",
+  approved: "đã duyệt sản phẩm",
+  rejected: "đã từ chối sản phẩm",
+  cancelled: "đã rút yêu cầu về",
 };
 
 /** The words before and after the linked order or the product name. */
-export function activityText({ type, action, actor, quantity }: { type: string; action: string; actor: string | null; quantity: number | null }): [string, string] {
+export function activityText({
+  type,
+  action,
+  actor,
+  quantity,
+}: {
+  type: string;
+  action: string;
+  actor: string | null;
+  quantity: number | null;
+}): [string, string] {
   const who = actor ?? "Hệ thống";
   if (type === "stock") {
     const amount = quantity ?? 0;
-    return [`${who} ${STOCK_WORDS[action] ?? "đã cập nhật kho"}`, `: ${amount > 0 ? "+" : amount < 0 ? "−" : ""}${Math.abs(amount)}.`];
+    return [
+      `${who} ${STOCK_WORDS[action] ?? "đã cập nhật kho"}`,
+      `: ${amount > 0 ? "+" : amount < 0 ? "−" : ""}${Math.abs(amount)}.`,
+    ];
   }
   return [`${who} ${(type === "order" ? ORDER_WORDS : APPROVAL_WORDS)[action] ?? "đã cập nhật"}`, "."];
 }

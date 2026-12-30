@@ -52,8 +52,8 @@ Hệ thống chưa lưu dữ liệu đan vợt (mức căng, loại cước) và
 
 ### Tổng quan
 
-- **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`, `list`), `low_stock`, `approvals`.
-- **Nhân viên:** `orders` (`new`, `mine`, `awaiting_transfer`, `cancel_requests`, `list`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
+- **Admin:** `today`, `month` (doanh thu, chuỗi ngày), `top_products`, `orders` (`new`, `awaiting_transfer`, `cancel_requests`, `needs_refund`, `unassigned`), `low_stock`, `approvals`.
+- **Nhân viên:** `orders` (`new`, `mine`, `awaiting_transfer`, `cancel_requests`), `low_stock`, `approvals` (chỉ yêu cầu của mình). Phần nào thiếu quyền `manage_orders`, `manage_inventory`, `manage_products` thì trả `null`.
 - **`yesterday.revenue`** (chỉ Admin): doanh thu cả ngày hôm qua, để so với hôm nay.
 - **`orders.delivery`**: `waiting`, `moving` là số đơn chờ gửi và đang giao; `next` là 4 đơn chờ gửi lâu nhất; `shipping` là 2 đơn gửi đi sớm nhất, kèm `carrier`, `tracking_code`.
 - **`activity`**: 8 hoạt động mới nhất từ lịch sử đơn, đơn mới, nhập xuất và kiểm kho, duyệt sản phẩm. Nhân viên chỉ thấy đơn mình được xem và phần kho nếu có `manage_inventory`; duyệt sản phẩm chỉ Admin thấy.

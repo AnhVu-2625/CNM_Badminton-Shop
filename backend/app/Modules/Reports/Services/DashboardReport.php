@@ -4,17 +4,15 @@ namespace App\Modules\Reports\Services;
 
 use App\Modules\Authentication\Models\User;
 use App\Modules\CartCheckout\Services\CounterSale;
-use App\Modules\Orders\Http\Requests\ListOrdersRequest;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Orders\Services\OrderAccess;
+use App\Modules\Orders\Services\OrderQueues;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
 use Illuminate\Database\Eloquent\Builder;
 
 /** What each role needs on arrival. Employees get their own work only and never a shop-wide amount of money. */
 class DashboardReport
 {
-    private const OPEN = ['pending', 'confirmed', 'processing', 'shipping'];
-
     /** Confirmed and waiting to be packed. "processing" only exists on old orders. */
     private const TO_SHIP = ['confirmed', 'processing'];
 
@@ -22,6 +20,7 @@ class DashboardReport
         private SalesReport $sales,
         private StockReport $stock,
         private OrderAccess $access,
+        private OrderQueues $queues,
         private ActivityLog $activity,
         private CounterSale $counter,
     ) {}
@@ -34,19 +33,26 @@ class DashboardReport
 
         return [
             'role' => 'admin',
-            'today' => ['revenue' => $this->sales->revenue($today)['total'], 'orders' => $this->sales->placedOrders($today)->count()],
+            'today' => [
+                'revenue' => $this->sales->revenue($today)['total'],
+                'orders' => $this->sales->placedOrders($today)->count(),
+            ],
             'yesterday' => ['revenue' => $this->sales->revenue($today->previous())['total']],
             'month' => [
-                'period' => $month->toArray(), 'revenue' => $this->sales->revenue($month),
-                'orders' => $this->sales->placedOrders($month)->count(), 'series' => $this->sales->series($month),
+                'period' => $month->toArray(),
+                'revenue' => $this->sales->revenue($month),
+                'orders' => $this->sales->placedOrders($month)->count(),
+                'series' => $this->sales->series($month),
             ],
             'top_products' => $this->sales->topProducts($month, 5),
             'orders' => [
                 'new' => $this->queue(Order::query(), 'to_confirm'),
-                ...collect(['awaiting_transfer', 'cancel_requests', 'needs_refund', 'unassigned'])
-                    ->mapWithKeys(fn ($queue) => [$queue => $this->queue(Order::query(), $queue)])->all(),
+                'awaiting_transfer' => $this->queue(Order::query(), 'awaiting_transfer'),
+                'cancel_requests' => $this->queue(Order::query(), 'cancel_requests'),
+                'needs_refund' => $this->queue(Order::query(), 'needs_refund'),
+                'unassigned' => $this->queue(Order::query(), 'unassigned'),
+                'late' => $this->queue(Order::query(), 'late'),
                 'delivery' => $this->delivery(fn () => Order::query()),
-                'list' => $this->briefs(Order::query()->orderByDesc('id')->limit(6)),
             ],
             'low_stock' => $this->lowStock(),
             'approvals' => ['pending' => (clone $waiting)->count(), 'list' => $this->requests($waiting->orderBy('id'))],
@@ -66,7 +72,11 @@ class DashboardReport
             'orders' => $handlesOrders ? $this->staffOrders($staff) : null,
             'low_stock' => $handlesStock ? $this->lowStock() : null,
             'approvals' => $this->may($staff, 'manage_products') ? $this->staffApprovals($staff) : null,
-            'activity' => $this->activity->latest($handlesOrders ? $this->access->visibleTo($staff) : null, stock: $handlesStock, approvals: false),
+            'activity' => $this->activity->latest(
+                $handlesOrders ? $this->access->visibleTo($staff) : null,
+                stock: $handlesStock,
+                approvals: false,
+            ),
             'can_sell' => $this->counter->allows($staff),
         ];
     }
@@ -74,16 +84,14 @@ class DashboardReport
     private function staffOrders(User $staff): array
     {
         $visible = fn () => $this->access->visibleTo($staff);
-        $open = fn () => ListOrdersRequest::actionable($this->access->visibleTo($staff)->whereIn('status', self::OPEN));
 
         return [
             'new' => $this->queue($visible(), 'to_confirm'),
             'mine' => $this->queue($visible(), 'my_work', $staff->id),
             'awaiting_transfer' => $this->queue($visible(), 'awaiting_transfer'),
             'cancel_requests' => $this->queue($visible(), 'cancel_requests'),
+            'late' => $this->queue($visible(), 'late'),
             'delivery' => $this->delivery($visible),
-            // Customers waiting for an answer first, then the oldest order.
-            'list' => $this->briefs($open()->orderByRaw('case when cancel_requested_at is null then 1 else 0 end')->orderBy('id')->limit(8)),
         ];
     }
 
@@ -100,21 +108,28 @@ class DashboardReport
         return [
             'waiting' => $waiting()->count(),
             'moving' => $moving()->count(),
-            'next' => $waiting()->with('items')->orderByRaw('coalesce(confirmed_at, created_at)')->orderBy('id')->limit(4)->get()
-                ->map(fn (Order $order) => $this->parcel($order, $order->confirmed_at ?? $order->created_at))->all(),
+            'next' => $waiting()->with('items')
+                ->orderByRaw('coalesce(confirmed_at, created_at)')->orderBy('id')
+                ->limit(4)->get()
+                ->map(fn (Order $order) => $this->parcel($order, $order->confirmed_at ?? $order->created_at))
+                ->all(),
             'shipping' => $moving()->with(['items', 'shipment'])->get()
                 ->map(fn (Order $order) => [
                     ...$this->parcel($order, $order->shipment?->shipped_at ?? $order->updated_at),
-                    'carrier' => $order->shipment?->carrier, 'tracking_code' => $order->shipment?->tracking_code,
-                ])->sortBy('since')->take(2)->values()->all(),
+                    'carrier' => $order->shipment?->carrier,
+                    'tracking_code' => $order->shipment?->tracking_code,
+                ])
+                ->sortBy('since')->take(2)->values()->all(),
         ];
     }
 
     private function parcel(Order $order, mixed $since): array
     {
         return [
-            ...$order->only(['id', 'code', 'customer_name']), 'since' => $since,
-            'cancel_requested' => $order->cancel_requested_at !== null, 'items' => (int) $order->items->sum('quantity'),
+            ...$order->only(['id', 'code', 'customer_name']),
+            'since' => $since,
+            'cancel_requested' => $order->cancel_requested_at !== null,
+            'items' => (int) $order->items->sum('quantity'),
         ];
     }
 
@@ -124,7 +139,9 @@ class DashboardReport
         $counts = (clone $own)->toBase()->groupBy('status')->selectRaw('status, count(*) as amount')->pluck('amount', 'status');
 
         return [
-            ...collect(['pending', 'approved', 'rejected'])->mapWithKeys(fn ($status) => [$status => (int) ($counts[$status] ?? 0)])->all(),
+            'pending' => (int) ($counts['pending'] ?? 0),
+            'approved' => (int) ($counts['approved'] ?? 0),
+            'rejected' => (int) ($counts['rejected'] ?? 0),
             'list' => $this->requests($own->orderByDesc('id')),
         ];
     }
@@ -132,17 +149,7 @@ class DashboardReport
     /** The same work lists as the order page (M06), so a number always matches the page it links to. */
     private function queue(Builder $orders, string $queue, int $userId = 0): int
     {
-        return ListOrdersRequest::queue($orders, $queue, $userId)->count();
-    }
-
-    private function briefs(Builder $orders): array
-    {
-        return $orders->get()->map(fn (Order $order) => [
-            ...$order->only(['id', 'code', 'customer_name', 'status', 'total', 'created_at']),
-            'awaiting_payment' => $order->isAwaitingPayment(),
-            'cancel_requested' => $order->cancel_requested_at !== null,
-            'assigned' => $order->assigned_to !== null,
-        ])->all();
+        return $this->queues->filter($orders, $queue, $userId)->count();
     }
 
     private function lowStock(): array

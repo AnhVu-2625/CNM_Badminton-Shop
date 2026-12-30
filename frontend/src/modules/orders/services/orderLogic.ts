@@ -38,6 +38,7 @@ export const EVENT_LABELS: Record<string, string> = {
   placed: "Đã đặt hàng",
   confirmed: "Shop đã xác nhận đơn",
   shipping: "Đã giao cho đơn vị vận chuyển",
+  delivery_failed: "Giao chưa thành công",
   completed: "Đã giao thành công",
   cancelled: "Đơn đã hủy",
   cancel_requested: "Khách yêu cầu hủy đơn",
@@ -51,6 +52,7 @@ export const EVENT_LABELS: Record<string, string> = {
 /** Work lists of the order page. The dashboard links here by the same ids, so its numbers match. */
 export const QUEUE_LABELS: Record<string, string> = {
   open: "Đang xử lý",
+  late: "Trễ hạn xử lý",
   to_confirm: "Cần xác nhận",
   awaiting_transfer: "Chờ nhận chuyển khoản",
   cancel_requests: "Yêu cầu hủy",
@@ -65,10 +67,17 @@ export const queueLink = (queue: string) => `/admin/orders?queue=${queue}`;
 export function buyAgainProblem(failed: { name: string; reason: string }[], total: number): string | null {
   if (!failed.length) return null;
   const reasons = failed.map(({ name, reason }) => `${name}: ${reason}`).join(" ");
-  return failed.length < total ? `Đã thêm ${total - failed.length}/${total} sản phẩm vào giỏ. ${reasons}` : `Chưa thêm được sản phẩm nào vào giỏ. ${reasons}`;
+  return failed.length < total
+    ? `Đã thêm ${total - failed.length}/${total} sản phẩm vào giỏ. ${reasons}`
+    : `Chưa thêm được sản phẩm nào vào giỏ. ${reasons}`;
 }
 
-const plain = (text: string) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+const plain = (text: string) =>
+  text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/gi, "d")
+    .toLowerCase();
 /** Finds an order by its code or a product in it, with or without Vietnamese accents. */
 export function matchesOrder(order: { code: string; items: { product_name: string }[] }, search: string) {
   const wanted = plain(search.trim());
@@ -83,13 +92,41 @@ export function trackStep(status: string) {
 export const TRACK_LABELS = ["Đặt hàng", "Xác nhận", "Đang giao", "Hoàn thành"];
 
 export function addressText(address: Record<string, unknown> | null | undefined) {
-  return ["line1", "line2", "ward", "district", "city"].map((key) => address?.[key]).filter(Boolean).join(", ");
+  return ["line1", "line2", "ward", "district", "city"]
+    .map((key) => address?.[key])
+    .filter(Boolean)
+    .join(", ");
 }
+
+/** Checkout stores "Sân cầu lông" in line2 when the customer chose delivery to a court. */
+export function deliveryText(address: Record<string, unknown> | null) {
+  const area = address?.district || address?.ward || address?.city;
+  if (address?.line2 === "Sân cầu lông") return `Giao tại sân ${address.line1 ?? ""}`.trim();
+  return area ? `Giao tới ${area}` : "";
+}
+
+export const CHANNELS: Record<string, string> = { online: "Trực tuyến", pos: "Tại quầy" };
+/** Where the goods go, in a few words. */
+export function placeText(order: {
+  source: string;
+  shipping_address: Record<string, unknown> | null;
+  customer_phone: string;
+}) {
+  return order.source === "pos" ? "Nhận tại cửa hàng" : deliveryText(order.shipping_address) || order.customer_phone;
+}
+
+/** Pieces in an order, not lines. */
+export const itemCount = (items: { quantity: number }[]) => items.reduce((sum, item) => sum + item.quantity, 0);
 
 /** Shop time, whatever the device is set to. */
 export function dateTime(value: string) {
   return new Date(value).toLocaleString("vi-VN", {
-    timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
   });
 }
 

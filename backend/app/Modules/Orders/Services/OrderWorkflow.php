@@ -7,6 +7,7 @@ use App\Modules\CartCheckout\Services\CheckoutService;
 use App\Modules\Orders\Events\OrderStatusChanged;
 use App\Modules\Orders\Exceptions\OrderException;
 use App\Modules\Orders\Models\Order;
+use App\Modules\Reports\Services\ReportPeriod;
 use Closure;
 use Illuminate\Support\Facades\DB;
 
@@ -17,8 +18,13 @@ use Illuminate\Support\Facades\DB;
 class OrderWorkflow
 {
     public const LABELS = [
-        'pending' => 'Chờ xác nhận', 'confirmed' => 'Đã xác nhận', 'processing' => 'Đang chuẩn bị', 'shipping' => 'Đang giao',
-        'completed' => 'Hoàn thành', 'cancelled' => 'Đã hủy', 'returned' => 'Đã trả hàng',
+        'pending' => 'Chờ xác nhận',
+        'confirmed' => 'Đã xác nhận',
+        'processing' => 'Đang chuẩn bị',
+        'shipping' => 'Đang giao',
+        'completed' => 'Hoàn thành',
+        'cancelled' => 'Đã hủy',
+        'returned' => 'Đã trả hàng',
     ];
 
     /** "processing" only exists on orders created before this workflow; nothing moves into it. */
@@ -29,7 +35,7 @@ class OrderWorkflow
         'shipping' => ['completed', 'cancelled'],
     ];
 
-    public function __construct(private OrderAccess $access, private CheckoutService $checkout) {}
+    public function __construct(private OrderAccess $access, private CheckoutService $checkout, private LateOrders $late) {}
 
     /** @return list<string> statuses this person may move the order to right now */
     public function nextFor(Order $order, User $staff): array
@@ -64,20 +70,49 @@ class OrderWorkflow
         return $this->change($id, function (Order $order) use ($staff, $to, $data) {
             $this->access->requireOrder($staff, $order);
             $this->requireNext($order, $staff, $to);
-            $from = $order->status;
-            // Whoever processes an unassigned order becomes responsible for it.
-            $order->assigned_to ??= $staff->hasRole('ADMIN') ? null : $staff->id;
+            $this->takeOver($order, $staff);
+            $note = $data['note'] ?? null;
+            if ($to === 'cancelled') {
+                $this->cancel($order, $staff, reason: $note, note: $note);
 
+                return;
+            }
+
+            $from = $order->status;
             match ($to) {
                 'confirmed' => $order->confirmed_at = now(),
                 'shipping' => $this->startShipment($order, $data),
                 'completed' => $this->complete($order),
-                'cancelled' => $this->cancel($order, $staff, $data['note'] ?? null),
             };
             $order->status = $to;
             $order->save();
-            $this->log($order, $staff, $to, $from, $to, $data['note'] ?? null);
+            $this->log($order, $staff, $to, $from, $to, $note);
         });
+    }
+
+    /** The courier could not hand the parcel over. It stays on its way until it is delivered or the admin cancels it. */
+    public function reportFailedDelivery(int $id, User $staff, string $reason, ?int $seenFailures = null): Order
+    {
+        return $this->change($id, function (Order $order) use ($staff, $reason, $seenFailures) {
+            $this->access->requireOrder($staff, $order);
+            if ($order->status !== 'shipping') {
+                throw new OrderException('NOT_SHIPPING', "Đơn đang ở trạng thái {$this->label($order)}, không có lượt giao nào.");
+            }
+            if ($seenFailures !== null && $seenFailures !== $this->late->failures($order)) {
+                throw new OrderException('ALREADY_REPORTED', 'Lượt giao này vừa được ghi nhận. Hãy xem lại lịch sử đơn.');
+            }
+            if (! $this->canReportFailedDelivery($order)) {
+                throw new OrderException('DELIVERY_LIMIT', 'Đơn đã giao đủ '.LateOrders::MAX_DELIVERIES.' lần. Hãy liên hệ khách hoặc nhờ Admin hủy đơn.');
+            }
+            $this->takeOver($order, $staff);
+            $order->save();
+            $this->log($order, $staff, 'delivery_failed', note: $reason);
+        });
+    }
+
+    public function canReportFailedDelivery(Order $order): bool
+    {
+        return $order->status === 'shipping' && $this->late->failures($order) < LateOrders::MAX_DELIVERIES;
     }
 
     public function cancelByCustomer(int $id, User $customer, ?string $reason): Order
@@ -85,10 +120,7 @@ class OrderWorkflow
         return $this->change($id, function (Order $order) use ($customer, $reason) {
             switch ($this->customerCancel($order)) {
                 case 'now':
-                    $this->cancel($order, $customer, $reason);
-                    $order->status = 'cancelled';
-                    $order->save();
-                    $this->log($order, $customer, 'cancelled', 'pending', 'cancelled', $reason);
+                    $this->cancel($order, $customer, reason: $reason, note: $reason);
                     break;
                 case 'request':
                     if (blank($reason)) {
@@ -112,18 +144,14 @@ class OrderWorkflow
             if (! $order->cancel_requested_at) {
                 throw new OrderException('NO_REQUEST', 'Đơn này không còn yêu cầu hủy nào đang chờ.');
             }
-            $order->assigned_to ??= $staff->hasRole('ADMIN') ? null : $staff->id;
+            $this->takeOver($order, $staff);
             if (! $approve) {
                 $order->fill(['cancel_requested_at' => null, 'cancel_reason' => null])->save();
                 $this->log($order, $staff, 'cancel_rejected', note: $note);
 
                 return;
             }
-            $from = $order->status;
-            $this->cancel($order, $staff, $order->cancel_reason);
-            $order->status = 'cancelled';
-            $order->save();
-            $this->log($order, $staff, 'cancelled', $from, 'cancelled', $note);
+            $this->cancel($order, $staff, reason: $order->cancel_reason, note: $note);
         });
     }
 
@@ -135,10 +163,15 @@ class OrderWorkflow
             if (! $this->awaitsTransfer($order)) {
                 throw new OrderException('NO_TRANSFER_DUE', 'Đơn này không có khoản chuyển khoản nào đang chờ xác nhận.');
             }
-            $order->assigned_to ??= $staff->hasRole('ADMIN') ? null : $staff->id;
+            $this->takeOver($order, $staff);
             $order->payment_status = 'paid';
             $order->save();
-            $order->payments()->create(['provider' => 'bank_transfer', 'amount' => $order->total, 'status' => 'paid', 'paid_at' => now()]);
+            $order->payments()->create([
+                'provider' => 'bank_transfer',
+                'amount' => $order->total,
+                'status' => 'paid',
+                'paid_at' => now(),
+            ]);
             $this->log($order, $staff, 'payment_received', note: $note);
         });
     }
@@ -167,6 +200,28 @@ class OrderWorkflow
         return $order->payment_method === 'bank_transfer' && $order->status === 'cancelled' && $order->payment_status === 'paid';
     }
 
+    /**
+     * A counter sale rung up by mistake: the goods go back on the shelf and the money back to the customer.
+     * Only on the day of the sale, because later the day's takings have been closed.
+     */
+    public function voidCounterSale(int $id, User $admin, string $reason): Order
+    {
+        return $this->change($id, function (Order $order) use ($admin, $reason) {
+            if (! $this->canVoidCounterSale($order)) {
+                throw new OrderException('CANNOT_VOID', 'Chỉ hủy được đơn bán tại quầy trong ngày và chưa bị hủy.');
+            }
+            $order->payment_status = 'refunded';
+            $this->cancel($order, $admin, reason: $reason, note: $reason);
+            $order->payments()->where('status', 'paid')->update(['status' => 'refunded']);
+        });
+    }
+
+    public function canVoidCounterSale(Order $order): bool
+    {
+        return $order->source === 'pos' && $order->status === 'completed'
+            && $order->completed_at >= ReportPeriod::today()->bounds()[0];
+    }
+
     /** The payment deadline passed. Checked again under the lock: staff may have just confirmed the money. */
     public function expire(int $id): Order
     {
@@ -175,10 +230,7 @@ class OrderWorkflow
                 return;
             }
             $reason = 'Quá hạn thanh toán chuyển khoản.';
-            $this->cancel($order, null, $reason);
-            $order->status = 'cancelled';
-            $order->save();
-            $this->log($order, null, 'cancelled', 'pending', 'cancelled', $reason);
+            $this->cancel($order, null, reason: $reason, note: $reason);
         });
     }
 
@@ -242,20 +294,44 @@ class OrderWorkflow
         });
     }
 
-    private function cancel(Order $order, ?User $actor, ?string $reason): void
+    /** Whoever processes an unassigned order becomes responsible for it. Admins stay out: they oversee every order. */
+    private function takeOver(Order $order, User $staff): void
     {
+        if ($order->assigned_to === null && ! $staff->hasRole('ADMIN')) {
+            $order->assigned_to = $staff->id;
+        }
+    }
+
+    /**
+     * Closes the order and gives its stock and coupon back.
+     *
+     * @param  ?string  $reason  why, kept on the order
+     * @param  ?string  $note  what the history entry says
+     */
+    private function cancel(Order $order, ?User $actor, ?string $reason, ?string $note): void
+    {
+        $from = $order->status;
         if ($order->items->contains(fn ($item) => $item->stringing !== null) && ($order->status !== 'pending' || $order->confirmed_at)) {
             throw new OrderException('STRINGING_CONFIRMED', 'Đơn căng cước chỉ được hủy trước xác nhận.');
         }
         $this->checkout->release($order, $actor);
-        $order->fill(['cancelled_at' => now(), 'cancel_requested_at' => null, 'cancel_reason' => $reason]);
+        $order->fill([
+            'status' => 'cancelled',
+            'cancelled_at' => now(),
+            'cancel_requested_at' => null,
+            'cancel_reason' => $reason,
+        ])->save();
+        $this->log($order, $actor, 'cancelled', $from, 'cancelled', $note);
     }
 
     private function startShipment(Order $order, array $data): void
     {
         $order->shipment()->updateOrCreate([], [
-            'carrier' => $data['carrier'], 'tracking_code' => $data['tracking_code'] ?? null,
-            'status' => 'shipping', 'shipped_at' => now(), 'address_snapshot' => $order->shipping_address,
+            'carrier' => $data['carrier'],
+            'tracking_code' => $data['tracking_code'] ?? null,
+            'status' => 'shipping',
+            'shipped_at' => now(),
+            'address_snapshot' => $order->shipping_address,
         ]);
     }
 
@@ -270,6 +346,12 @@ class OrderWorkflow
 
     private function log(Order $order, ?User $actor, string $action, ?string $from = null, ?string $to = null, ?string $note = null): void
     {
-        $order->histories()->create(['actor_id' => $actor?->id, 'action' => $action, 'from_status' => $from, 'to_status' => $to, 'note' => $note]);
+        $order->histories()->create([
+            'actor_id' => $actor?->id,
+            'action' => $action,
+            'from_status' => $from,
+            'to_status' => $to,
+            'note' => $note,
+        ]);
     }
 }

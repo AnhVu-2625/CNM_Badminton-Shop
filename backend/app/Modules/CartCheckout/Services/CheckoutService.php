@@ -14,6 +14,7 @@ use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Orders\Models\Order;
 use App\Modules\Promotions\Models\CouponUsage;
 use App\Modules\Promotions\Services\CouponCalculator;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -30,33 +31,44 @@ class CheckoutService
     ) {}
 
     /** Everything the checkout page needs, with the same numbers place() will charge. */
-    public function preview(User $user, ?string $couponCode): array
+    public function preview(User $user, ?string $couponCode, ?array $variantIds = null): array
     {
         $coupon = null;
-        $cart = $this->carts->payload($this->carts->forCustomer($user), function (int $subtotal) use ($user, $couponCode, &$coupon) {
-            if (blank($couponCode)) {
-                return 0;
-            }
-            try {
-                $result = $this->coupons->evaluate($couponCode, $subtotal, $user, items: $this->carts->payload($this->carts->forCustomer($user))['items']);
-                $coupon = ['code' => $result['code'], 'valid' => true, 'message' => 'Đã áp dụng mã giảm giá.'];
+        // payload() works out the subtotal first, then asks what the code takes off it.
+        $cart = $this->carts->payload(
+            $this->carts->forCustomer($user),
+            function (int $subtotal) use ($user, $couponCode, $variantIds, &$coupon) {
+                [$coupon, $discount] = $this->previewCoupon($user, $couponCode, $subtotal, $this->carts->payload($this->carts->forCustomer($user), null, $variantIds)['items']);
 
-                return $result['discount'];
-            } catch (CartException $e) {
-                $coupon = ['code' => $couponCode, 'valid' => false, 'message' => $e->getMessage()];
-
-                return 0;
-            }
-        });
+                return $discount;
+            },
+            $variantIds,
+        );
 
         return [
             'cart' => $cart,
             'coupon' => $coupon,
+            'offers' => $this->coupons->offers($cart['summary']['subtotal'], $user),
             'contact' => $user->only(['name', 'email', 'phone']),
             'addresses' => $user->addresses()->orderByDesc('is_default')->orderByDesc('id')->get()
                 ->map(fn (CustomerAddress $a) => $a->only(['id', 'receiver_name', 'phone', ...self::ADDRESS_FIELDS, 'is_default'])),
             'payment_methods' => $this->payments->all(),
         ];
+    }
+
+    /** @return array{0: ?array, 1: int} what to say about the code (null without one), and the discount */
+    private function previewCoupon(User $user, ?string $code, int $subtotal, array $items): array
+    {
+        if (blank($code)) {
+            return [null, 0];
+        }
+        try {
+            $result = $this->coupons->evaluate($code, $subtotal, $user, items: $items);
+
+            return [['code' => $result['code'], 'valid' => true, 'message' => 'Đã áp dụng mã giảm giá.'], $result['discount']];
+        } catch (CartException $e) {
+            return [['code' => $code, 'valid' => false, 'message' => $e->getMessage()], 0];
+        }
     }
 
     /** @return array{0: Order, 1: bool} the order, and whether this request created it */
@@ -69,12 +81,14 @@ class CheckoutService
         [$order, $created] = DB::transaction(function () use ($user, $data, $idempotencyKey) {
             // Locking the cart row makes one customer's checkouts run one after another.
             $cart = Cart::where('user_id', $user->id)->lockForUpdate()->first();
-            if ($idempotencyKey && $done = CheckoutAttempt::where('user_id', $user->id)->where('idempotency_key', $idempotencyKey)->first()) {
-                return [$done->order, false];
+            if ($existing = CheckoutAttempt::findOrder($user, $idempotencyKey)) {
+                return [$existing, false];
             }
 
-            $stock = $this->lockStock($cart);
-            $lines = $this->sellableLines($cart, $stock);
+            // The customer may order part of the cart; the rest stays in it.
+            $chosen = $data['variant_ids'] ?? null;
+            $stock = $this->lockStock($cart, $chosen);
+            $lines = $this->sellableLines($cart, $chosen, $stock);
             $subtotal = $lines->sum('line_total');
             $coupon = filled($data['coupon_code'] ?? null)
                 ? $this->coupons->evaluate($data['coupon_code'], $subtotal, $user, lock: true, items: $lines->all()) : null;
@@ -92,10 +106,8 @@ class CheckoutService
                 app(CouponCalculator::class)
                     ->reserveForOrder($coupon['code'], $order, $subtotal, $user->id, $lines->all());
             }
-            if ($idempotencyKey) {
-                CheckoutAttempt::create(['user_id' => $user->id, 'idempotency_key' => $idempotencyKey, 'order_id' => $order->id]);
-            }
-            $cart->items()->delete();
+            CheckoutAttempt::remember($user, $idempotencyKey, $order);
+            $cart->items()->chosen($chosen)->delete();
 
             return [$order, true];
         }, 3);
@@ -128,42 +140,52 @@ class CheckoutService
     }
 
     /** Always locks in id order, so two carts sharing products cannot deadlock. */
-    private function lockStock(?Cart $cart): Collection
+    private function lockStock(?Cart $cart, ?array $chosen): Collection
     {
-        $items = $cart?->items()->get() ?? collect();
+        $items = $cart?->items()->chosen($chosen)->get() ?? collect();
         $variantIds = $items->pluck('variant_id')->merge($items->pluck('stringing.variant_id')->filter())->unique();
         if ($variantIds->isEmpty()) {
-            throw new CartException('CART_EMPTY', 'Giỏ hàng trống.');
+            throw new CartException('CART_EMPTY', $chosen === null ? 'Giỏ hàng trống.' : 'Sản phẩm bạn chọn không còn trong giỏ hàng.');
         }
 
         return Inventory::whereIn('variant_id', $variantIds)->orderBy('id')->lockForUpdate()->get()->keyBy('variant_id');
     }
 
-    private function sellableLines(Cart $cart, Collection $stock): Collection
+    private function sellableLines(Cart $cart, ?array $chosen, Collection $stock): Collection
     {
-        $lines = $this->carts->lines($cart)->map(function ($item) use ($stock) {
+        $lines = $this->carts->lines($cart, $chosen)->map(function ($item) use ($stock) {
             $item->variant->setRelation('inventory', $stock->get($item->variant_id));
 
             return $this->carts->describe($item);
         });
-        $problems = $lines->whereNotNull('issue');
+        $problems = $lines->whereNotNull('issue')->values();
         if ($problems->isNotEmpty()) {
-            $first = $problems->first();
-            throw new CartException(
-                'CART_CHANGED',
-                "{$first['variant']['product']['name']}: ".match ($first['issue']) {
-                    'out_of_stock' => 'vừa bán hết vì có khách đặt trước.',
-                    'insufficient_stock' => "chỉ còn {$first['max_quantity']} sản phẩm vì có khách đặt trước.",
-                    default => $first['issue_message'],
-                }.' Đơn chưa được tạo và bạn chưa bị trừ tiền.',
-                409,
-                $problems->map(fn ($line) => [
-                    'item_id' => $line['id'], 'issue' => $line['issue'], 'available' => $line['max_quantity'],
-                ])->values()->all(),
-            );
+            throw $this->cartChanged($problems);
         }
 
         return $lines;
+    }
+
+    /** Names the first line that cannot be sold any more; the details list all of them. */
+    private function cartChanged(Collection $problems): CartException
+    {
+        $first = $problems->first();
+        $reason = match ($first['issue']) {
+            'out_of_stock' => 'vừa bán hết vì có khách đặt trước.',
+            'insufficient_stock' => "chỉ còn {$first['max_quantity']} sản phẩm vì có khách đặt trước.",
+            default => $first['issue_message'],
+        };
+
+        return new CartException(
+            'CART_CHANGED',
+            "{$first['variant']['product']['name']}: {$reason} Đơn chưa được tạo và bạn chưa bị trừ tiền.",
+            409,
+            $problems->map(fn ($line) => [
+                'item_id' => $line['id'],
+                'issue' => $line['issue'],
+                'available' => $line['max_quantity'],
+            ])->all(),
+        );
     }
 
     public function newCode(): string
@@ -196,7 +218,7 @@ class CheckoutService
             'shipping_address' => $address,
             'note' => $data['note'] ?? null,
             'status' => 'pending',
-            'payment_status' => $data['payment_method'] !== 'cod' ? 'pending' : 'unpaid',
+            'payment_status' => $data['payment_method'] === 'cod' ? 'unpaid' : 'pending',
             'payment_method' => $data['payment_method'],
             'subtotal' => $totals['subtotal'],
             'discount_amount' => $totals['discount'],
@@ -234,7 +256,7 @@ class CheckoutService
         $address = [
             'receiver_name' => $data['customer_name'],
             'phone' => $data['customer_phone'],
-            ...array_filter(array_intersect_key($data['shipping_address'], array_flip(self::ADDRESS_FIELDS)), filled(...)),
+            ...array_filter(Arr::only($data['shipping_address'], self::ADDRESS_FIELDS), filled(...)),
         ];
         if ($data['save_address'] ?? false) {
             $user->addresses()->firstOrCreate($address, ['is_default' => $user->addresses()->doesntExist()]);
@@ -253,8 +275,14 @@ class CheckoutService
     private function record(Inventory $inventory, string $type, int $quantity, string $reference, Order $order, ?User $actor): void
     {
         StockTransaction::create([
-            'variant_id' => $inventory->variant_id, 'inventory_id' => $inventory->id, 'type' => $type, 'quantity' => $quantity,
-            'reference_type' => $reference, 'reference_id' => $order->id, 'performed_by' => $actor?->id, 'created_at' => now(),
+            'variant_id' => $inventory->variant_id,
+            'inventory_id' => $inventory->id,
+            'type' => $type,
+            'quantity' => $quantity,
+            'reference_type' => $reference,
+            'reference_id' => $order->id,
+            'performed_by' => $actor?->id,
+            'created_at' => now(),
         ]);
     }
 }

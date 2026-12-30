@@ -10,6 +10,7 @@ Bộ test case tham khảo được đối chiếu với thiết kế M04 ngày 
 | **B2** | `backend/app/Modules/CartCheckout/Tests/Feature/CartTestCasesTest.php` (thêm cho bộ case này, tên test ghi mã CART) |
 | **FE** | `frontend/src/modules/cart-checkout/tests/cartLogic.test.mjs` |
 | **TD** | Đã kiểm tra trên trình duyệt với API thật ngày 21/12 ([TEST-EVIDENCE.md](TEST-EVIDENCE.md)) |
+| **GL** | Đã thử trên trình duyệt với giỏ hàng giả lập ngày 29/12 |
 | **Code** | Đã đọc code, chưa có test tự động hoặc chưa chạy lại trên trình duyệt |
 | **Không áp dụng** | Thiết kế của shop khác giả định của case, lý do ghi kèm |
 | **Thiếu** | Chưa đáp ứng, ghi module chịu trách nhiệm |
@@ -18,8 +19,8 @@ Kết quả chạy: `php artisan test app/Modules` trên SQLite 96 test, 905 ass
 
 ## Khác biệt thiết kế cần biết trước
 
-1. **Không chọn từng sản phẩm để thanh toán.** Đặt hàng luôn lấy toàn bộ giỏ trên server, dòng nào có vấn đề thì phải sửa hoặc bỏ trước. Vì vậy nhóm 5 (CART-056 → 066), CART-050, CART-125, CART-126 và FLOW-08 không áp dụng.
-2. **Xóa không hỏi xác nhận, có nút Hoàn tác.** Thay cho CART-047, CART-048.
+1. **Chọn từng sản phẩm để thanh toán** (có từ 29/12/2026). Mặc định chọn tất cả. Món hết hàng hoặc ngừng bán không chọn được và không chặn các món khác.
+2. **Xóa có hộp thoại xác nhận** (có từ 29/12/2026), vẫn giữ nút Hoàn tác sau khi xóa.
 3. **Mỗi đơn dùng một mã.** Mã của M08 chỉ có loại `percent` và `fixed`, không có giảm tối đa, miễn phí vận chuyển hay mã theo sản phẩm (CART-092, 093, 095, 097).
 4. **Phí vận chuyển 30.000₫, miễn phí khi tạm tính từ 1.000.000₫** (tính trước giảm giá). Ví dụ trong bộ case (tạm tính 1.150.000₫, giảm 10%, cộng 30.000₫ = 1.065.000₫) trên shop sẽ là 1.150.000 − 115.000 + 0 = **1.035.000₫**.
 5. **Thêm vào giỏ không giữ hàng.** Tồn chỉ trừ khi đặt hàng, ai đặt trước được trước.
@@ -90,10 +91,10 @@ Kết quả chạy: `php artisan test app/Modules` trên SQLite 96 test, 905 ass
 |---|---|---|
 | CART-045 | Xóa đúng dòng | B1, TD |
 | CART-046 | Các dòng khác giữ nguyên | B2 `same_variant_adds_up_…` |
-| CART-047 | Không áp dụng: xóa ngay, có Hoàn tác | TD |
-| CART-048 | Không áp dụng: dùng Hoàn tác | TD |
+| CART-047 | Bấm xóa hiện hộp thoại, xác nhận mới xóa | GL |
+| CART-048 | "Giữ lại" hoặc phím Esc: giỏ không đổi | GL |
 | CART-049 | Hiện giỏ trống | Code `CartPage.tsx` |
-| CART-050 | Không áp dụng: không chọn nhiều dòng | — |
+| CART-050 | "Xóa đã chọn", hỏi trước khi xóa | GL |
 | CART-051 | "Xóa tất cả" | B1, TD |
 | CART-052 | Mã nhập ở bước đặt hàng, được tính lại mỗi lần xem | B2 `coupon_is_rechecked_…` |
 | CART-053 | Xóa M không đụng L | B2 |
@@ -102,7 +103,7 @@ Kết quả chạy: `php artisan test app/Modules` trên SQLite 96 test, 905 ass
 
 ## 5. Chọn sản phẩm để thanh toán
 
-CART-056 → CART-066: **Không áp dụng** (khác biệt 1). Riêng ý của CART-063, CART-064 (không thanh toán món hết hàng/ngừng bán) vẫn được bảo đảm: dòng có vấn đề chặn đặt hàng, xem CART-108, CART-113.
+CART-056 → CART-066: mỗi dòng có ô chọn, có "Chọn tất cả", tổng tiền chỉ tính món đang chọn. Bằng chứng: B2 `a_customer_can_order_part_of_the_cart_…`, FE `only the selected lines are priced`, GL. Món hết hàng/ngừng bán (CART-063, 064) không chọn được.
 
 ## 6. Tính tiền
 
@@ -114,7 +115,7 @@ CART-056 → CART-066: **Không áp dụng** (khác biệt 1). Riêng ý của C
 | CART-070 | Tăng số lượng, tổng tăng | B2 |
 | CART-071 | Giảm số lượng, tổng giảm | B2 |
 | CART-072 | Xóa dòng, tổng giảm đúng | B2 |
-| CART-073 | Không áp dụng (khác biệt 1). Dòng hết hàng/ngừng bán không được tính | B1, B2 |
+| CART-073 | Chỉ tính món đang chọn. Dòng hết hàng/ngừng bán không được tính | B1, B2 |
 | CART-074 | Giỏ trống: 0, không phí vận chuyển | B2, FE |
 | CART-075 | Luôn tính theo giá hiện tại, khách phải xác nhận giá mới | B1 `price_change_is_shown_…` |
 | CART-076 | Giá do M02/M08 quản lý; mã hết hạn không giảm | B1 `unusable_coupon_…` (expired) |
@@ -186,8 +187,8 @@ CART-056 → CART-066: **Không áp dụng** (khác biệt 1). Riêng ý của C
 |---|---|---|
 | CART-123 | Nút Đặt hàng mở `/checkout`; khách vãng lai qua đăng nhập trước | TD, B1 |
 | CART-124 | Giỏ trống không có nút; API `CART_EMPTY` | B1, B2 |
-| CART-125 | Không áp dụng (khác biệt 1) | — |
-| CART-126 | Không áp dụng (khác biệt 1) | — |
+| CART-125 | Chỉ món đang chọn sang trang đặt hàng | B2 `a_customer_can_order_part_of_the_cart_…`; GL |
+| CART-126 | Chưa chọn món nào thì nút đặt hàng bị khóa | Code `CartPage.tsx` |
 | CART-127 | Nút bị khóa khi có dòng báo đỏ; API 409 `CART_CHANGED` | B2, B1 |
 | CART-128 | Như CART-127 | B2, B1 |
 | CART-129 | Mã được kiểm lại khi đặt; hết hạn thì 422 và trang tải lại số mới | B1 `unusable_coupon_…`; code `Checkout.tsx` |
@@ -242,7 +243,7 @@ CART-056 → CART-066: **Không áp dụng** (khác biệt 1). Riêng ý của C
 | FLOW-05 Admin đổi giá → khách đặt | B1 `price_change_is_shown_…` |
 | FLOW-06 Admin đổi tồn → khách đặt | B2 `stock_changes_while_in_the_cart_…` |
 | FLOW-07 Đăng xuất → đăng nhập → giỏ | B2 `the_account_cart_survives_logout_…` |
-| FLOW-08 Chọn một phần rồi đặt | Không áp dụng (khác biệt 1) |
+| FLOW-08 Chọn một phần rồi đặt | B2 `a_customer_can_order_part_of_the_cart_…`; GL |
 | FLOW-09 Thanh toán thất bại | COD/chuyển khoản: đặt lỗi giữ giỏ (B1, B2); chuyển khoản quá 24 giờ tự hủy, hoàn tồn (TD). Stripe chờ M05 |
 | FLOW-10 Hai khách, tồn giới hạn | B1 `the_last_item_goes_to_whoever_orders_first`; TD |
 | FLOW-11 Admin tắt mã → khách dùng | B1 `unusable_coupon_…` (paused) |
@@ -253,5 +254,41 @@ CART-056 → CART-066: **Không áp dụng** (khác biệt 1). Riêng ý của C
 | Việc | Module |
 |---|---|
 | Trang chi tiết sản phẩm cần bắt lỗi khi thêm vào giỏ (hết hàng, vượt tồn, mất mạng) và khóa nút khi đang gửi (CART-009, 010, 013, 015) | M02 |
-| Nếu muốn chọn từng sản phẩm để thanh toán (nhóm 5), cần đổi hợp đồng `POST /checkout` | M04, cần nhóm thống nhất |
 | Giảm tối đa, mã miễn phí vận chuyển, mã theo sản phẩm (CART-092, 093, 095) | M08 |
+
+## Bộ case Excel 187 case (12/2026)
+
+File `BadmintonShop_TestCases_Customer_Admin` dùng lại mã CART-001 → 034 với nội dung khác bộ ở trên. Bảng này chỉ ghi phần đã làm thêm và phần chưa đáp ứng tìm thấy khi đối chiếu, không phải kết quả chạy từng case.
+
+| Case | Nội dung | Trạng thái |
+|---|---|---|
+| CART-014, 015, FLOW-CART-03 | Hỏi xác nhận khi xóa một, nhiều hoặc tất cả sản phẩm | Đã làm |
+| CART-016, 017, 018, PROP-01 | Chọn từng món, chọn tất cả, xóa món đã chọn, đặt một phần giỏ | Đã làm |
+| CART-021, 022 | Chọn phân loại của sản phẩm gợi ý ngay trong giỏ, chưa chọn thì báo | Đã làm |
+| CART-029, E2E-008 | Món hết hàng không chặn các món còn lại | Đã làm |
+| CHK-017 | Ghi chú tối đa 500 ký tự, có đếm | Đã làm |
+| ORDC-006, 012, 013 | Số đơn ở mỗi tab; tìm theo mã đơn, tên sản phẩm trên mọi trang | Đã làm |
+| CHK-004, 019 | Hỏa tốc 2 giờ, nhận tại shop | Hiện nhưng chưa hỗ trợ |
+| CHK-020 | Phí giao theo khu vực | Chưa có, phí cố định 30.000₫ |
+| CHK-023 → 025, E2E-004, 005 | Thanh toán thẻ | Chờ M05 |
+| ORDC-031, PROP-14 | Yêu cầu trả hàng | Chưa có, cần chốt chính sách |
+| PROP-07 | Ngày giao dự kiến | Chưa có dữ liệu vận chuyển |
+| RPT-020 | Hoàn tiền một phần | Chưa có |
+| PROP-19, PROP-20 | Lưu bộ lọc, gửi báo cáo định kỳ | Chưa có |
+
+## Thử tranh chấp thật trên PostgreSQL (29/12/2026)
+
+Nhiều tiến trình PHP chạy cùng lúc trên một database tạm, đã xóa sau khi thử.
+
+| Tình huống | Kết quả |
+|---|---|
+| Còn 1 sản phẩm, 6 tài khoản cùng đặt (3 lượt) | 1 đơn, 5 người nhận `CART_CHANGED`, tồn = 0 |
+| Còn 1 sản phẩm, online và tại quầy cùng bán (2 lượt) | 1 đơn, tồn = 0 |
+| Một khách bấm đặt 4 lần cùng lúc | 1 đơn |
+| Một khách đặt từ 3 tab | 1 đơn, 2 tab nhận `CART_EMPTY` |
+| Mã còn 1 lượt, 6 tài khoản cùng dùng | 1 đơn dùng được, 5 người nhận `COUPON_INVALID` |
+| 6 giỏ có chung 2 sản phẩm | 6 đơn, không khóa chéo |
+| Khách hủy đúng lúc Admin xác nhận (2 lượt) | Hủy trước thì xác nhận bị từ chối, xác nhận trước thì thành yêu cầu hủy |
+| 3 người cùng hủy một đơn | Trả kho 1 lần |
+| Bán và nhập kho cùng lúc | Tồn cuối đúng |
+| 3 lần duyệt cùng một yêu cầu sản phẩm | Tạo 1 sản phẩm |

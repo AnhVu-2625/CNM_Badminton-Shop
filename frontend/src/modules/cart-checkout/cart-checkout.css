@@ -691,7 +691,8 @@
 .cc-cart :is(.cc-line-info > a, .cc-line-info > strong, .cc-line-total strong) {
   font-size: 18px;
 }
-.cc-cart :is(.cc-kind, .cc-also > header > a, .cc-extras .cc-pick strong, .cc-link, .cc-steps .is-now, .cc-totals .cc-free) {
+.cc-cart
+  :is(.cc-kind, .cc-also > header > a, .cc-extras .cc-pick strong, .cc-link, .cc-steps .is-now, .cc-totals .cc-free) {
   color: #00545b;
 }
 .cc-cart .cc-steps .is-now {
@@ -868,7 +869,9 @@
   border: 1px solid #bec8ca;
   border-radius: 10px;
   appearance: none;
-  background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%233e494a' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E") no-repeat right 12px center;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%233e494a' stroke-width='1.6'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
   padding-right: 36px;
   font: inherit;
   font-size: 14px;
@@ -1038,7 +1041,9 @@
 }
 .cc-page :is(.cc-choice, .cc-ship) input:checked {
   border-color: #05606a;
-  background: #05606a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.4l2.7 2.7L12 5.6'/%3E%3C/svg%3E") center / 100%;
+  background: #05606a
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='white' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 8.4l2.7 2.7L12 5.6'/%3E%3C/svg%3E")
+    center / 100%;
 }
 .cc-page :is(.cc-choice, .cc-ship) input:disabled {
   border-color: #b9c8d4;
@@ -1546,5 +1551,380 @@
   }
   .cc-page .cc-also .cc-add {
     padding: 6px 8px;
+  }
+}
+
+/* Suggested discount codes */
+.cc-offers {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+}
+.cc-offers > .cc-link {
+  justify-self: start;
+}
+.cc-offer-tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #e8f4f5;
+  color: #102a43;
+}
+.cc-offer-tip > svg {
+  flex: none;
+  color: #05707b;
+}
+.cc-page .cc-offer-tip p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.cc-offer-tip.is-golden {
+  background: #fff1cc;
+}
+.cc-offer-tip.is-golden > svg {
+  color: #855400;
+}
+.cc-offer-tip > button,
+.cc-offer-dialog li > button {
+  flex: none;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 8px;
+  background: #102a43;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cc-offer-tip > button:disabled,
+.cc-offer-dialog li > button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.cc-offer-time {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: #855400;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.cc-offer-dialog {
+  width: min(500px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #102a43;
+}
+.cc-offer-dialog::backdrop {
+  background: #0d2236b0;
+}
+.cc-offer-dialog header {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 20px 20px 16px;
+  background: #e8f4f5;
+}
+.cc-offer-dialog header.is-golden {
+  background: #ffd977;
+}
+/* The summary around the dialog has a dark header with white text. */
+.cc-page .cc-offer-dialog h2 {
+  margin: 0;
+  color: #102a43;
+  font-size: 21px;
+}
+.cc-offer-dialog header p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.cc-offer-dialog header button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px 0 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.cc-offer-dialog ul {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 16px 20px 20px;
+  list-style: none;
+}
+.cc-offer-dialog li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px 12px 0;
+  border: 1px solid #c3cfd6;
+  border-radius: 10px;
+}
+.cc-offer-dialog li > b {
+  flex: none;
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  width: 78px;
+  margin: -12px 0;
+  border-right: 2px dashed #c3cfd6;
+  color: #05707b;
+  font-size: 21px;
+}
+.cc-offer-dialog li > div {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 2px;
+  font-size: 14px;
+  line-height: 1.45;
+}
+.cc-offer-dialog li > div > strong {
+  font-size: 16px;
+}
+.cc-offer-dialog li > em {
+  color: #05707b;
+  font-size: 14px;
+  font-style: normal;
+  font-weight: 700;
+}
+.cc-offer-dialog li:not(.is-ready) {
+  background: #f4f7f8;
+}
+.cc-offer-dialog li:not(.is-ready) > b {
+  color: #52687a;
+}
+@media (max-width: 480px) {
+  .cc-offer-dialog li {
+    gap: 10px;
+    padding-right: 10px;
+  }
+  .cc-offer-dialog li > b {
+    width: 60px;
+    font-size: 18px;
+  }
+}
+
+/* Choosing lines to order or delete */
+.cc-select-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin-bottom: 16px;
+  padding: 8px 24px;
+  border: 1px solid #bec8ca;
+  border-radius: 10px;
+  background: #fff;
+}
+.cc-select-bar label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  margin-right: auto;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cc-select-bar input,
+.cc-choose input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: #00545b;
+  cursor: pointer;
+}
+.cc-select-bar button {
+  min-height: 40px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #b42318;
+  font-weight: 600;
+}
+.cc-select-bar button:disabled {
+  color: #6b7f8f;
+  cursor: not-allowed;
+}
+.cc-line {
+  position: relative;
+}
+/* Sits on the corner of the photo, with a target larger than the box. */
+.cc-choose {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  left: 16px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+.cc-line.is-left-out {
+  background: #f7f9fa;
+}
+.cc-line.is-left-out :is(.cc-thumb, .cc-line-total) {
+  opacity: 0.55;
+}
+
+/* Popups: remove from cart, choose a size */
+.cc-popup {
+  width: min(460px, calc(100vw - 32px));
+  max-height: calc(100dvh - 48px);
+  margin: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 14px;
+  background: #fff;
+  color: #102a43;
+  font-size: 15px;
+}
+.cc-popup::backdrop {
+  background: #0d2236b0;
+}
+.cc-popup > div {
+  display: grid;
+  gap: 16px;
+  padding: 20px;
+}
+.cc-popup header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.cc-page .cc-popup h2 {
+  margin: 0;
+  color: #102a43;
+  font-size: 20px;
+  line-height: 1.35;
+}
+.cc-popup header button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: -8px -8px 0 0;
+  border: 0;
+  background: none;
+  color: #334b61;
+}
+.cc-popup p {
+  margin: 0;
+}
+.cc-popup-lines {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cc-popup-lines li {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.cc-popup-lines .cc-thumb {
+  flex: none;
+  width: 60px;
+  height: 60px;
+}
+.cc-popup small {
+  display: block;
+  color: #52687a;
+  font-size: 13px;
+}
+.cc-popup footer {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.cc-popup footer button {
+  min-height: 46px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: #fff;
+  font-weight: 600;
+}
+.cc-popup footer .cc-keep {
+  border-color: #bec8ca;
+  background: #fff;
+  color: #102a43;
+}
+.cc-popup footer .cc-delete {
+  background: #b42318;
+}
+.cc-popup footer .cc-confirm {
+  background: #00545b;
+}
+.cc-popup footer button:disabled {
+  opacity: 0.6;
+}
+.cc-popup :focus-visible {
+  outline: 3px solid #087e8b;
+  outline-offset: 2px;
+}
+.cc-variants {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cc-variants legend {
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.cc-variants label {
+  display: grid;
+  grid-template-columns: auto 1fr auto 70px;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 14px;
+  border: 1px solid #bec8ca;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.cc-variants label:has(:checked) {
+  border-color: #00545b;
+  background: #e8f4f5;
+}
+.cc-variants label.is-out {
+  border-style: dashed;
+  background: #f1f4f4;
+  color: #6b7f8f;
+  cursor: not-allowed;
+}
+.cc-variants input {
+  accent-color: #00545b;
+}
+.cc-variants small {
+  text-align: right;
+}
+@media (max-width: 640px) {
+  .cc-select-bar {
+    padding: 6px 16px;
+  }
+  .cc-choose {
+    top: 8px;
+    left: 8px;
   }
 }

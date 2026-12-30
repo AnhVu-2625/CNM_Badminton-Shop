@@ -12,6 +12,12 @@ export type CounterProduct = {
 };
 export type BillLine = { product: CounterProduct; quantity: number };
 
+export type CounterMethod = "pos_cash" | "pos_transfer";
+export const COUNTER_METHODS: [CounterMethod, string][] = [
+  ["pos_cash", "Tiền mặt"],
+  ["pos_transfer", "Chuyển khoản"],
+];
+
 /** Same limit per line as the API. */
 const MAX_PER_LINE = 99;
 export const lineLimit = (product: CounterProduct) => Math.min(product.available, MAX_PER_LINE);
@@ -24,7 +30,8 @@ export function setLine(bill: BillLine[], product: CounterProduct, quantity: num
     ? bill.map((line) => (line.product.variant_id === product.variant_id ? { product, quantity: next } : line))
     : [...bill, { product, quantity: next }];
 }
-export const quantityOf = (bill: BillLine[], id: number) => bill.find((line) => line.product.variant_id === id)?.quantity ?? 0;
+export const quantityOf = (bill: BillLine[], id: number) =>
+  bill.find((line) => line.product.variant_id === id)?.quantity ?? 0;
 
 /** After a refusal: takes over new prices and stock, and says which lines had to change. */
 export function refreshBill(bill: BillLine[], fresh: CounterProduct[]): { bill: BillLine[]; changed: string[] } {

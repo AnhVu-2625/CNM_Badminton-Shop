@@ -22,7 +22,9 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
 
   const load = useCallback(() => {
     setProblem("");
-    return fetchMyOrder(id).then(setOrder).catch((e) => setProblem(toProblem(e).message));
+    return fetchMyOrder(id)
+      .then(setOrder)
+      .catch((e) => setProblem(toProblem(e).message));
   }, [id]);
   useEffect(() => {
     void load();
@@ -36,7 +38,9 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
         {problem ? (
           <div className="od-empty">
             <p>{problem}</p>
-            <Link className="shop-button" to="/my-orders">Về danh sách đơn</Link>
+            <Link className="shop-button" to="/my-orders">
+              Về danh sách đơn
+            </Link>
           </div>
         ) : (
           <div className="shop-skeleton" role="status" aria-label="Đang tải" />
@@ -83,21 +87,37 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
     <article className="od-card" aria-label={`Đơn ${order.code}`}>
       <header className="od-card-head">
         <div>
-          <h2>{order.code} <StatusTag order={order} /></h2>
-          <p>Đặt lúc {dateTime(order.created_at)} • {PAYMENT_METHOD[order.payment_method]}</p>
+          <h2>
+            {order.code} <StatusTag order={order} />
+          </h2>
+          <p>
+            Đặt lúc {dateTime(order.created_at)} • {PAYMENT_METHOD[order.payment_method]}
+          </p>
         </div>
-        <p>Tổng đơn <strong>{money(Number(order.total))}</strong></p>
+        <p>
+          Tổng đơn <strong>{money(Number(order.total))}</strong>
+        </p>
       </header>
       <div className="od-card-body">
-        {message && <p className="od-ok" role="status">{message}</p>}
-        {problem && <p className="od-alert" role="alert">{problem} {inCart && <Link to="/cart">Xem giỏ hàng</Link>}</p>}
+        {message && (
+          <p className="od-ok" role="status">
+            {message}
+          </p>
+        )}
+        {problem && (
+          <p className="od-alert" role="alert">
+            {problem} {inCart && <Link to="/cart">Xem giỏ hàng</Link>}
+          </p>
+        )}
         {order.cancel === "requested" && (
           <p className="od-info">Shop đang xem yêu cầu hủy của bạn. Lý do: {order.cancel_reason}</p>
         )}
         {order.status === "cancelled" && order.payment_status === "paid" && (
           <p className="od-info">Đơn đã thanh toán. Shop sẽ hoàn tiền về phương thức bạn đã dùng.</p>
         )}
-        {order.payment_status === "refunded" && <p className="od-ok">Shop đã hoàn {money(Number(order.total))} cho bạn.</p>}
+        {order.payment_status === "refunded" && (
+          <p className="od-ok">Shop đã hoàn {money(Number(order.total))} cho bạn.</p>
+        )}
         {order.bank_transfer && <BankTransferGuide info={order.bank_transfer} />}
         {order.payment_method === "stripe" && order.payment_status === "pending" && order.status === "pending" && <Link className="shop-button" to={`/payment/result?order_id=${order.id}`}>Thanh toán qua Stripe</Link>}
         <section className="od-progress">
@@ -121,7 +141,9 @@ export function MyOrderDetail({ id, onChanged }: { id: string; onChanged: () => 
         <div className="od-facts">
           <section>
             <h3>Người nhận</h3>
-            <p>{order.customer_name} • {order.customer_phone}</p>
+            <p>
+              {order.customer_name} • {order.customer_phone}
+            </p>
             <p>{addressText(order.shipping_address)}</p>
             {order.note && <p>Ghi chú: {order.note}</p>}
           </section>
