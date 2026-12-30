@@ -101,6 +101,9 @@ return [
             // PgBouncer transaction pools and causes the next query to fail 25P02.
             'options' => [
                 PDO::ATTR_EMULATE_PREPARES => env('DB_EMULATE_PREPARES', true),
+                // Opt in for local workers using a remote database to avoid a
+                // new TLS/database handshake on every HTTP request.
+                PDO::ATTR_PERSISTENT => env('DB_PERSISTENT', false),
             ],
         ],
 
