@@ -87,7 +87,12 @@ class SocialController extends Controller
         $clientState = $request->session()->pull('auth_client_state');
         $stage = 'provider';
         try {
-            $identity = Socialite::driver($provider)->user();
+            $driver = Socialite::driver($provider);
+            if ($provider === 'facebook') {
+                // Only request profile fields covered by public_profile and email.
+                $driver->fields(['id', 'name', 'email', 'picture']);
+            }
+            $identity = $driver->user();
             $stage = 'identity';
             if (! $linkId && ! $clientState) {
                 return $this->failed('social_session_expired');
@@ -196,6 +201,12 @@ class SocialController extends Controller
         } elseif ($exception instanceof \GuzzleHttp\Exception\RequestException && method_exists($exception, 'getResponse') && $exception->getResponse() !== null) {
             $response = $exception->getResponse();
             $detail = 'HTTP-'.$response->getStatusCode();
+            $path = $exception->getRequest()->getUri()->getPath();
+            if (str_ends_with($path, '/oauth/access_token') || str_ends_with($path, '/token')) {
+                $detail .= '-TOKEN';
+            } elseif (str_ends_with($path, '/me')) {
+                $detail .= '-PROFILE';
+            }
             $body = json_decode((string) $response->getBody(), true);
             $error = $body['error'] ?? null;
             if (is_array($error) && isset($error['code']) && is_int($error['code'])) {

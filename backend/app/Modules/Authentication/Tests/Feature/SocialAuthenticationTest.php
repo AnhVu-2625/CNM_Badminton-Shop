@@ -12,6 +12,33 @@ use Mockery;
 
 class SocialAuthenticationTest extends Tv1TestCase
 {
+    public function test_postgres_pooler_mode_keeps_bound_values_and_repeated_transaction_queries_working(): void
+    {
+        $connection = \Illuminate\Support\Facades\DB::connection();
+        $this->assertTrue((bool) $connection->getPdo()->getAttribute(\PDO::ATTR_EMULATE_PREPARES));
+        $connection->transaction(function () use ($connection) {
+            foreach (["O'Reilly", "value'); SELECT 1; --", 'plain-value'] as $value) {
+                $row = $connection->selectOne('select cast(? as text) as bound_value', [$value]);
+                $this->assertSame($value, $row->bound_value);
+            }
+        });
+    }
+
+    public function test_facebook_requests_only_fields_used_by_customer_login(): void
+    {
+        config(['services.facebook.client_id' => 'test-client', 'services.facebook.client_secret' => 'test-secret', 'services.facebook.redirect' => 'https://shop.example/api/v1/auth/facebook/callback']);
+        $identity = (new SocialUser)->map(['id' => 'facebook-test-123', 'name' => 'Customer', 'email' => 'facebook@example.test']);
+        $driver = Mockery::mock();
+        $driver->shouldReceive('fields')->once()->with(['id', 'name', 'email', 'picture'])->andReturnSelf();
+        $driver->shouldReceive('user')->once()->andReturn($identity);
+        Socialite::shouldReceive('driver')->with('facebook')->once()->andReturn($driver);
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+            ->get('/api/v1/auth/facebook/callback')->assertRedirectContains('/auth/callback#code=');
+        $user = User::where('email', 'facebook@example.test')->firstOrFail();
+        $this->assertSame(['CUSTOMER'], $user->roleNames());
+        $this->assertDatabaseHas('social_accounts', ['user_id' => $user->id, 'provider' => 'facebook']);
+    }
+
     public function test_database_and_provider_failures_return_only_safe_support_codes(): void
     {
         $this->provider();
@@ -26,7 +53,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         $driver = Mockery::mock();
         $driver->shouldReceive('user')->twice()->andThrowExceptions([$databaseError, $httpError]);
         Socialite::shouldReceive('driver')->with('google')->twice()->andReturn($driver);
-        foreach (['DB-42P01', 'HTTP-400-CODE-190'] as $code) {
+        foreach (['DB-42P01', 'HTTP-400-TOKEN-CODE-190'] as $code) {
             $location = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
                 ->get('/api/v1/auth/google/callback')->headers->get('Location');
             $this->assertStringContainsString('support=GOOGLE-PROVIDER-'.$code, $location);
