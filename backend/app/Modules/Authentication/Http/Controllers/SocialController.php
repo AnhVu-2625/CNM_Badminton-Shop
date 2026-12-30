@@ -211,6 +211,24 @@ class SocialController extends Controller
             $error = $body['error'] ?? null;
             if (is_array($error) && isset($error['code']) && is_int($error['code'])) {
                 $detail .= '-CODE-'.$error['code'];
+                if ($provider === 'facebook') {
+                    // Classify known provider responses without exposing raw messages,
+                    // URLs, authorization codes, client secrets or access tokens.
+                    $message = strtolower((string) ($error['message'] ?? ''));
+                    $reason = match (true) {
+                        str_contains($message, 'missing authorization code') => 'MISSING-CODE',
+                        str_contains($message, 'client secret'), str_contains($message, 'client_secret'),
+                            str_contains($message, 'app secret'), str_contains($message, 'appsecret') => 'APP-SECRET',
+                        str_contains($message, 'redirect_uri'), str_contains($message, 'redirect uri'),
+                            str_contains($message, 'redirect url') => 'REDIRECT-URI',
+                        str_contains($message, 'code has been used'), str_contains($message, 'code has already been used') => 'USED-CODE',
+                        str_contains($message, 'code has expired') => 'EXPIRED-CODE',
+                        default => null,
+                    };
+                    if ($reason !== null) {
+                        $detail .= '-'.$reason;
+                    }
+                }
             } elseif (is_string($error) && in_array($error, ['invalid_client', 'invalid_grant', 'redirect_uri_mismatch', 'access_denied', 'invalid_request'], true)) {
                 $detail .= '-'.strtoupper(str_replace('_', '-', $error));
             }

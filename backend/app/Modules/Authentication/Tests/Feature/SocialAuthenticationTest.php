@@ -39,6 +39,48 @@ class SocialAuthenticationTest extends Tv1TestCase
         $this->assertDatabaseHas('social_accounts', ['user_id' => $user->id, 'provider' => 'facebook']);
     }
 
+    public function test_facebook_exchange_classifies_known_errors_without_returning_raw_messages(): void
+    {
+        config(['services.facebook.client_id' => 'test-client', 'services.facebook.client_secret' => 'test-secret',
+            'services.facebook.redirect' => 'https://shop.example/api/v1/auth/facebook/callback']);
+        foreach (['Missing authorization code PRIVATE_CODE' => 'MISSING-CODE',
+            'Error validating client secret PRIVATE_SECRET' => 'APP-SECRET',
+            'redirect_uri is not identical PRIVATE_URL' => 'REDIRECT-URI'] as $message => $reason) {
+            $error = new \GuzzleHttp\Exception\ClientException('PRIVATE_EXCEPTION',
+                new \GuzzleHttp\Psr7\Request('POST', 'https://graph.facebook.com/v23.0/oauth/access_token'),
+                new \GuzzleHttp\Psr7\Response(400, [], json_encode(['error' => ['code' => 1, 'message' => $message]])));
+            $driver = Mockery::mock();
+            $driver->shouldReceive('fields')->with(['id', 'name', 'email', 'picture'])->once()->andReturnSelf();
+            $driver->shouldReceive('user')->once()->andThrow($error);
+            Socialite::shouldReceive('driver')->with('facebook')->once()->andReturn($driver);
+            $location = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+                ->get('/api/v1/auth/facebook/callback')->headers->get('Location');
+            $this->assertStringContainsString('support=FACEBOOK-PROVIDER-HTTP-400-TOKEN-CODE-1-'.$reason, $location);
+            $this->assertStringNotContainsString('PRIVATE_', $location);
+        }
+        $this->assertSame(0, AuthHandoff::count());
+    }
+
+    public function test_real_facebook_driver_posts_authorization_code_in_form_body(): void
+    {
+        $history = [];
+        $stack = \GuzzleHttp\HandlerStack::create(new \GuzzleHttp\Handler\MockHandler([
+            new \GuzzleHttp\Psr7\Response(200, [], json_encode(['access_token' => 'test-only-token', 'expires_in' => 3600])),
+        ]));
+        $stack->push(\GuzzleHttp\Middleware::history($history));
+        $provider = new \Laravel\Socialite\Two\FacebookProvider(request(), 'test-client', 'test-secret',
+            'https://shop.example/api/v1/auth/facebook/callback');
+        $provider->setHttpClient(new \GuzzleHttp\Client(['handler' => $stack]));
+        $result = $provider->getAccessTokenResponse('test-code+with/special=characters');
+        $this->assertSame('test-only-token', $result['access_token']);
+        $request = $history[0]['request'];
+        $this->assertSame('POST', $request->getMethod());
+        parse_str((string) $request->getBody(), $form);
+        $this->assertSame('test-code+with/special=characters', $form['code']);
+        $this->assertSame('test-secret', $form['client_secret']);
+        $this->assertSame('https://shop.example/api/v1/auth/facebook/callback', $form['redirect_uri']);
+    }
+
     public function test_database_and_provider_failures_return_only_safe_support_codes(): void
     {
         $this->provider();
