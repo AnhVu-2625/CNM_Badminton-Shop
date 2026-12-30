@@ -1,0 +1,74 @@
+[
+  {
+    "slug": "yonex-astrox-100zz",
+    "source": "https://www.yonex.com/products/astrox-100zz",
+    "image": "https://www.yonex.com/cdn/shop/files/astrox100zz_kurenai_61bf508f-52dc-4070-8230-dc9b92656ed1.png?v=1787870186&width=900",
+    "content_type": "image/png",
+    "bytes": 323020,
+    "verified": true
+  },
+  {
+    "slug": "lining-axforce-80",
+    "source": "https://sg.lining.studio/products/axforce-80-5u-80-grams",
+    "image": "https://sg.lining.studio/cdn/shop/files/1_d982642d45_9c92392c-68b8-4f26-b948-c93a4d5d5091.jpg?v=1752146755&width=900",
+    "content_type": "image/jpeg",
+    "bytes": 34364,
+    "verified": true
+  },
+  {
+    "slug": "mizuno-wave-fang-2",
+    "source": "https://mizuno.com.au/products/wave-fang-2-unisex/",
+    "image": "https://mizuno.com.au/cdn/shop/files/SH_71GA231346_00_c43babc4-a973-45ec-9c9d-9c436c3b7b29.png?v=1780304171&width=900",
+    "content_type": "image/png",
+    "bytes": 128138,
+    "verified": true
+  },
+  {
+    "slug": "yonex-ac102ex",
+    "source": "https://www.yonex.com/products/super-grap-3-wraps",
+    "image": "https://www.yonex.com/cdn/shop/files/AC102-3_White_1_389e7dd0-d96b-411e-a36e-d1e6dbadddfb.jpg?v=1787870622&width=900",
+    "content_type": "image/jpeg",
+    "bytes": 84367,
+    "verified": true
+  },
+  {
+    "slug": "yonex-as30",
+    "source": "https://www.yonex.com/products/aerosensa-30",
+    "image": "https://www.yonex.com/cdn/shop/files/aerosensa_30_a3f93d13-fa1a-4017-b7bd-dfdfbef306e0.png?v=1787870167&width=900",
+    "content_type": "image/png",
+    "bytes": 280956,
+    "verified": true
+  },
+  {
+    "slug": "victor-master-ace",
+    "source": "https://www.victor-shop.com/en/victor-master-ace/item-1-100005.html",
+    "image": "https://assets.victor-shop.com/100005_g.jpg?1726233418085",
+    "content_type": "image/jpeg",
+    "bytes": 8097,
+    "verified": true
+  },
+  {
+    "slug": "yonex-shb-65z3",
+    "source": "https://www.yonexmall.com/shop/goods/goods_view.php?category=001002&goodsno=6582",
+    "image": "https://www.yonexmall.com/shop/data/goods/1694054942935s0.png",
+    "content_type": "image/png",
+    "bytes": 258348,
+    "verified": true
+  },
+  {
+    "slug": "victor-a970nl",
+    "source": "https://www.proracket.net/products/victor-a970nitrolite-a-badminton-shoes-white",
+    "image": "https://www.proracket.net/cdn/shop/files/107647_2_20231128170406.jpg?v=1708654615&width=900",
+    "content_type": "image/jpeg",
+    "bytes": 43458,
+    "verified": true
+  },
+  {
+    "slug": "victor-auraspeed-90k",
+    "source": "https://shop.au.victorsport.com/products/ars-90k-h",
+    "image": "https://shop.au.victorsport.com/cdn/shop/products/2019062616164128475.jpg?v=1635851176&width=900",
+    "content_type": "image/jpeg",
+    "bytes": 45525,
+    "verified": true
+  }
+]

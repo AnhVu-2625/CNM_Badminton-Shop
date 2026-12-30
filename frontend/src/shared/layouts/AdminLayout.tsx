@@ -1,5 +1,5 @@
 import { Menu, X } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { api } from "../../services/api";
 import approvalsIcon from "../admin/icons/approvals.svg";
@@ -14,19 +14,20 @@ import { useAuth } from "../auth/AuthProvider";
 import "../styles/admin.css";
 
 const ITEMS = [
-  { to: "/admin/reviews", label: "Đánh giá", icon: approvalsIcon, adminOnly: true },
-  { to: "/employee/customers", label: "Khách hàng", icon: overviewIcon, employeeOnly: true },
-  { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon },
-  { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon },
-  { to: "/admin/users", label: "Tài khoản", icon: overviewIcon, adminOnly: true },
-  { to: "/admin/emails", label: "Email", icon: overviewIcon, adminOnly: true },
-  { to: "/admin/utilities", label: "Tiện ích cầu lông", icon: productsIcon, adminOnly: true },
-  { to: "/admin", label: "Tổng quan", icon: overviewIcon },
-  { to: "/admin/orders", label: "Đơn hàng", icon: ordersIcon },
-  { to: "/admin/products", label: "Sản phẩm", icon: productsIcon },
-  { to: "/admin/approvals", label: "Duyệt sản phẩm", icon: approvalsIcon },
-  { to: "/admin/inventory", label: "Tồn kho", icon: stockIcon },
-  { to: "/admin/reports", label: "Thống kê", icon: reportsIcon, adminOnly: true },
+  { to: "/admin", label: "Tổng quan", icon: overviewIcon, group: "CỬA HÀNG" },
+  { to: "/admin/orders", label: "Đơn hàng", icon: ordersIcon, group: "CỬA HÀNG" },
+  { to: "/admin/counter", label: "Bán tại quầy", icon: storefrontIcon, group: "CỬA HÀNG" },
+  { to: "/admin/products", label: "Sản phẩm", icon: productsIcon, group: "CỬA HÀNG" },
+  { to: "/admin/approvals", label: "Duyệt sản phẩm", icon: approvalsIcon, group: "CỬA HÀNG" },
+  { to: "/admin/inventory", label: "Tồn kho", icon: stockIcon, group: "VẬN HÀNH" },
+  { to: "/admin/payments", label: "Thanh toán", icon: ordersIcon, group: "VẬN HÀNH" },
+  { to: "/admin/promotions", label: "Khuyến mãi", icon: productsIcon, group: "VẬN HÀNH" },
+  { to: "/admin/reviews", label: "Đánh giá", icon: approvalsIcon, adminOnly: true, group: "VẬN HÀNH" },
+  { to: "/admin/reports", label: "Báo cáo", icon: reportsIcon, adminOnly: true, group: "VẬN HÀNH" },
+  { to: "/admin/users", label: "Người dùng", icon: overviewIcon, adminOnly: true, group: "QUẢN LÝ" },
+  { to: "/employee/customers", label: "Khách hàng", icon: overviewIcon, employeeOnly: true, group: "QUẢN LÝ" },
+  { to: "/admin/emails", label: "Nhật ký email", icon: ordersIcon, adminOnly: true, group: "QUẢN LÝ" },
+  { to: "/admin/utilities", label: "Tiện ích cầu lông", icon: productsIcon, adminOnly: true, group: "QUẢN LÝ" },
 ];
 
 /** Work waiting for the user. An employee without a permission simply gets no badge. */
@@ -53,7 +54,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
   const sidebar = useRef<HTMLElement>(null);
   const waiting = useWaiting(pathname);
   const isAdmin = !!user?.roles.includes("ADMIN");
-  const items = ITEMS.filter((item) => (isAdmin || !item.adminOnly) && (!item.employeeOnly || !isAdmin));
+  const items = ITEMS.filter((item) => (isAdmin || !item.adminOnly) && (!item.employeeOnly || !isAdmin))
+    .map((item) => !isAdmin && item.to === "/admin/approvals" ? { ...item, to: "/admin/product-requests", label: "Yêu cầu của tôi" } : item);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 1000px)");
@@ -102,16 +104,19 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <button type="button" aria-label="Đóng menu quản trị" onClick={() => setOpen(false)}><X size={18} /></button>
         </div>
         <nav aria-label="Quản trị">
-          {items.map((item) => (
+          {items.map((item, index) => (
+            <Fragment key={item.to}>
+            {(index === 0 || items[index - 1].group !== item.group) && <span className="admin-nav-label">{item.group}</span>}
             <Link key={item.to} to={item.to} aria-current={here(item.to) ? "page" : undefined}>
               <img src={item.icon} alt="" />
               {item.label}
               {waiting[item.to] > 0 && <span aria-label={`${waiting[item.to]} đang chờ`}>{waiting[item.to]}</span>}
             </Link>
+            </Fragment>
           ))}
         </nav>
         <div className="admin-account">
-          <p><strong>{user?.name}</strong><span>{isAdmin ? "Quản trị viên" : "Nhân viên"}</span></p>
+          <Link to="/account" className="admin-profile-link" aria-label="Hồ sơ của tôi"><p><strong>{user?.name}</strong><span>{isAdmin ? "Quản trị viên" : "Nhân viên"}</span></p></Link>
           <Link to="/"><img src={storefrontIcon} alt="" />Xem trang cửa hàng</Link>
           <button type="button" onClick={logout}>Đăng xuất</button>
         </div>
@@ -122,7 +127,8 @@ export function AdminLayout({ children }: { children: React.ReactNode }) {
           <button ref={menuButton} type="button" aria-label="Mở menu quản trị" aria-controls="admin-navigation" aria-expanded={open} onClick={() => setOpen(true)}>
             <Menu size={20} />
           </button>
-          <strong>Badminton<b>Shop</b></strong>
+          <div className="admin-context"><span>Không gian quản lý</span><strong>{[...items].reverse().find((item) => here(item.to))?.label ?? "Chi tiết"}</strong></div>
+          <Link className="admin-top-store" to="/">Xem cửa hàng ↗</Link>
         </div>
         <main className="app-admin-content">{children}</main>
       </div>

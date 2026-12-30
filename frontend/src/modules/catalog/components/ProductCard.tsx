@@ -22,12 +22,12 @@ export function ModernProductCard({ p }: { p: Product }) {
   return (
     <article className="modern-product">
       <Link to={"/products/" + p.slug} className="modern-product-visual">
-        <span className="modern-product-tag">
-          {p.is_featured ? "NỔI BẬT" : "SHOP & PLAY"}
-        </span>
+        {p.is_featured && <span className="modern-product-tag">Nổi bật</span>}
         {showPhoto ? (
           <img
             src={primaryPhoto}
+            loading="lazy"
+            decoding="async"
             alt={p.name}
             style={{ maxHeight: "82%", maxWidth: "82%", objectFit: "contain" }}
             onError={() => setImgFailed(true)}

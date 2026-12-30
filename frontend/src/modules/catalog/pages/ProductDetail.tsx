@@ -51,7 +51,8 @@ export function ProductDetail() {
       setStringing(undefined);
       setRatingSummary(res.ratingSummary);
       setRelated(res.related);
-      setVariantId(res.product?.variants?.[0]?.id ?? null);
+      setVariantId(res.product?.variants?.find((item) => (item.inventory?.quantity ?? 0) > 0)?.id ?? res.product?.variants?.[0]?.id ?? null);
+      setQty(1);
       setActiveImageIdx(0);
       setFailedImages({});
     } catch (err) {
@@ -76,7 +77,7 @@ export function ProductDetail() {
 
   const gallery = useMemo(() => {
     if (!p) return [];
-    const list = [...(p.images || [])].sort(
+    const list = [...(p.images || [])].filter((image) => /^https?:\/\/|^\//.test(image.path)).sort(
       (a, b) => Number(b.is_primary) - Number(a.is_primary),
     );
     if (p.thumbnail && !list.some((img) => img.path === p.thumbnail)) {
@@ -95,7 +96,11 @@ export function ProductDetail() {
   const stockQty = v?.inventory?.quantity ?? 0;
 
   const add = async () => {
-    if (!variantId || stockQty <= 0) return;
+    if (!variantId || stockQty <= 0 || adding) return;
+    if (!Number.isInteger(qty) || qty < 1 || qty > stockQty) {
+      setCartErr("Số lượng phải là số nguyên từ 1 đến " + stockQty + ".");
+      return;
+    }
     setAdding(true);
     setMsg("");
     setCartErr("");
@@ -156,14 +161,11 @@ export function ProductDetail() {
     : [];
 
   return (
-    <div className="container-page" style={{ padding: "28px 20px" }}>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fit,minmax(min(100%,300px),1fr))",
-          gap: 28,
-        }}
-      >
+    <div className="container-page product-detail-page">
+      <nav className="product-breadcrumb" aria-label="Đường dẫn trang">
+        <Link to="/">Trang chủ</Link><span>/</span><Link to="/products">Cửa hàng</Link><span>/</span><span aria-current="page">{p.name}</span>
+      </nav>
+      <div className="product-detail-grid">
         <div>
           <div
             className="card detail-illustration"
@@ -291,7 +293,7 @@ export function ProductDetail() {
                   key={x.id}
                   type="button"
                   onClick={() => {
-                    setVariantId(x.id);
+                    setVariantId(x.id); setCartErr(""); setMsg("");
                     const nextStock = x.inventory?.quantity ?? 0;
                     setQty((prev) =>
                       nextStock > 0 ? Math.min(prev, nextStock) : 1,
@@ -303,6 +305,7 @@ export function ProductDetail() {
                     );
                     if (matchedIdx >= 0) setActiveImageIdx(matchedIdx);
                   }}
+                  aria-pressed={variantId === x.id}
                   className="btn-outline"
                   style={{
                     borderColor: variantId === x.id ? "#087E8B" : "#d7dde3",
@@ -331,17 +334,12 @@ export function ProductDetail() {
             <input
               className="input"
               type="number"
+              aria-label="Số lượng sản phẩm"
+              step={1}
               min={1}
               max={Math.max(1, stockQty)}
               value={qty}
-              onChange={(e) =>
-                setQty(
-                  Math.min(
-                    Math.max(1, Number(e.target.value) || 1),
-                    Math.max(1, stockQty),
-                  ),
-                )
-              }
+              onChange={(e) => setQty(Math.min(Math.max(1, stockQty), Math.max(1, Math.floor(Number(e.target.value) || 1))))}
               style={{ width: 100 }}
             />
 
@@ -357,7 +355,7 @@ export function ProductDetail() {
           </div>
 
           {variantId && <ProductTools product={p} variantId={variantId} qty={qty} selection={stringing} onChange={setStringing} />}
-          <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
+          <div className="product-purchase-actions">
             <button
               type="button"
               className="btn-primary"
@@ -385,12 +383,12 @@ export function ProductDetail() {
           </div>
 
           {msg && (
-            <div style={{ marginTop: 12, color: "#087E8B", fontWeight: 600 }}>
+            <div role="status" style={{ marginTop: 12, color: "#087E8B", fontWeight: 600 }}>
               {msg}
             </div>
           )}
           {cartErr && (
-            <div style={{ marginTop: 12, color: "#b42318", fontWeight: 600 }}>
+            <div role="alert" style={{ marginTop: 12, color: "#b42318", fontWeight: 600 }}>
               {cartErr}
             </div>
           )}

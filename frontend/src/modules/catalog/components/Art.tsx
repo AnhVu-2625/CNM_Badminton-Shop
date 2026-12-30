@@ -18,14 +18,17 @@ export function ProductArt({
 
   const cat = product?.category?.slug || "vot-cau-long";
 
-  if (product?.thumbnail && failed !== product.thumbnail)
+  const photo = product?.thumbnail || product?.images?.find((image) => image.is_primary)?.path || product?.images?.[0]?.path;
+
+  if (photo && failed !== photo)
     return (
       <img
         className="product-photo"
-        src={product.thumbnail}
-        alt={product.name}
-        loading="lazy"
-        onError={() => setFailed(product.thumbnail || "")}
+        src={photo}
+        alt={product?.name || ""}
+        loading={hero ? "eager" : "lazy"}
+        decoding="async"
+        onError={() => setFailed(photo)}
       />
     );
 

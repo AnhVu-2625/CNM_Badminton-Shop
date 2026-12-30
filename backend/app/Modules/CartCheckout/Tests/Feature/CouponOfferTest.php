@@ -30,11 +30,11 @@ class CouponOfferTest extends TestCase
         $customer = $this->customerWithCart(1);
         $offers = $this->offers($customer);
         $this->assertSame(
-            [['BADMINTON10', 'ready'], ['SMASH100', 'locked'], ['GIOVANG50', 'upcoming'], ['TRUA30', 'upcoming']],
+            [['BADMINTON10', 'ready'], ['WELCOME150', 'locked'], ['SMASH100', 'locked'], ['GIOVANG50', 'upcoming'], ['TRUA30', 'upcoming']],
             array_map(fn ($offer) => [$offer['code'], $offer['state']], $offers),
         );
-        $this->assertSame([56000, 1440000], [$offers[0]['discount'], $offers[1]['missing']]);
-        $this->assertSame('19:00 hôm nay', $offers[2]['golden_hour']['starts']);
+        $this->assertSame([56000, 1440000], [$offers[0]['discount'], $offers[2]['missing']]);
+        $this->assertSame('19:00 hôm nay', $offers[3]['golden_hour']['starts']);
 
         $this->at('2026-12-21 21:30');
         $golden = collect($this->offers($customer))->firstWhere('code', 'GIOVANG50');
@@ -94,12 +94,12 @@ class CouponOfferTest extends TestCase
         $customer = $this->customerWithCart(1);
         $this->coupon('SMASH100')->promotion->conditions()->create(['condition_type' => CouponService::UNLISTED]);
         $this->coupon('TRUA30')->update(['used_count' => 300]);
-        $this->assertSame(['BADMINTON10', 'GIOVANG50'], array_column($this->offers($customer), 'code'));
+        $this->assertSame(['BADMINTON10', 'WELCOME150', 'GIOVANG50'], array_column($this->offers($customer), 'code'));
 
         // The welcome code disappears once the account has an order; an unlisted code still works when typed.
         $this->as($customer)->postJson('/api/v1/checkout', $this->form())->assertCreated();
         $this->add1($customer, 4);
-        $this->assertSame(['GIOVANG50'], array_column($this->offers($customer), 'code'));
+        $this->assertSame(['WELCOME150', 'GIOVANG50'], array_column($this->offers($customer), 'code'));
         $this->as($customer)->getJson('/api/v1/checkout?coupon_code=SMASH100')->assertJsonPath('data.coupon.valid', true);
     }
 

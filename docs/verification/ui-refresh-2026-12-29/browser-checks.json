@@ -1,0 +1,346 @@
+{
+  "desktop_width": 1440,
+  "mobile_width": 390,
+  "main_checks": [
+    "home fits viewport",
+    "products fits viewport",
+    "product fits viewport",
+    "login fits viewport",
+    "register fits viewport",
+    "home-mobile fits viewport",
+    "Mobile navigation opens",
+    "products-mobile fits viewport",
+    "register-mobile fits viewport",
+    "account fits viewport",
+    "cart fits viewport",
+    "checkout fits viewport",
+    "orders fits viewport",
+    "reviews fits viewport",
+    "utilities fits viewport",
+    "Account menu opens",
+    "Account menu closes with Escape",
+    "account-mobile fits viewport",
+    "cart-mobile fits viewport",
+    "utilities-mobile fits viewport",
+    "dashboard fits viewport",
+    "admin-products fits viewport",
+    "approvals fits viewport",
+    "inventory fits viewport",
+    "admin-orders fits viewport",
+    "payments fits viewport",
+    "promotions fits viewport",
+    "reports fits viewport",
+    "users fits viewport",
+    "emails fits viewport",
+    "settings fits viewport",
+    "admin-reviews fits viewport",
+    "counter fits viewport",
+    "dashboard-mobile fits viewport",
+    "admin-products-mobile fits viewport",
+    "approvals-mobile fits viewport",
+    "inventory-mobile fits viewport",
+    "admin-orders-mobile fits viewport",
+    "payments-mobile fits viewport",
+    "promotions-mobile fits viewport",
+    "reports-mobile fits viewport",
+    "users-mobile fits viewport",
+    "emails-mobile fits viewport",
+    "settings-mobile fits viewport",
+    "admin-reviews-mobile fits viewport",
+    "counter-mobile fits viewport",
+    "admin-products-mobile fits viewport",
+    "Product editor has persistent labels",
+    "Product editor closes with Escape",
+    "Mobile admin navigation opens",
+    "staff-products fits viewport",
+    "Staff navigation excludes administrator-only users page",
+    "No unhandled JavaScript errors or server 5xx"
+  ],
+  "final_checks": [
+    "products fits viewport",
+    "Desktop catalog uses the available width",
+    "account fits viewport",
+    "Profile heading has dark text on a light surface",
+    "users fits viewport",
+    "Duplicate management navigation is removed from display",
+    "Profile remains reachable from management sidebar",
+    "admin-products fits viewport",
+    "Existing product opens with populated fields",
+    "Product editor cancels without saving",
+    "users-mobile fits viewport",
+    "No JavaScript errors or server 5xx after final refinements"
+  ],
+  "pages": [
+    {
+      "path": "/",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/products",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/products/yonex-astrox-100zz",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/login",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/register",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/products",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/register",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/account",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/cart",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/checkout",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/my-orders",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/my-reviews",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/utilities",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/account",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/cart",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/utilities",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/products",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/approvals",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/inventory",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/orders",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/payments",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/promotions",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/reports",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/users",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/emails",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin/utilities",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/reviews",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1440
+    },
+    {
+      "path": "/admin/counter",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    },
+    {
+      "path": "/admin",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/products",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/approvals",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/inventory",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/orders",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/payments",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/promotions",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/reports",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/users",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/emails",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/utilities",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/reviews",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/counter",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/products",
+      "mobile": true,
+      "width": 390,
+      "scroll_width": 390
+    },
+    {
+      "path": "/admin/products",
+      "mobile": false,
+      "width": 1440,
+      "scroll_width": 1425
+    }
+  ],
+  "unhandled_errors": []
+}

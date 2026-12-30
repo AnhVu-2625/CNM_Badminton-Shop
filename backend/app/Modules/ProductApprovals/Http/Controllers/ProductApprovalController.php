@@ -14,7 +14,7 @@ class ProductApprovalController extends Controller
 
     public function index(Request $request)
     {
-        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,cancelled', 'type' => 'nullable|in:create,update,delete', 'submitted_by' => 'nullable|integer', 'q' => 'nullable|string|max:255']);
+        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,cancelled', 'type' => 'nullable|in:create,update,delete', 'submitted_by' => 'nullable|integer', 'q' => 'nullable|string|max:255', 'per_page' => 'sometimes|integer|between:1,50']);
         $user = $request->user();
         $admin = $user->hasRole('ADMIN');
         $q = ProductApprovalRequest::with(['product:id,name,sku,status', 'submitter:id,name', 'reviewer:id,name', 'feedback'])
@@ -37,7 +37,9 @@ class ProductApprovalController extends Controller
                 }
             });
         }
+        $pending = ProductApprovalRequest::where('status', 'pending')->when(! $admin, fn ($query) => $query->where('submitted_by', $user->id))->count();
         $result = $q->paginate(max(1, min($request->integer('per_page', 15), 50)))->toArray();
+        $result['summary'] = ['pending' => $pending];
         if ($admin) {
             $result['submitters'] = User::whereIn('id', ProductApprovalRequest::select('submitted_by'))->orderBy('name')->get(['id', 'name']);
         }

@@ -1,8 +1,6 @@
 import {
   ArrowRight,
   ArrowUpRight,
-  Check,
-  Copy,
   Headphones,
   PackageCheck,
   ShieldCheck,
@@ -11,7 +9,6 @@ import {
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../../services/api";
-import { demoMode } from "../../../services/demo";
 import "../../../shared/styles/storefront.css";
 import type { Product } from "../../../types/index";
 import "../catalog-extra.css";
@@ -29,7 +26,7 @@ export function ModernHome() {
   const [items, setItems] = useState<Product[]>([]),
     [category, setCategory] = useState(""),
     [featuredOnly, setFeaturedOnly] = useState(false),
-    [brands, setBrands] = useState<string[]>([
+    [, setBrands] = useState<string[]>([
       "YONEX",
       "VICTOR",
       "LI-NING",
@@ -37,7 +34,6 @@ export function ModernHome() {
     ]),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
-    [copied, setCopied] = useState(false),
     [reload, setReload] = useState(0),
     [shopInfo, setShopInfo] = useState<ShopInfo | null>(null);
 
@@ -83,22 +79,13 @@ export function ModernHome() {
     };
   }, [category, featuredOnly, reload]);
 
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText("BADMINTON10");
-      setCopied(true);
-    } catch {
-      setCopied(false);
-    }
-  }
-
   return (
     <>
       <section className="container-page modern-hero">
         <div className="hero-panel">
           <div className="hero-text">
             <span className="hero-kicker">
-              <span /> THE NEXT LEVEL OF YOUR GAME
+              <span /> DỤNG CỤ CHO LỐI CHƠI CỦA BẠN
             </span>
             <h1>
               Đam mê dẫn lối.
@@ -106,9 +93,9 @@ export function ModernHome() {
               <em>Bứt phá</em> trên sân.
             </h1>
             <p>
-              Từ buổi chơi đầu tiên đến trận đấu đáng nhớ.
+              Vợt, giày và phụ kiện cho mọi trình độ.
               <br />
-              Tìm người đồng đội phù hợp cho hành trình của bạn.
+              Chọn đúng dụng cụ. Tự tin ra sân.
             </p>
             <div className="hero-buttons">
               <Link className="shop-button lime" to="/products">
@@ -121,37 +108,11 @@ export function ModernHome() {
                 Tìm cây vợt của bạn <ArrowRight size={16} />
               </Link>
             </div>
-            <div className="hero-proof">
-              <span className="hero-proof-icon">
-                <ShieldCheck size={20} />
-              </span>
-              <div>
-                Chọn đúng dụng cụ.<strong>Tự tin trong từng đường cầu.</strong>
-              </div>
-            </div>
           </div>
           <div className="hero-showcase">
             <div className="hero-court" />
-            <span className="showcase-label">
-              ENGINEERED FOR YOUR NEXT MOVE
-            </span>
-            <span className="showcase-word">
-              PLAY
-              <br />
-              <i>BEYOND.</i>
-            </span>
             <div className="hero-racket-wrap">
               <ProductIllustration hero />
-            </div>
-            <span className="showcase-circle">
-              MORE THAN
-              <br />
-              <strong>A GAME.</strong>
-              <span>↗</span>
-            </span>
-            <div className="showcase-bottom">
-              <span>PRECISION. POWER. PASSION.</span>
-              <span>01 / COURT SERIES</span>
             </div>
           </div>
         </div>
@@ -201,7 +162,7 @@ export function ModernHome() {
             </h2>
           </div>
           <Link to="/products" className="shop-text-link">
-            Tất cả danh mục <ArrowUpRight size={16} />
+            Xem cửa hàng <ArrowUpRight size={16} />
           </Link>
         </div>
         <div className="modern-category-grid">
@@ -233,9 +194,9 @@ export function ModernHome() {
       <section className="container-page modern-section">
         <div className="modern-heading product-section-heading">
           <div>
-            <span className="shop-eyebrow">CHỌN NGƯỜI ĐỒNG ĐỘI TIẾP THEO</span>
+            <span className="shop-eyebrow">ĐƯỢC CHỌN CHO BẠN</span>
             <h2>
-              Lên đồ. Lên tinh thần<span>.</span>
+              Khám phá sản phẩm<span>.</span>
             </h2>
           </div>
           <div className="modern-tabs">
@@ -301,122 +262,6 @@ export function ModernHome() {
             Khám phá thêm sản phẩm <ArrowRight size={17} />
           </Link>
         </div>
-      </section>
-
-      <section className="container-page modern-promo-grid">
-        <div className="racket-promo">
-          <div>
-            <span className="shop-eyebrow">
-              TÌM ĐÚNG VỢT. CHẠM ĐÚNG PHONG ĐỘ.
-            </span>
-            <h2>
-              Cây vợt mới.
-              <br />
-              <span>Giới hạn mới.</span>
-            </h2>
-            <p>Đồng hành cùng lối chơi của riêng bạn.</p>
-            <Link
-              to="/products?category=vot-cau-long"
-              className="shop-text-link"
-            >
-              Khám phá bộ sưu tập vợt <ArrowUpRight size={17} />
-            </Link>
-          </div>
-          <div className="promo-racket">
-            <ProductIllustration hero />
-          </div>
-        </div>
-        <div className="coupon-promo">
-          <span className="shop-eyebrow">ƯU ĐÃI CHÀO SÂN</span>
-          <span className="coupon-big">
-            10<span>%</span>
-          </span>
-          <h3>Thêm hứng khởi cho trận đầu.</h3>
-          <p>
-            Mã ưu đãi dự kiến cho đơn từ 500.000₫.
-            <br />
-            {demoMode
-              ? "Ưu đãi minh họa trong bản demo."
-              : "Điều kiện áp dụng được kiểm tra khi đặt hàng."}
-          </p>
-          <button className="coupon-copy" onClick={copy}>
-            <strong>BADMINTON10</strong>
-            <span>
-              {copied ? <Check size={16} /> : <Copy size={16} />}{" "}
-              {copied ? "Đã sao chép" : "Sao chép mã"}
-            </span>
-          </button>
-        </div>
-      </section>
-
-      <section className="container-page modern-section">
-        <div className="modern-heading">
-          <div>
-            <span className="shop-eyebrow">
-              DÙ LỐI CHƠI NÀO, CŨNG CÓ LỰA CHỌN
-            </span>
-            <h2>
-              Đồng hành từng chuyển động<span>.</span>
-            </h2>
-          </div>
-        </div>
-        <div className="modern-editorials">
-          <Link
-            to="/products?category=giay-cau-long"
-            className="editorial-shoes"
-          >
-            <div>
-              <span className="shop-eyebrow">VỮNG BƯỚC, BỨT PHÁ</span>
-              <h3>
-                Di chuyển linh hoạt.
-                <br />
-                Làm chủ mọi góc sân.
-              </h3>
-              <span className="shop-text-link">
-                Chọn đôi giày của bạn <ArrowUpRight size={16} />
-              </span>
-            </div>
-            <ProductArt
-              product={{
-                category: { slug: "giay-cau-long" },
-                specs: { color: "#7eafba" },
-              }}
-            />
-          </Link>
-          <Link
-            to="/products?category=phu-kien"
-            className="editorial-accessories"
-          >
-            <div>
-              <span className="shop-eyebrow">NHỎ NHƯNG KHÁC BIỆT</span>
-              <h3>
-                Đủ hành trang.
-                <br />
-                Trọn cuộc chơi.
-              </h3>
-              <span className="shop-text-link">
-                Khám phá phụ kiện <ArrowUpRight size={16} />
-              </span>
-            </div>
-            <ProductArt
-              product={{
-                category: { slug: "phu-kien" },
-                specs: { color: "#087E8B" },
-              }}
-            />
-          </Link>
-        </div>
-      </section>
-
-      <section className="container-page modern-brands">
-        <span>
-          NHỮNG CÁI TÊN
-          <br />
-          QUEN THUỘC TRÊN SÂN
-        </span>
-        {brands.map((brand) => (
-          <b key={brand}>{brand}</b>
-        ))}
       </section>
 
       {shopInfo && (

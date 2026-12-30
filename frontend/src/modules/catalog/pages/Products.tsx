@@ -29,6 +29,8 @@ export function ModernProducts() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [reload, setReload] = useState(0);
+  const [filterError, setFilterError] = useState("");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [categoryList, setCategoryList] = useState<
     Array<{ slug: string; name: string }>
@@ -108,6 +110,11 @@ export function ModernProducts() {
 
   function applySearchAndPrice(e: React.FormEvent) {
     e.preventDefault();
+    setFilterError("");
+    if (minPriceInput && maxPriceInput && Number(minPriceInput) > Number(maxPriceInput)) {
+      setFilterError("Giá tối thiểu không được lớn hơn giá tối đa.");
+      return;
+    }
     const next = new URLSearchParams(params);
     const trimmedQ = searchInput.trim();
     if (trimmedQ) next.set("q", trimmedQ);
@@ -140,20 +147,24 @@ export function ModernProducts() {
       </div>
       <div className="modern-catalog-intro">
         <div>
-          <span className="shop-eyebrow">THE COURT COLLECTION</span>
+          <span className="shop-eyebrow">CỬA HÀNG CẦU LÔNG</span>
           <h1>
             Dụng cụ đúng chất.
             <br />
             <span>Phong độ đúng tầm.</span>
           </h1>
-          <p>Tìm người đồng đội phù hợp với phong cách của bạn.</p>
+          <p>Lọc theo danh mục, thương hiệu và ngân sách của bạn.</p>
         </div>
         <div className="catalog-intro-art">
           <ProductIllustration hero />
         </div>
       </div>
 
-      <div className="catalog-filter-panel">
+      <div className={`catalog-filter-panel ${filtersOpen ? "is-expanded" : ""}`}>
+        <button type="button" className="catalog-filter-toggle" aria-expanded={filtersOpen} aria-controls="catalog-filter-content" onClick={() => setFiltersOpen(!filtersOpen)}>
+          <span>{total} sản phẩm{hasAnyFilter ? " · Đang lọc" : ""}</span><strong>{filtersOpen ? "Thu gọn bộ lọc" : "Lọc & sắp xếp"}</strong>
+        </button>
+        <div id="catalog-filter-content">
         <div className="catalog-category-tabs">
           {[{ slug: "", name: "Tất cả" }, ...categoryList].map((c) => (
             <button
@@ -244,12 +255,14 @@ export function ModernProducts() {
             <button
               type="button"
               className="btn-outline"
-              onClick={() => setParams({})}
+              onClick={() => { setParams({}); setFilterError(""); }}
             >
               <X size={14} style={{ verticalAlign: "middle" }} /> Xóa lọc
             </button>
           )}
         </form>
+        {filterError && <p role="alert" className="catalog-filter-error">{filterError}</p>}
+        </div>
       </div>
 
       {loading ? (
@@ -297,7 +310,7 @@ export function ModernProducts() {
           <Search size={35} />
           <h3>Chưa tìm thấy sản phẩm phù hợp.</h3>
           <p>Thử từ khóa khác hoặc xóa bộ lọc nhé.</p>
-          <button className="shop-button" onClick={() => setParams({})}>
+          <button className="shop-button" onClick={() => { setParams({}); setFilterError(""); }}>
             Xem tất cả sản phẩm
           </button>
         </div>

@@ -1,0 +1,36 @@
+{
+  "branch": "main",
+  "ownership_manifest": "config/module-ownership.json",
+  "owner_snapshot_commit": "cb4f47e",
+  "sources": {
+    "TV1": {
+      "branch": "my",
+      "commit": "2d739783c929d71f2b15102abd880826bbe9c2b0"
+    },
+    "TV2": {
+      "branch": "AnhVu_M03-M14",
+      "commit": "d5b5b297441395ff091e8f3695cade9f7fa09e5e"
+    },
+    "TV3": {
+      "branch": "feature/tv3-modules",
+      "commit": "ce1c5f4fa7b34053248ac2ec2e30e26340e7f75b"
+    },
+    "TV4": {
+      "branch": "feature/tv4-modules",
+      "commit": "f9f181ad800efe80a6dee3fd4e035c25d69bca6d"
+    },
+    "TV5": {
+      "branch": "feature/tv5-modules",
+      "commit": "5d4f1222e11fc50cf10116f099230cfb9255b9d2"
+    }
+  },
+  "immutable_modules": [
+    "authentication",
+    "user-management",
+    "email"
+  ],
+  "policy": "Use each owner snapshot as the baseline; isolate and document cross-module compatibility edits.",
+  "merged_commit": "a99509b70312cc22a5e5b9128e0a44e5a7d5ef2b",
+  "verification_report": "docs/verification/merge-tv235-2026-12-30/README.md",
+  "previous_main": "ced343a"
+}

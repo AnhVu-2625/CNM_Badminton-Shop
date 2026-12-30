@@ -108,9 +108,9 @@ class CommerceFlowTest extends TestCase
         $baseline = $this->asRole('admin')->getJson("/api/v1/admin/reports/sales?from=$day&to=$day")->assertOk()->json('data.revenue.total');
         $category = Category::where('slug', 'vot-cau-long')->firstOrFail();
         $requestId = $this->asRole('staff')->postJson('/api/v1/admin/products', [
-            'name' => 'Vợt Flow', 'sku' => 'FLOW-RACKET', 'slug' => 'vot-flow', 'category_id' => $category->id, 'base_price' => 1000000,
-            'variants' => [['sku' => 'FLOW-RACKET-4U', 'name' => '4U', 'price' => 1000000, 'quantity' => 50]],
-            'images' => [['path' => '/flow-racket.jpg', 'is_primary' => true]],
+            'name' => 'Vợt Flow', 'sku' => 'FLOW-RACKET', 'reason' => 'Đề xuất sản phẩm mới', 'brand_id' => $this->seedVariant()->product->brand_id, 'category_id' => $category->id, 'base_price' => 1000000,
+            'variants' => [['sku' => 'FLOW-RACKET-4U', 'name' => '4U', 'price' => 1000000]],
+            'thumbnail' => '/flow-racket.jpg',
         ])->assertStatus(202)->json('data.id');
         $this->postJson("/api/v1/admin/product-approvals/$requestId/approve")->assertForbidden();
         $this->asRole('admin')->postJson("/api/v1/admin/product-approvals/$requestId/approve")->assertOk();
@@ -119,7 +119,7 @@ class CommerceFlowTest extends TestCase
         $this->assertSame(0, $variant->inventory->quantity);
         $this->postJson('/api/v1/admin/utilities/specs', ['product_id' => $product->id, 'weight' => 83, 'balance' => 300, 'stiffness' => 4, 'max_kg' => 13])->assertOk();
         $this->asRole('staff')->postJson('/api/v1/admin/inventory/transactions', ['variant_id' => $variant->id, 'type' => 'import', 'quantity' => 10, 'note' => 'Nhập kho cho luồng nghiệm thu'])->assertSuccessful();
-        $this->asToken()->getJson('/api/v1/products/vot-flow')->assertOk();
+        $this->asToken()->getJson('/api/v1/products/'.$product->slug)->assertOk();
         $stringId = DB::table('string_options')->orderBy('id')->value('variant_id');
         $cart = $this->postJson('/api/v1/cart/items', ['variant_id' => $variant->id, 'quantity' => 2, 'stringing' => ['variant_id' => $stringId, 'kg' => 12]])->assertCreated()->json();
         $signup = $this->postJson('/api/v1/auth/register', ['name' => 'Flow Customer', 'email' => 'flow-customer@example.test', 'username' => 'flow_customer', 'password' => 'Password@123', 'password_confirmation' => 'Password@123'])->assertAccepted();

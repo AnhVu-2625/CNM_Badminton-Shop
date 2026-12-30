@@ -1,0 +1,10 @@
+PHPUnit 12.5.48 by Sebastian Bergmann and contributors.
+
+Runtime:       PHP 8.5.10
+Configuration: /tmp/composer-cache/integration-latest-20261229/backend/phpunit.xml
+
+................................                                  32 / 32 (100%)
+
+Time: 00:36.396, Memory: 73.00 MB
+
+OK (32 tests, 499 assertions)

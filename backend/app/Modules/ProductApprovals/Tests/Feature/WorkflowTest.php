@@ -5,13 +5,13 @@ namespace App\Modules\ProductApprovals\Tests\Feature;
 use App\Modules\Authentication\Models\User;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\ProductApprovals\Models\ProductApprovalHistory;
-use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class WorkflowTest extends TestCase
 {
-    use DatabaseTransactions;
+    use RefreshDatabase;
 
     const ROOT = '/api/v1/admin/product-approvals';
 
@@ -27,6 +27,7 @@ class WorkflowTest extends TestCase
         if (DB::getDriverName() !== 'pgsql' || ! str_starts_with(DB::getDatabaseName(), 'm14_check_')) {
             $this->markTestSkipped();
         }
+        $this->seed();
         $this->p = Product::where('sku', 'VOT-YX-100ZZ')->firstOrFail();
         $this->data = ['name' => 'Vợt kiểm thử', 'sku' => 'TEST-M03', 'category_id' => $this->p->category_id, 'brand_id' => $this->p->brand_id, 'base_price' => 100000, 'variants' => [['sku' => 'TEST-M03-A', 'price' => 120000]]];
         $this->login('staff');

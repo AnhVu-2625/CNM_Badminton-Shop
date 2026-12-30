@@ -4,6 +4,7 @@ namespace App\Modules\ProductApprovals\Tests\Feature;
 
 use App\Modules\Authentication\Models\User;
 use App\Modules\Catalog\Models\Category;
+use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Product;
 use App\Modules\Inventory\Models\Inventory;
 use App\Modules\Orders\Models\Order;
@@ -48,8 +49,8 @@ class ProductApprovalFlowTest extends TestCase
 
     private function payload(): array
     {
-        return ['category_id' => $this->category->id, 'name' => 'Vợt mới', 'sku' => 'APPROVAL-01', 'slug' => 'vot-moi', 'base_price' => 1000000,
-            'variants' => [['sku' => 'APPROVAL-01-4U', 'name' => '4U', 'price' => 1000000, 'quantity' => 999]],
+        return ['reason' => 'Đề xuất sản phẩm', 'brand_id' => Brand::firstOrCreate(['slug' => 'approval-brand'], ['name' => 'Approval', 'is_active' => true])->id, 'category_id' => $this->category->id, 'name' => 'Vợt mới', 'sku' => 'APPROVAL-01', 'base_price' => 1000000,
+            'variants' => [['sku' => 'APPROVAL-01-4U', 'name' => '4U', 'price' => 1000000]],
             'images' => [['path' => '/products/approval.jpg', 'is_primary' => true, 'sort_order' => 0]]];
     }
 
@@ -66,7 +67,7 @@ class ProductApprovalFlowTest extends TestCase
     {
         Sanctum::actingAs($this->staff);
 
-        return $this->postJson('/api/v1/admin/product-approvals', ['type' => $type, 'product_id' => $productId, 'proposed_data' => $data, 'reason' => 'Đề xuất cho đợt bán mới']);
+        return $this->postJson('/api/v1/admin/product-approvals', ['type' => $type, 'product_id' => $productId, 'proposed_data' => array_diff_key($data, ['reason' => true]), 'reason' => 'Đề xuất cho đợt bán mới']);
     }
 
     private function approve(int $id): TestResponse
@@ -96,7 +97,7 @@ class ProductApprovalFlowTest extends TestCase
     {
         $product = $this->product();
         $variant = $product->variants->first();
-        $data = ['name' => 'Vợt đổi tên', 'variants' => [['id' => $variant->id, 'sku' => $variant->sku, 'name' => '4U mới', 'price' => 1400000, 'quantity' => 500]], 'images' => $this->payload()['images']];
+        $data = ['name' => 'Vợt đổi tên', 'variants' => [['id' => $variant->id, 'sku' => $variant->sku, 'name' => '4U mới', 'price' => 1400000]], 'images' => $this->payload()['images']];
         $id = $this->propose('update', $data, $product->id)->assertCreated()->json('data.id');
         $this->approve($id)->assertOk();
         $this->assertDatabaseHas('products', ['id' => $product->id, 'name' => 'Vợt đổi tên', 'slug' => 'vot-hien-co']);
@@ -202,12 +203,24 @@ class ProductApprovalFlowTest extends TestCase
         $this->getJson('/api/v1/products/vot-hien-co')->assertNotFound();
     }
 
-    public function test_unused_product_can_be_soft_deleted_after_approval(): void
+    public function test_approved_stop_keeps_unused_product_inactive(): void
     {
         $product = $this->product();
         $id = $this->propose('delete', [], $product->id)->assertCreated()->json('data.id');
         $this->approve($id)->assertOk();
-        $this->assertSoftDeleted('products', ['id' => $product->id]);
+        $this->assertDatabaseHas('products', ['id' => $product->id, 'status' => 'inactive', 'deleted_at' => null]);
         $this->approve($id)->assertUnprocessable();
+    }
+
+    public function test_pending_request_from_previous_main_can_still_be_approved_once(): void
+    {
+        $product = $this->product();
+        $request = app(\App\Modules\ProductApprovals\Services\ApprovalWorkflow::class)
+            ->submit($this->staff, 'update', ['name' => 'Đề xuất trước khi merge'], $product->id, 'Đổi tên');
+        $this->approve($request->id)->assertOk();
+        $this->assertSame('Đề xuất trước khi merge', $product->fresh()->name);
+        $this->assertSame(12, $product->variants->first()->inventory->fresh()->quantity);
+        $this->assertSame(1, $request->histories()->where('action', 'approved')->count());
+        $this->approve($request->id)->assertUnprocessable();
     }
 }

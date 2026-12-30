@@ -27,7 +27,7 @@ class ProductProposal
         return $product->only(self::FIELDS) + [
             'status' => $product->status, 'category_name' => $product->category?->name, 'brand_name' => $product->brand?->name,
             'variants' => $variants->map(fn ($v) => $v->only(['id', ...self::VARIANT]))->all(),
-            'images' => $product->images()->orderBy('id')->lockForUpdate()->pluck('path')->all(),
+            'images' => $product->images()->orderBy('id')->lockForUpdate()->get()->map(fn ($image) => $image->only(['path', 'variant_id', 'is_primary', 'sort_order']))->all(),
         ];
     }
 
@@ -45,7 +45,7 @@ class ProductProposal
 
             return array_replace($old, ['status' => 'inactive']);
         }
-        abort_if(array_diff(array_keys($input), [...self::FIELDS, 'variants']), 422, 'Không thể đề xuất thay đổi tồn kho, trạng thái hoặc trường ngoài phạm vi.');
+        abort_if(array_diff(array_keys($input), [...self::FIELDS, 'variants', 'images']), 422, 'Không thể đề xuất thay đổi tồn kho, trạng thái hoặc trường ngoài phạm vi.');
         $current = $old ?? [];
         $data = array_replace(Arr::only($current, self::FIELDS), $input);
         $sku = ['required', 'string', 'max:100', 'regex:/^[\pL\pN._\/-]+$/u'];
@@ -77,7 +77,9 @@ class ProductProposal
         $data['category_name'] = $category->name;
         $data['brand_name'] = $brand?->name;
         $data['status'] = $current['status'] ?? 'active';
-        $data['images'] = $current['images'] ?? [];
+        $data['images'] = array_key_exists('images', $input)
+            ? app(\App\Modules\Catalog\Services\ProductEditor::class)->validate(['images' => $input['images']], true, $id)['images']
+            : ($current['images'] ?? []);
         $this->checkSku('products', $data['sku'], $id);
         if ($old && empty($input['specs'])) {
             $data['specs'] = $old['specs'];
@@ -114,7 +116,7 @@ class ProductProposal
     {
         $old = $row->type === 'create' ? null : $this->snapshot($row->product_id ?? abort(409, 'Sản phẩm không còn tồn tại.'));
         abort_if($old !== $row->old_data, 409, 'Dữ liệu đã thay đổi. Hãy từ chối để nhân viên kiểm tra và gửi lại.');
-        $input = $row->type === 'delete' ? [] : Arr::only($row->proposed_data, [...self::FIELDS, 'variants']);
+        $input = $row->type === 'delete' ? [] : Arr::only($row->proposed_data, [...self::FIELDS, 'variants', 'images']);
         $data = $this->prepare($row->type, $row->product_id, $old, $input);
         abort_if($data != $row->proposed_data, 409, 'Thông tin đề xuất đã thay đổi. Cần gửi lại.');
         $fields = Arr::only($data, self::FIELDS) + ['approved_by' => $admin];
@@ -143,6 +145,9 @@ class ProductProposal
                 $created = $product->variants()->create($fields);
                 Inventory::firstOrCreate(['variant_id' => $created->id], ['quantity' => 0, 'min_stock' => 5]);
             }
+        }
+        if ($data['images'] !== ($old['images'] ?? [])) {
+            app(\App\Modules\Catalog\Services\ProductImageService::class)->replaceForProduct($product, $data['images']);
         }
     }
 }

@@ -466,16 +466,6 @@
   border-color: #e1e9f0;
   box-shadow: 0 6px 25px #102a4304;
 }
-.shop main > .container-page {
-  padding-top: 32px !important;
-  padding-bottom: 45px !important;
-}
-.shop main > .container-page:has(> form) {
-  max-width: 620px !important;
-}
-.shop main > .container-page:has(> div > form) {
-  max-width: 620px !important;
-}
 .shop .input {
   border-color: #dce6ee;
   font-size: 15px;
@@ -679,12 +669,6 @@
   }
   .footer-end > span:last-child {
     font-size: 11px;
-  }
-  .shop main > .container-page {
-    padding: 25px 20px 35px !important;
-  }
-  .shop main > .container-page:has(form) .card {
-    padding: 22px !important;
   }
   .shop main > .container-page > h1 {
     font-size: 28px;

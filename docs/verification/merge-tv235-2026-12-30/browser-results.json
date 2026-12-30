@@ -1,0 +1,256 @@
+{
+  "pages": [
+    {
+      "path": "/",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [
+        {
+          "tag": "DIV",
+          "cls": "hero-court",
+          "right": 444.9039306640625
+        },
+        {
+          "tag": "A",
+          "cls": "modern-category-tile tile-2",
+          "right": 544
+        },
+        {
+          "tag": "DIV",
+          "cls": "category-art",
+          "right": 548
+        },
+        {
+          "tag": "svg",
+          "cls": {},
+          "right": 548
+        },
+        {
+          "tag": "ellipse",
+          "cls": {},
+          "right": 495.75
+        },
+        {
+          "tag": "g",
+          "cls": {},
+          "right": 520.404296875
+        }
+      ],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/products",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/products/yonex-astrox-100zz",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [
+        {
+          "tag": "A",
+          "cls": "modern-product-visual",
+          "right": 414.796875
+        },
+        {
+          "tag": "SPAN",
+          "cls": "product-arrow",
+          "right": 404.796875
+        },
+        {
+          "tag": "svg",
+          "cls": {},
+          "right": 399.796875
+        },
+        {
+          "tag": "path",
+          "cls": {},
+          "right": 395.421875
+        },
+        {
+          "tag": "path",
+          "cls": {},
+          "right": 395.421875
+        }
+      ],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/",
+      "width": 1440,
+      "scroll": 1425,
+      "overflow": [
+        {
+          "tag": "DIV",
+          "cls": "hero-court",
+          "right": 1450.80517578125
+        }
+      ],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/products",
+      "width": 1440,
+      "scroll": 1425,
+      "overflow": [],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/products/yonex-astrox-100zz",
+      "width": 1440,
+      "scroll": 1425,
+      "overflow": [],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/cart",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/checkout",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/my-orders",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [
+        {
+          "tag": "BUTTON",
+          "cls": "",
+          "right": 466.015625
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "",
+          "right": 588.03125
+        },
+        {
+          "tag": "BUTTON",
+          "cls": "",
+          "right": 676.5625
+        }
+      ],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/my-reviews",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/products",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/product-requests",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/products",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [
+        {
+          "tag": "TABLE",
+          "cls": "table",
+          "right": 436.203125
+        },
+        {
+          "tag": "THEAD",
+          "cls": "",
+          "right": 436.203125
+        },
+        {
+          "tag": "TR",
+          "cls": "",
+          "right": 436.203125
+        },
+        {
+          "tag": "TH",
+          "cls": "",
+          "right": 436.203125
+        },
+        {
+          "tag": "TBODY",
+          "cls": "",
+          "right": 436.203125
+        },
+        {
+          "tag": "TR",
+          "cls": "",
+          "right": 436.203125
+        }
+      ],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/approvals",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/orders",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/reports",
+      "width": 390,
+      "scroll": 390,
+      "overflow": [],
+      "requestedWidth": 390
+    },
+    {
+      "path": "/admin/products",
+      "width": 1440,
+      "scroll": 1425,
+      "overflow": [],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/admin/approvals",
+      "width": 1440,
+      "scroll": 1440,
+      "overflow": [],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/admin/orders",
+      "width": 1440,
+      "scroll": 1440,
+      "overflow": [],
+      "requestedWidth": 1440
+    },
+    {
+      "path": "/admin/reports",
+      "width": 1440,
+      "scroll": 1440,
+      "overflow": [],
+      "requestedWidth": 1440
+    }
+  ],
+  "issues": [],
+  "faults": []
+}

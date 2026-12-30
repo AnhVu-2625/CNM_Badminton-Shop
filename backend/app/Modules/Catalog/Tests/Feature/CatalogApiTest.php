@@ -532,6 +532,7 @@ class CatalogApiTest extends TestCase
         $category = $this->category();
         $brand = $this->brand();
         $product = $this->product($category, $brand, ['name' => 'Sản phẩm gốc', 'sku' => 'SP-GOC']);
+        $product->variants()->create(['sku' => 'SP-GOC-A', 'price' => 1000000, 'is_active' => true]);
 
         $this->actingAs($employee, 'sanctum');
 
@@ -539,21 +540,21 @@ class CatalogApiTest extends TestCase
         $this->getJson('/api/v1/admin/products')->assertOk()->assertJsonPath('total', 1);
         $this->getJson('/api/v1/admin/products/'.$product->id)->assertOk();
 
-        $create = $this->postJson('/api/v1/admin/products', $this->productPayload($category, $brand, [
-            'name' => 'Nhân viên đề xuất', 'sku' => 'SP-DE-XUAT', 'slug' => 'sp-de-xuat',
-        ]))->assertStatus(202)->assertJsonPath('data.type', 'create')->json('data');
+        $create = $this->postJson('/api/v1/admin/products', array_diff_key($this->productPayload($category, $brand, [
+            'name' => 'Nhân viên đề xuất', 'sku' => 'SP-DE-XUAT', 'reason' => 'Đề xuất mới', 'variants' => [['sku' => 'SP-DE-XUAT-A', 'price' => 1000000]],
+        ]), ['status' => true, 'is_featured' => true]))->assertStatus(202)->assertJsonPath('data.type', 'create')->json('data');
         $this->assertDatabaseMissing('products', ['sku' => 'SP-DE-XUAT']);
         $this->assertDatabaseHas('product_approval_requests', [
             'id' => $create['id'], 'type' => 'create', 'status' => 'pending', 'submitted_by' => $employee->id,
         ]);
 
         $update = $this->putJson('/api/v1/admin/products/'.$product->id, [
-            'name' => 'Tên nhân viên muốn đổi', 'base_price' => 123000,
+            'reason' => 'Sửa tên', 'name' => 'Tên nhân viên muốn đổi', 'base_price' => 123000,
         ])->assertStatus(202)->assertJsonPath('data.type', 'update')->json('data');
         $this->assertSame('Sản phẩm gốc', $product->fresh()->name);
         $this->assertSame('1000000.00', number_format((float) $product->fresh()->base_price, 2, '.', ''));
 
-        $delete = $this->deleteJson('/api/v1/admin/products/'.$product->id)
+        $delete = $this->deleteJson('/api/v1/admin/products/'.$product->id, ['reason' => 'Ngừng bán'])
             ->assertStatus(202)->assertJsonPath('data.type', 'delete')->json('data');
         $this->assertDatabaseHas('products', ['id' => $product->id, 'deleted_at' => null]);
         $this->assertSame(3, ProductApprovalRequest::where('submitted_by', $employee->id)->count());
@@ -567,7 +568,7 @@ class CatalogApiTest extends TestCase
         $this->actingAs($admin, 'sanctum');
         $this->postJson('/api/v1/admin/product-approvals/'.$create['id'].'/approve')->assertOk();
         $this->assertDatabaseHas('products', ['sku' => 'SP-DE-XUAT', 'status' => 'active']);
-        $this->getJson('/api/v1/products/sp-de-xuat')->assertOk()->assertJsonPath('data.sku', 'SP-DE-XUAT');
+        $this->getJson('/api/v1/products/'.Product::where('sku', 'SP-DE-XUAT')->value('slug'))->assertOk()->assertJsonPath('data.sku', 'SP-DE-XUAT');
     }
 
     public function test_catalog_seeder_enriches_existing_demo_products_with_specs_and_gallery(): void
