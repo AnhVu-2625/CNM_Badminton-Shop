@@ -11,8 +11,13 @@ use App\Modules\Authentication\Services\UserPayload;
 use App\Modules\UserManagement\Models\Role;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Laravel\Socialite\Facades\Socialite;
+use Laravel\Socialite\Two\InvalidStateException;
+use Illuminate\Database\QueryException;
+use GuzzleHttp\Exception\GuzzleException;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 use Throwable;
 
 class SocialController extends Controller
@@ -80,16 +85,22 @@ class SocialController extends Controller
         }
         $linkId = $request->session()->pull('auth_link_user');
         $clientState = $request->session()->pull('auth_client_state');
+        $stage = 'provider';
         try {
             $identity = Socialite::driver($provider)->user();
+            $stage = 'identity';
             if (! $linkId && ! $clientState) {
-                return $this->failed('social_failed');
+                return $this->failed('social_session_expired');
             }
             if (! $identity->getId()) {
                 return $this->failed('social_failed');
             }
             $email = strtolower((string) $identity->getEmail());
             $account = SocialAccount::where('provider', $provider)->where('provider_user_id', $identity->getId())->first();
+            if (! $linkId && ! $account && ! filter_var($email, FILTER_VALIDATE_EMAIL)) {
+                return $this->failed('social_email_required');
+            }
+            $stage = 'account';
             $user = DB::transaction(function () use ($linkId, $account, $identity, $provider, $email) {
                 if ($linkId) {
                     $user = User::lockForUpdate()->findOrFail($linkId);
@@ -119,9 +130,27 @@ class SocialController extends Controller
             }
 
             // Only a short-lived, single-use code enters a URL fragment; API bearer tokens never enter URLs.
+            $stage = 'handoff';
             return redirect(config('app.frontend_url').'/auth/callback#code='.$this->ticket($user, 'login', $provider).'&state='.rawurlencode($clientState));
-        } catch (Throwable) {
-            return $this->failed('social_failed');
+        } catch (Throwable $exception) {
+            $status = $exception instanceof HttpExceptionInterface ? $exception->getStatusCode() : null;
+            $error = match (true) {
+                $exception instanceof InvalidStateException => 'social_session_expired',
+                $exception instanceof GuzzleException => 'social_provider_failed',
+                $exception instanceof QueryException => 'social_database_failed',
+                $status === 409 => 'social_link_required',
+                $status === 403 => 'social_account_unavailable',
+                $status === 422 => 'social_profile_unavailable',
+                default => 'social_failed',
+            };
+            // Exception messages/objects may contain OAuth codes, tokens or personal data.
+            Log::channel('stderr')->warning('Social login callback failed', [
+                'provider' => $provider, 'stage' => $stage, 'reason' => $error,
+                'exception_type' => get_class($exception), 'http_status' => $status,
+                'sqlstate' => $exception instanceof QueryException ? (string) $exception->getCode() : null,
+            ]);
+
+            return $this->failed($error);
         }
     }
 

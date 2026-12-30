@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../../services/api";
 import { demoMode } from "../../../services/demo";
 import { beginOAuthState } from "../services/oauthState";
+import { socialErrorMessage } from "../services/socialErrors";
 import { authError } from "../services/errors";
 import { formValidationError, clearFormValidationError } from "../services/validation";
 import { demoHome } from "../demo/session";
@@ -16,9 +17,7 @@ export function Login() {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState(
-    new URLSearchParams(window.location.search).has("error")
-      ? "Không thể đăng nhập mạng xã hội. Kiểm tra cấu hình hoặc đăng nhập bằng mật khẩu để liên kết tài khoản."
-      : "",
+    socialErrorMessage(new URLSearchParams(window.location.search).get("error")),
   );
   const [busy, setBusy] = useState(false);
   const [providers, setProviders] = useState<Record<string, boolean>>({});

@@ -12,6 +12,35 @@ use Mockery;
 
 class SocialAuthenticationTest extends Tv1TestCase
 {
+    public function test_missing_provider_email_explains_failure_without_creating_an_account(): void
+    {
+        $this->provider();
+        $this->identity('');
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+            ->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_email_required');
+        $this->assertSame(0, User::count());
+    }
+
+    public function test_provider_exchange_error_is_logged_without_secret_exception_details(): void
+    {
+        $this->provider();
+        $driver = Mockery::mock();
+        $driver->shouldReceive('user')->once()->andThrow(new \GuzzleHttp\Exception\ConnectException(
+            'DO_NOT_LOG_PROVIDER_SECRET', new \GuzzleHttp\Psr7\Request('POST', 'https://provider.example/token'),
+        ));
+        Socialite::shouldReceive('driver')->with('google')->once()->andReturn($driver);
+        $logger = Mockery::mock(\Psr\Log\LoggerInterface::class);
+        \Illuminate\Support\Facades\Log::shouldReceive('channel')->with('stderr')->once()->andReturn($logger);
+        $logger->shouldReceive('warning')->once()->withArgs(fn ($message, $context) =>
+            $context['reason'] === 'social_provider_failed'
+            && $context['stage'] === 'provider'
+            && ! str_contains(json_encode([$message, $context]), 'DO_NOT_LOG_PROVIDER_SECRET')
+        );
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+            ->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_provider_failed');
+        $this->assertSame(0, AuthHandoff::count());
+    }
+
     public function test_provider_readiness_reports_cookie_encryption_without_exposing_keys(): void
     {
         $this->provider();
@@ -43,7 +72,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         config(['services.google.client_id' => null]);
         $this->get('/api/v1/auth/google/redirect')->assertRedirectContains('error=social_unavailable');
         $this->provider();
-        $this->get('/api/v1/auth/google/callback?code=invalid&state=invalid')->assertRedirectContains('error=social_failed');
+        $this->get('/api/v1/auth/google/callback?code=invalid&state=invalid')->assertRedirectContains('error=social_session_expired');
         $this->assertSame(0, User::count());
     }
 
@@ -52,7 +81,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         $admin = $this->person('ADMIN');
         $this->provider();
         $this->identity($admin->email);
-        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_failed');
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_link_required');
         $this->assertSame(0, SocialAccount::count());
         $this->assertSame(0, $admin->tokens()->count());
     }
@@ -100,7 +129,7 @@ class SocialAuthenticationTest extends Tv1TestCase
     {
         $this->provider();
         $this->identity('unstarted@example.test');
-        $this->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_failed');
+        $this->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_session_expired');
         $this->assertSame(0, User::count());
         $this->assertSame(0, AuthHandoff::count());
     }
