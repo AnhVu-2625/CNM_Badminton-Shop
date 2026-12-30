@@ -80,18 +80,25 @@ class ExpandedCatalogSeeder extends Seeder
                         'compare_at_price' => $entry['list_price'], 'is_active' => true,
                         'size' => in_array($entry['category'], ['giay-cau-long', 'ao-quan-the-thao']) ? (string) $name : null,
                     ]);
-                    $quantity = 8 + (int) sprintf('%u', crc32($sku)) % 25;
+                    $quantity = $this->initialQuantity($sku);
                     $inventory = $variant->inventory()->create(['quantity' => $quantity, 'reserved_quantity' => 0, 'min_stock' => 5]);
-                    StockTransaction::create([
+                    if ($quantity > 0) {
+                        StockTransaction::create([
                         'inventory_id' => $inventory->id, 'variant_id' => $variant->id, 'type' => 'import', 'quantity' => $quantity,
                         'reference_type' => 'expanded_catalog_seed', 'reference_id' => $product->id,
                         'note' => 'Tồn kho mẫu phục vụ kiểm thử; không phải số tồn từ nhà cung cấp.', 'created_at' => now(),
-                    ]);
+                        ]);
+                    }
                 }
                 $created++;
             }
         });
 
         $this->command?->info("Catalog: added {$created}; preserved/skipped {$skipped} existing or disabled products.");
+    }
+
+    protected function initialQuantity(string $sku): int
+    {
+        return 8 + (int) sprintf('%u', crc32($sku)) % 25;
     }
 }

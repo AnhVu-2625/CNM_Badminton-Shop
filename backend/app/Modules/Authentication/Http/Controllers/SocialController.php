@@ -24,7 +24,19 @@ class SocialController extends Controller
             $data[$provider] = $this->configured($provider);
         }
 
-        return response()->json(['data' => $data]);
+        // OAuth needs encrypted session cookies in addition to provider credentials.
+        // Expose readiness only; never return keys or exception messages to clients.
+        try {
+            app('encrypter');
+            $sessionEncryptionReady = true;
+        } catch (\RuntimeException) {
+            $sessionEncryptionReady = false;
+        }
+
+        return response()->json([
+            'data' => $data,
+            'meta' => ['session_encryption_ready' => $sessionEncryptionReady],
+        ]);
     }
 
     public function link(Request $request, string $provider)

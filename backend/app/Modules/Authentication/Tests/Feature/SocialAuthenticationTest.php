@@ -12,6 +12,19 @@ use Mockery;
 
 class SocialAuthenticationTest extends Tv1TestCase
 {
+    public function test_provider_readiness_reports_cookie_encryption_without_exposing_keys(): void
+    {
+        $this->provider();
+        $this->getJson('/api/v1/auth/providers')->assertOk()
+            ->assertJsonPath('meta.session_encryption_ready', true);
+        config(['app.key' => 'invalid-key-for-readiness-test']);
+        app()->forgetInstance('encrypter');
+        $response = $this->getJson('/api/v1/auth/providers')->assertOk()
+            ->assertJsonPath('meta.session_encryption_ready', false);
+        $this->assertStringNotContainsString('invalid-key-for-readiness-test', $response->getContent());
+        $this->assertStringNotContainsString('test-secret', $response->getContent());
+    }
+
     private function provider(): void
     {
         config(['services.google.client_id' => 'test-client', 'services.google.client_secret' => 'test-secret', 'services.google.redirect' => 'http://localhost/api/v1/auth/google/callback']);

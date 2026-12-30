@@ -3,6 +3,8 @@
 namespace App\Modules\Catalog\Tests\Feature;
 
 use App\Modules\Catalog\Database\Seeders\ExpandedCatalogSeeder;
+use App\Modules\Catalog\Database\Seeders\ProductionCatalogSeeder;
+use App\Modules\Catalog\Database\Seeders\CatalogPhotosSeeder;
 use App\Modules\Catalog\Models\Brand;
 use App\Modules\Catalog\Models\Category;
 use App\Modules\Catalog\Models\Product;
@@ -16,6 +18,30 @@ use Tests\TestCase;
 class ExpandedCatalogSeederTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_production_import_repairs_placeholders_without_inventing_stock_or_replacing_uploaded_photos(): void
+    {
+        $this->seed(ProductionCatalogSeeder::class);
+        $this->assertSame(0, Inventory::sum('quantity'));
+        $this->assertSame(0, StockTransaction::count());
+        $product = Product::where('slug', 'yonex-astrox-100zz')->firstOrFail();
+        $product->update(['thumbnail' => null]);
+        $image = $product->images()->firstOrFail();
+        $image->update(['path' => 'products/placeholder-1.jpg']);
+        $other = Product::where('id', '!=', $product->id)->firstOrFail();
+        $other->update(['thumbnail' => '/storage/custom.jpg']);
+        $other->images()->firstOrFail()->update(['path' => '/storage/custom.jpg']);
+        $count = ProductImage::count();
+
+        $this->seed(CatalogPhotosSeeder::class);
+        $this->seed(CatalogPhotosSeeder::class);
+
+        $this->assertSame('/images/products/yonex-astrox-100zz.webp', $product->fresh()->thumbnail);
+        $this->assertSame('/images/products/yonex-astrox-100zz.webp', $image->fresh()->path);
+        $this->assertSame('/storage/custom.jpg', $other->fresh()->thumbnail);
+        $this->assertSame('/storage/custom.jpg', $other->images()->firstOrFail()->path);
+        $this->assertSame($count, ProductImage::count());
+    }
 
     public function test_repeated_import_preserves_existing_products_stock_media_and_soft_deletions(): void
     {
