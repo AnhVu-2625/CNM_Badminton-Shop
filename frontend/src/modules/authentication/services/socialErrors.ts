@@ -1,4 +1,4 @@
-export function socialErrorMessage(error: string | null, support: string | null = null): string {
+export function socialErrorMessage(error: string | null): string {
   if (!error) return "";
   const messages: Record<string, string> = {
     social_session_expired: "Phiên đăng nhập đã hết hạn hoặc không khớp. Hãy mở lại trang đăng nhập và thử một nhà cung cấp trong một tab.",
@@ -11,5 +11,5 @@ export function socialErrorMessage(error: string | null, support: string | null 
     social_unavailable: "Đăng nhập bằng nhà cung cấp này chưa được cấu hình trên máy chủ.",
   };
   const message = messages[error] || "Không thể hoàn tất đăng nhập mạng xã hội. Vui lòng thử lại hoặc liên hệ shop.";
-  return support && /^[A-Z0-9-]{1,100}$/.test(support) ? `${message} Mã hỗ trợ: ${support}.` : message;
+  return message;
 }

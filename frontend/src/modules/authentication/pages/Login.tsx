@@ -17,7 +17,7 @@ export function Login() {
   const [loginId, setLoginId] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState(
-    socialErrorMessage(new URLSearchParams(window.location.search).get("error"), new URLSearchParams(window.location.search).get("support")),
+    socialErrorMessage(new URLSearchParams(window.location.search).get("error")),
   );
   const [busy, setBusy] = useState(false);
   const [providers, setProviders] = useState<Record<string, boolean>>({});

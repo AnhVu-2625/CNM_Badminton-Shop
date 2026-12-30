@@ -39,7 +39,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         $this->assertDatabaseHas('social_accounts', ['user_id' => $user->id, 'provider' => 'facebook']);
     }
 
-    public function test_facebook_exchange_classifies_known_errors_without_returning_raw_messages(): void
+    public function test_facebook_exchange_keeps_diagnostic_codes_and_raw_messages_private(): void
     {
         config(['services.facebook.client_id' => 'test-client', 'services.facebook.client_secret' => 'test-secret',
             'services.facebook.redirect' => 'https://shop.example/api/v1/auth/facebook/callback']);
@@ -55,7 +55,8 @@ class SocialAuthenticationTest extends Tv1TestCase
             Socialite::shouldReceive('driver')->with('facebook')->once()->andReturn($driver);
             $location = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
                 ->get('/api/v1/auth/facebook/callback')->headers->get('Location');
-            $this->assertStringContainsString('support=FACEBOOK-PROVIDER-HTTP-400-TOKEN-CODE-1-'.$reason, $location);
+            $this->assertStringNotContainsString('support=', $location);
+            $this->assertStringNotContainsString($reason, $location);
             $this->assertStringNotContainsString('PRIVATE_', $location);
         }
         $this->assertSame(0, AuthHandoff::count());
@@ -81,7 +82,7 @@ class SocialAuthenticationTest extends Tv1TestCase
         $this->assertSame('https://shop.example/api/v1/auth/facebook/callback', $form['redirect_uri']);
     }
 
-    public function test_database_and_provider_failures_return_only_safe_support_codes(): void
+    public function test_database_and_provider_failures_keep_diagnostics_out_of_redirects(): void
     {
         $this->provider();
         $pdo = new class extends \PDOException {
@@ -98,7 +99,8 @@ class SocialAuthenticationTest extends Tv1TestCase
         foreach (['DB-42P01', 'HTTP-400-TOKEN-CODE-190'] as $code) {
             $location = $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
                 ->get('/api/v1/auth/google/callback')->headers->get('Location');
-            $this->assertStringContainsString('support=GOOGLE-PROVIDER-'.$code, $location);
+            $this->assertStringNotContainsString('support=', $location);
+            $this->assertStringNotContainsString($code, $location);
             $this->assertStringNotContainsString('PRIVATE_', $location);
         }
     }

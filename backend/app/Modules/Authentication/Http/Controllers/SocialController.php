@@ -162,7 +162,7 @@ class SocialController extends Controller
             // Apache's error log also captures this when php://stderr is not forwarded.
             error_log('Social login callback failed '.json_encode($context));
 
-            return $this->failed($error, $supportCode);
+            return $this->failed($error);
         }
     }
 
@@ -246,13 +246,8 @@ class SocialController extends Controller
         return strtoupper($provider.'-'.$stage).'-'.$detail;
     }
 
-    private function failed(string $error, ?string $supportCode = null)
+    private function failed(string $error)
     {
-        $query = ['error' => $error];
-        if ($supportCode !== null) {
-            $query['support'] = $supportCode;
-        }
-
-        return redirect(config('app.frontend_url').'/login?'.http_build_query($query));
+        return redirect(config('app.frontend_url').'/login?'.http_build_query(['error' => $error]));
     }
 }
