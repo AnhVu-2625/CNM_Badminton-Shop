@@ -9,6 +9,7 @@ use App\Modules\Catalog\Services\ProductEditor;
 use App\Modules\Catalog\Services\ProductImageService;
 use App\Modules\Orders\Models\OrderItem;
 use App\Modules\ProductApprovals\Services\ApprovalWorkflow;
+use App\Modules\ProductApprovals\Services\ApprovalFlow;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -42,6 +43,9 @@ class AdminProductController extends Controller
 
     public function store(Request $request)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'create');
+        }
         $data = $this->validateData($request);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
@@ -66,14 +70,13 @@ class AdminProductController extends Controller
 
             return response()->json(['data' => $product, 'message' => 'Tạo sản phẩm thành công.'], 201);
         }
-        // employee => approval request
-        $req = $this->makeRequest(null, 'create', $data, $request->user()->id);
-
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu thêm sản phẩm chờ Admin duyệt.'], 202);
     }
 
     public function update(Request $request, $id)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'update', $id);
+        }
         $product = Product::with(['variants.inventory', 'images', 'category', 'brand'])->findOrFail($id);
         $data = $this->validateData($request, true, $product->id);
         $user = $request->user();
@@ -99,15 +102,13 @@ class AdminProductController extends Controller
 
             return response()->json(['data' => $product, 'message' => 'Cập nhật sản phẩm thành công.']);
         }
-        $old = $product->toArray();
-        $old['variants'] = $product->variants->toArray();
-        $req = $this->makeRequest($product->id, 'update', $data, $request->user()->id, $old);
-
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu cập nhật chờ Admin duyệt.'], 202);
     }
 
     public function destroy(Request $request, $id)
     {
+        if (! $request->user()->hasRole('ADMIN')) {
+            return $this->propose($request, 'delete', $id);
+        }
         $product = Product::with('variants.inventory')->findOrFail($id);
         $user = $request->user();
         if ($user->hasRole('ADMIN')) {
@@ -124,11 +125,16 @@ class AdminProductController extends Controller
 
             return response()->json(['message' => $message, 'data' => $product->fresh()]);
         }
-        $old = $product->toArray();
-        $old['variants'] = $product->variants->toArray();
-        $req = $this->makeRequest($product->id, 'delete', ['status' => 'inactive'], $request->user()->id, $old);
+    }
 
-        return response()->json(['data' => $req, 'message' => 'Đã gửi yêu cầu ngừng kinh doanh chờ Admin duyệt.'], 202);
+    private function propose(Request $request, string $type, $id = null)
+    {
+        $row = app(ApprovalFlow::class)->submit($request->user(), [
+            'type' => $type, 'product_id' => $id,
+            'reason' => $request->input('reason'), 'proposed_data' => $request->except('reason'),
+        ]);
+
+        return response()->json(['data' => $row->load(['product', 'submitter:id,name']), 'message' => 'Đã gửi yêu cầu chờ Admin duyệt.'], 202);
     }
 
     private function validateData(Request $request, bool $isUpdate = false, ?int $productId = null): array

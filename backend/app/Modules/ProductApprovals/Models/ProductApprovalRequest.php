@@ -27,8 +27,13 @@ class ProductApprovalRequest extends Model
         return $this->belongsTo(User::class, 'reviewed_by');
     }
 
+    public function feedback()
+    {
+        return $this->hasOne(ProductApprovalHistory::class, 'request_id')->whereIn('action', ['approved', 'rejected'])->orderByDesc('id');
+    }
+
     public function histories()
     {
-        return $this->hasMany(ProductApprovalHistory::class, 'request_id');
+        return $this->hasMany(ProductApprovalHistory::class, 'request_id')->orderBy('id');
     }
 }

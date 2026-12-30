@@ -3,83 +3,82 @@
 namespace App\Modules\ProductApprovals\Http\Controllers;
 
 use App\Http\Controllers\Controller;
+use App\Modules\Authentication\Models\User;
 use App\Modules\ProductApprovals\Models\ProductApprovalRequest;
-use App\Modules\ProductApprovals\Services\ApprovalWorkflow;
-use Illuminate\Database\UniqueConstraintViolationException;
+use App\Modules\ProductApprovals\Services\ApprovalFlow;
 use Illuminate\Http\Request;
-use Illuminate\Validation\ValidationException;
 
 class ProductApprovalController extends Controller
 {
-    public function __construct(private ApprovalWorkflow $workflow) {}
+    public function __construct(private ApprovalFlow $flow) {}
 
     public function index(Request $request)
     {
-        $filters = $request->validate([
-            'status' => 'nullable|in:pending,approved,rejected,cancelled', 'type' => 'nullable|in:create,update,delete',
-            'q' => 'nullable|string|max:255', 'per_page' => 'sometimes|integer|between:1,50',
-        ]);
-        $query = ProductApprovalRequest::query();
-        if (! $request->user()->hasRole('ADMIN')) {
-            $query->where('submitted_by', $request->user()->id);
+        $filters = $request->validate(['status' => 'nullable|in:pending,approved,rejected,cancelled', 'type' => 'nullable|in:create,update,delete', 'submitted_by' => 'nullable|integer', 'q' => 'nullable|string|max:255']);
+        $user = $request->user();
+        $admin = $user->hasRole('ADMIN');
+        $q = ProductApprovalRequest::with(['product:id,name,sku,status', 'submitter:id,name', 'reviewer:id,name', 'feedback'])
+            ->orderByDesc('submitted_at')->orderByDesc('id');
+        if (! $admin) {
+            $q->where('submitted_by', $user->id);
         }
-        $pending = (clone $query)->where('status', 'pending')->count();
-        $query->when($filters['status'] ?? null, fn ($q, $status) => $q->where('status', $status))
-            ->when($filters['type'] ?? null, fn ($q, $type) => $q->where('type', $type))
-            ->when($filters['q'] ?? null, function ($q, $term) {
-                $term = '%'.mb_strtolower(trim($term)).'%';
-                $q->where(fn ($nested) => $nested->whereHas('product', fn ($p) => $p->whereRaw('lower(name) like ?', [$term])->orWhereRaw('lower(sku) like ?', [$term]))
-                    ->orWhereRaw('lower(cast(proposed_data as text)) like ?', [$term]));
+        foreach (['status', 'type', 'submitted_by'] as $field) {
+            if (isset($filters[$field])) {
+                $q->where($field, $filters[$field]);
+            }
+        }
+        if (($s = $filters['q'] ?? '') !== '') {
+            $q->where(function ($w) use ($s) {
+                $like = "%$s%";
+                $w->whereRaw("proposed_data->>'name' ilike ? or proposed_data->>'sku' ilike ? or old_data->>'name' ilike ?", [$like, $like, $like])
+                    ->orWhere('reason', 'ilike', $like)->orWhereHas('submitter', fn ($u) => $u->where('name', 'ilike', $like));
+                if (preg_match('/^(?:YC-)?0*(\d{1,15})$/i', $s, $m)) {
+                    $w->orWhere('id', (int) $m[1]);
+                }
             });
-        $page = $query->with(['product:id,name,sku,status', 'submitter:id,name', 'reviewer:id,name'])
-            ->orderByDesc('id')->paginate($filters['per_page'] ?? 15);
+        }
+        $result = $q->paginate(max(1, min($request->integer('per_page', 15), 50)))->toArray();
+        if ($admin) {
+            $result['submitters'] = User::whereIn('id', ProductApprovalRequest::select('submitted_by'))->orderBy('name')->get(['id', 'name']);
+        }
 
-        return response()->json($page->toArray() + ['summary' => ['pending' => $pending]]);
+        return response()->json($result);
     }
 
-    public function show(Request $request, int $id)
+    public function show(Request $request, $id)
     {
-        $proposal = ProductApprovalRequest::with(['product.variants.inventory', 'product.images', 'submitter:id,name', 'reviewer:id,name', 'histories.actor:id,name'])->findOrFail($id);
-        abort_unless($request->user()->hasRole('ADMIN') || $proposal->submitted_by === $request->user()->id, 403);
+        $row = ProductApprovalRequest::findOrFail($id);
+        abort_unless($request->user()->hasRole('ADMIN') || $request->user()->id === $row->submitted_by, 403);
 
-        return response()->json(['data' => $proposal]);
+        return response()->json(['data' => $row->load(['product.variants.inventory', 'submitter:id,name', 'reviewer:id,name', 'histories.actor:id,name', 'feedback'])]);
     }
 
     public function store(Request $request)
     {
-        $data = $request->validate([
-            'type' => 'required|in:create,update,delete', 'product_id' => 'required_if:type,update,delete|nullable|integer|exists:products,id',
-            'proposed_data' => 'present|array', 'reason' => 'nullable|string|max:1000',
-        ]);
-        $proposal = $this->workflow->submit($request->user(), $data['type'], $data['proposed_data'], $data['product_id'] ?? null, $data['reason'] ?? null);
-
-        return response()->json(['data' => $proposal, 'message' => 'Đã gửi yêu cầu phê duyệt.'], 201);
+        return response()->json(['data' => $this->flow->submit($request->user(), $request->all()), 'message' => 'Đã gửi yêu cầu phê duyệt.'], 201);
     }
 
-    public function approve(Request $request, int $id)
+    public function resubmit(Request $request, $id)
     {
-        abort_unless($request->user()->hasRole('ADMIN'), 403);
+        return response()->json(['data' => $this->flow->submit($request->user(), $request->all(), $id), 'message' => 'Đã gửi lại yêu cầu.']);
+    }
+
+    public function approve(Request $request, $id)
+    {
         $data = $request->validate(['note' => 'nullable|string|max:1000']);
-        try {
-            $proposal = $this->workflow->decide($id, $request->user(), 'approved', $data['note'] ?? null);
-        } catch (UniqueConstraintViolationException) {
-            throw ValidationException::withMessages(['proposed_data' => 'SKU hoặc đường dẫn đã được sử dụng. Hãy gửi đề xuất mới.']);
-        }
 
-        return response()->json(['data' => $proposal, 'message' => 'Đã duyệt sản phẩm. Tồn kho chỉ được thay đổi tại chức năng quản lý kho.']);
+        return response()->json(['data' => $this->flow->decide($request->user(), $id, 'approved', $data['note'] ?? null), 'message' => 'Đã duyệt yêu cầu.']);
     }
 
-    public function reject(Request $request, int $id)
+    public function reject(Request $request, $id)
     {
-        abort_unless($request->user()->hasRole('ADMIN'), 403);
-        $data = $request->validate(['reason' => 'required|string|max:1000']);
-        $proposal = $this->workflow->decide($id, $request->user(), 'rejected', $data['reason']);
+        $data = $request->validate(['reason' => 'required|string|max:1000'], ['reason.required' => 'Vui lòng nhập lý do từ chối.']);
 
-        return response()->json(['data' => $proposal, 'message' => 'Đã từ chối yêu cầu.']);
+        return response()->json(['data' => $this->flow->decide($request->user(), $id, 'rejected', $data['reason']), 'message' => 'Đã từ chối yêu cầu.']);
     }
 
-    public function cancel(Request $request, int $id)
+    public function cancel(Request $request, $id)
     {
-        return response()->json(['data' => $this->workflow->cancel($id, $request->user()), 'message' => 'Đã hủy yêu cầu.']);
+        return response()->json(['data' => $this->flow->decide($request->user(),$id,'cancelled',null), 'message' => 'Đã hủy yêu cầu.']);
     }
 }

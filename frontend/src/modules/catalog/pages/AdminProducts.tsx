@@ -1,3 +1,4 @@
+import { EmployeeProducts } from "../../product-approvals/pages/EmployeeProducts";
 import { Edit3, Image as ImageIcon, ShieldCheck, Star, Trash2, Upload, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../../shared/auth/AuthProvider";
@@ -83,6 +84,11 @@ const EMPTY_PRODUCT_FORM: ProductFormState = {
 };
 
 export function AdminProducts() {
+  const { user } = useAuth();
+  return user?.roles.includes("ADMIN") ? <AdminCatalog /> : <EmployeeProducts />;
+}
+
+function AdminCatalog() {
   const { user } = useAuth();
   const isAdmin = Boolean(user?.roles.includes("ADMIN"));
 
