@@ -191,6 +191,21 @@ class SocialAuthenticationTest extends Tv1TestCase
         $this->api('POST', '/auth/social/exchange', ['code' => $code])->assertUnprocessable();
     }
 
+    public function test_deleted_linked_google_user_is_unavailable_without_restoring_or_issuing_ticket(): void
+    {
+        $user = $this->person();
+        SocialAccount::create(['user_id' => $user->id, 'provider' => 'google',
+            'provider_user_id' => 'provider-123', 'provider_email' => $user->email]);
+        $user->delete();
+        $this->provider();
+        $this->identity($user->email);
+        $this->withSession(['auth_client_state' => 'browser-state-for-test-123'])
+            ->get('/api/v1/auth/google/callback')->assertRedirectContains('error=social_account_unavailable');
+        $this->assertSoftDeleted('users', ['id' => $user->id]);
+        $this->assertSame(0, AuthHandoff::count());
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
     public function test_expired_social_ticket_and_locked_user_cannot_exchange(): void
     {
         $user = $this->person();

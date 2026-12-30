@@ -108,10 +108,12 @@ class SocialController extends Controller
             $stage = 'account';
             $user = DB::transaction(function () use ($linkId, $account, $identity, $provider, $email) {
                 if ($linkId) {
-                    $user = User::lockForUpdate()->findOrFail($linkId);
+                    $user = User::lockForUpdate()->find($linkId);
+                    abort_unless($user, 403);
                     abort_unless(! $account || $account->user_id === $user->id, 409);
                 } elseif ($account) {
-                    $user = User::findOrFail($account->user_id);
+                    $user = User::lockForUpdate()->find($account->user_id);
+                    abort_unless($user, 403);
                 } else {
                     abort_unless(filter_var($email, FILTER_VALIDATE_EMAIL), 422);
                     // Never merge an existing password/admin account solely on matching provider email.
