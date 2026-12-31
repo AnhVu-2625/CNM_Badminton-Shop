@@ -18,6 +18,10 @@ test("M12 Chatbot FE isolates session history per user, keeps keys off FE, and h
 
   const widgetSrc = readFileSync(path.join(moduleDir, "components/ChatWidget.tsx"), "utf8");
   assert.ok(widgetSrc.includes("Thử lại"), "Must expose retry action on failure");
+  assert.ok(
+    widgetSrc.includes("m.error && m.retryText !== undefined"),
+    "Attachment-only failures have an empty retryText but must still expose retry",
+  );
   assert.ok(widgetSrc.includes("chat-product-card"), "Must render real product links");
   assert.ok(widgetSrc.includes("chat-order-card"), "Must render authenticated user's own orders");
   assert.ok(

@@ -376,7 +376,7 @@ function ChatWidgetSession({ userId, roleKey }: { userId: number | null; roleKey
                   </div>
                 )}
 
-                {m.error && m.retryText && (
+                {m.error && m.retryText !== undefined && (
                   <button
                     type="button"
                     className="chat-retry-btn"
