@@ -15,8 +15,9 @@ Base URL: `/api/v1` · Xác thực: Bearer token Laravel Sanctum.
 
 ### 1. `GET /products/{product}/reviews` — công khai
 - `{product}`: `slug` hoặc `id` số của sản phẩm đang có `status = active`.
-- Query: `page` (mặc định 1), `per_page` (1–50, mặc định 10).
+- Query: `page` (mặc định 1), `per_page` (1–50, mặc định 10), `rating` (1–5, tùy chọn), `has_images` (`1|true`, tùy chọn lọc đánh giá có đính kèm ảnh/video).
 - Chỉ trả các đánh giá `status = approved`; sản phẩm không tồn tại/ngừng bán trả `404`.
+- `summary` gồm `average`, `count`, `with_images_count`, `distribution` (`1..5`).
 
 ```json
 {
@@ -72,6 +73,10 @@ Base URL: `/api/v1` · Xác thực: Bearer token Laravel Sanctum.
 }
 ```
 
+### 3b. `POST /reviews/images` — Khách hàng đã đăng nhập tải ảnh/video đính kèm
+- `multipart/form-data`, trường `image`: ảnh (`jpg/jpeg/png/webp`) hoặc video (`mp4/webm/mov`) tối đa `10MB`, lưu vào `storage/app/public/reviews/`.
+- Trả `201`: `{ "data": { "path": "/storage/reviews/...", "kind": "image" | "video" }, "message": "..." }`.
+
 ### 4. `POST /reviews` — Khách hàng tạo đánh giá
 Body:
 ```json
@@ -94,9 +99,9 @@ Body:
 ### 5. `PUT|PATCH /reviews/{review}` — Khách hàng sửa đánh giá của mình
 Body (chỉ các trường muốn sửa): `rating`, `content`, `images`.
 - Không phải chủ sở hữu → `403`.
-- Khi nội dung/điểm/ảnh thay đổi:
-  - Đánh giá đang `hidden` → **giữ `hidden`** (không lách kiểm duyệt bằng cách sửa).
-  - Còn lại → chuyển `pending` để Admin duyệt lại; đánh giá tạm ẩn khỏi công khai và không tính vào tổng điểm.
+- Khi nội dung/điểm/ảnh-video thay đổi:
+  - Đánh giá đang `hidden` → **giữ `hidden`** (không tự mở khóa đánh giá bị Admin ẩn do vi phạm).
+  - Còn lại → **hiển thị công khai ngay (`approved`)**, không cần chờ duyệt.
 - Không có trường nào thay đổi → trả nguyên trạng `200`.
 
 ### 6. `DELETE /reviews/{review}` — xóa đánh giá

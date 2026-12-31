@@ -24,7 +24,8 @@ test("M12 Chatbot FE isolates session history per user, keeps keys off FE, and h
     widgetSrc.includes('key={`${roleKey}:${userId ?? "guest"}`}'),
     "Changing actor role or user must remount the chat session",
   );
-  assert.ok(widgetSrc.includes('accept="image/*,video/*,.pdf,.txt,.doc,.docx"'));
+  assert.ok(widgetSrc.includes("accept={CHAT_ATTACHMENT_ACCEPT}"));
+  assert.ok(apiSrc.includes("image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"));
   assert.ok(widgetSrc.includes("chat-attachment-list"), "Uploaded attachments must render in the message bubble");
   assert.ok(widgetSrc.includes("pendingAttachments.length >= 3"), "Chat should cap each message at three attachments");
   assert.ok(apiSrc.includes('form.append("attachments[]", file, file.name)'), "Attachments should use the agreed multipart API contract");
@@ -67,7 +68,10 @@ test("M12 chat attachments validate type/size, use multipart only when present, 
   assert.equal(api.chatAttachmentKind({ name: "racket.jpg", type: "image/jpeg" }), "image");
   assert.equal(api.chatAttachmentKind({ name: "clip.mp4", type: "video/mp4" }), "video");
   assert.equal(api.chatAttachmentKind({ name: "receipt.pdf", type: "application/pdf" }), "file");
-  assert.equal(api.validateChatAttachment({ name: "bad.exe", type: "application/octet-stream", size: 100 }), "Chỉ nhận ảnh, video, PDF, TXT, DOC hoặc DOCX.");
+  assert.equal(api.chatAttachmentKind({ name: "vector.svg", type: "image/svg+xml" }), null);
+  assert.equal(api.chatAttachmentKind({ name: "movie.mkv", type: "video/x-matroska" }), null);
+  assert.equal(api.validateChatAttachment({ name: "bad.exe", type: "application/octet-stream", size: 100 }), "Chỉ nhận ảnh (JPG, PNG, WebP, GIF), video (MP4, WebM, MOV) hoặc PDF, TXT, DOC, DOCX.");
+  assert.equal(api.validateChatAttachment({ name: "vector.svg", type: "image/svg+xml", size: 100 }), "Chỉ nhận ảnh (JPG, PNG, WebP, GIF), video (MP4, WebM, MOV) hoặc PDF, TXT, DOC, DOCX.");
   assert.equal(api.validateChatAttachment({ name: "large.jpg", type: "image/jpeg", size: 10 * 1024 * 1024 + 1 }), "Mỗi tệp đính kèm tối đa 10 MB.");
   assert.notEqual(api.chatbotStorageKey(7, "customer"), api.chatbotStorageKey(7, "admin"));
   assert.notEqual(api.chatbotStorageKey(7, "customer"), api.chatbotStorageKey(8, "customer"));

@@ -233,6 +233,7 @@ export function ProductReviewsSection({
   const [eligibleItems, setEligibleItems] = useState<EligibleReviewOrderItem[]>(
     [],
   );
+  const [eligibleError, setEligibleError] = useState("");
   const [selectedOrderItemId, setSelectedOrderItemId] = useState<number | null>(
     null,
   );
@@ -269,17 +270,22 @@ export function ProductReviewsSection({
   const loadEligible = useCallback(async () => {
     if (!user) {
       setEligibleItems([]);
+      setEligibleError("");
       setSelectedOrderItemId(null);
       return;
     }
+    setEligibleError("");
     try {
       const all = await fetchEligibleReviews();
       const matching = all.filter((item) => item.product_id === productId);
       setEligibleItems(matching);
       setSelectedOrderItemId(matching[0]?.id ?? null);
-    } catch {
+    } catch (err) {
       setEligibleItems([]);
       setSelectedOrderItemId(null);
+      setEligibleError(
+        extractReviewError(err, "Không thể kiểm tra đơn hàng đủ điều kiện đánh giá."),
+      );
     }
   }, [user, productId]);
 
@@ -556,6 +562,18 @@ export function ProductReviewsSection({
             {submitting ? "Đang gửi..." : "Gửi đánh giá"}
           </button>
         </form>
+      ) : eligibleError ? (
+        <div className="reviews-feedback-err">
+          {eligibleError}{" "}
+          <button
+            type="button"
+            className="reviews-btn-sm"
+            onClick={loadEligible}
+            style={{ marginLeft: 8 }}
+          >
+            Thử lại
+          </button>
+        </div>
       ) : (
         <div className="reviews-notice">
           <span>

@@ -173,17 +173,31 @@ export async function sendChatbotMessage(
 }
 
 const MAX_CHAT_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const ALLOWED_CHAT_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+const ALLOWED_CHAT_IMAGE_EXTENSIONS = new Set(["jpg", "jpeg", "png", "webp", "gif"]);
+const ALLOWED_CHAT_VIDEO_MIMES = new Set(["video/mp4", "video/webm", "video/quicktime"]);
+const ALLOWED_CHAT_VIDEO_EXTENSIONS = new Set(["mp4", "webm", "mov"]);
 const ALLOWED_CHAT_FILE_EXTENSIONS = new Set(["pdf", "txt", "doc", "docx"]);
 
+export const CHAT_ATTACHMENT_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.jpg,.jpeg,.png,.webp,.gif,.mp4,.webm,.mov,.pdf,.txt,.doc,.docx";
+
 export function chatAttachmentKind(file: Pick<File, "name" | "type">): ChatAttachment["kind"] | null {
-  if (file.type.startsWith("image/")) return "image";
-  if (file.type.startsWith("video/")) return "video";
+  const mime = (file.type || "").toLowerCase();
   const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+  if (ALLOWED_CHAT_IMAGE_MIMES.has(mime) || (mime === "" && ALLOWED_CHAT_IMAGE_EXTENSIONS.has(extension))) {
+    return "image";
+  }
+  if (ALLOWED_CHAT_VIDEO_MIMES.has(mime) || (mime === "" && ALLOWED_CHAT_VIDEO_EXTENSIONS.has(extension))) {
+    return "video";
+  }
   return ALLOWED_CHAT_FILE_EXTENSIONS.has(extension) ? "file" : null;
 }
 
 export function validateChatAttachment(file: Pick<File, "name" | "type" | "size">): string | null {
-  if (!chatAttachmentKind(file)) return "Chỉ nhận ảnh, video, PDF, TXT, DOC hoặc DOCX.";
+  if (!chatAttachmentKind(file)) {
+    return "Chỉ nhận ảnh (JPG, PNG, WebP, GIF), video (MP4, WebM, MOV) hoặc PDF, TXT, DOC, DOCX.";
+  }
   if (file.size <= 0) return "Tệp đính kèm đang rỗng.";
   if (file.size > MAX_CHAT_ATTACHMENT_BYTES) return "Mỗi tệp đính kèm tối đa 10 MB.";
   return null;

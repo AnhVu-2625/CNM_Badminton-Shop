@@ -497,7 +497,7 @@ class ChatbotTest extends TestCase
 
         $shop = $this->postJson('/api/v1/chatbot/message', ['message' => 'Địa chỉ shop ở đâu?']);
         $shop->assertOk();
-        $this->assertStringContainsString('123 Nguyễn Văn Linh', (string) $shop->json('data.reply'));
+        $this->assertStringContainsString('105 đường 3/2, Hải Châu, Đà Nẵng', (string) $shop->json('data.reply'));
 
         $policy = $this->postJson('/api/v1/chatbot/message', ['message' => 'Chính sách đổi trả thế nào?']);
         $policy->assertOk();
@@ -507,13 +507,13 @@ class ChatbotTest extends TestCase
         $ordering->assertOk();
         $orderingReply = (string) $ordering->json('data.reply');
         $this->assertStringContainsString('giỏ hàng', $orderingReply);
-        $this->assertStringContainsString('0900 000 000', $orderingReply);
+        $this->assertStringContainsString('0345678989', $orderingReply);
 
         $offScope = $this->postJson('/api/v1/chatbot/message', ['message' => 'Thời tiết hôm nay ra sao?']);
         $offScope->assertOk();
         $offScopeReply = (string) $offScope->json('data.reply');
         $this->assertStringContainsString('chỉ hỗ trợ', mb_strtolower($offScopeReply));
-        $this->assertStringContainsString('0900 000 000', $offScopeReply);
+        $this->assertStringContainsString('0345678989', $offScopeReply);
 
         // 6 request (gồm 2 request lỗi validation vẫn qua middleware throttle) + 24 = 30 request/phút/IP; request 31 bị chặn 429.
         for ($i = 0; $i < 24; $i++) {

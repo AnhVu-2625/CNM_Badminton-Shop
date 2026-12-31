@@ -32,8 +32,9 @@
 
 | Trường | Kiểu | Bắt buộc | Ràng buộc |
 | --- | --- | --- | --- |
-| `message` | string | Có | Không rỗng sau khi trim, tối đa 1000 ký tự |
+| `message` | string | Có (trừ khi có `attachments`) | Không rỗng sau khi trim khi không kèm tệp, tối đa 1000 ký tự |
 | `history` | array | Không | Tối đa 10 lượt hội thoại gần nhất (`role`: `user` \| `assistant`, `content` ≤ 1000 ký tự) |
+| `attachments[]` | file[] (`multipart/form-data`) | Không | Tối đa 3 tệp, mỗi tệp ≤ 10MB (`jpg/jpeg/png/webp/gif/mp4/webm/mov/pdf/txt/doc/docx`); ảnh ≤ 4MB gửi trực tiếp sang Gemini Vision, video/tài liệu chuyển metadata để AI xác nhận và hướng dẫn liên hệ hotline |
 
 ### Response 200
 

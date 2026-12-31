@@ -17,6 +17,7 @@ import {
   type ChatMessage,
   type ChatAttachment,
   type ChatbotMode,
+  CHAT_ATTACHMENT_ACCEPT,
   chatAttachmentKind,
   clearChatHistory,
   extractChatbotErrorMessage,
@@ -426,7 +427,7 @@ function ChatWidgetSession({ userId, roleKey }: { userId: number | null; roleKey
               ref={fileInputRef}
               className="chat-file-input"
               type="file"
-              accept="image/*,video/*,.pdf,.txt,.doc,.docx"
+              accept={CHAT_ATTACHMENT_ACCEPT}
               multiple
               disabled={loading || pendingAttachments.length >= 3}
               onChange={(event) => {
